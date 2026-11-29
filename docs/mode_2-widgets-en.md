@@ -59,7 +59,7 @@ Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this w
 
 - One file, UTF-8. `<style>` in `<head>`, `<script>` anywhere. No external scripts or stylesheets (the frame blocks them).
 - It runs in an `<iframe sandbox="allow-scripts">`. It cannot read the table's cookies, DOM, or call the server. Everything goes through `window.VTT`, which the table injects before your first script.
-- The table adds a dark base style (CSS variables `--bg --panel --text --dim --accent --border --danger --ok`). Override freely.
+- The table adds a base style that follows the table colour theme (the same themes as mode_1, see [Running mode_2](#running-mode_2)). CSS variables: `--bg --panel --panel2 --text --dim --accent --accent-text --border --danger --ok`. Use them instead of fixed colours and your widget matches every theme. Override freely.
 - Always start work inside `VTT.ready(function () { ... })`.
 - Images and files: use `VTT.assets.url(path)`. Data and fonts via `data:` URIs also work.
 
@@ -233,7 +233,16 @@ Each widget header has:
 - **minimize**: the widget becomes a pill at the bottom; click it to restore it in the same cells. Local to your screen.
 - **maximize**: covers the whole window (100% x 100vh, top z-index). Local to your screen.
 
-Double-click the title to rename (GM). **Edit layout** (GM) lets you drag headers and the resize corner on the grid; overlapping placements are refused.
+Double-click the title to rename (GM).
+
+## Layout, ready-made layouts and the shelf
+
+There is no layout edit mode: **drag a widget by its header** and **resize it with the right edge, bottom edge or bottom-right corner**, at any time. A grid and a preview of the target place appear while you drag. If you drop a widget on another one, the other widget makes room (it is pushed down). If something would be pushed below the last row the preview turns red and the move is not applied.
+
+- **GM**: the arrangement is shared. Players see every shown widget in the same place as you do.
+- **Players** can rearrange widgets for themselves too. This is stored only in their browser and never changes anything for others. Once the GM moves that widget or switches a layout, the GM position wins again for that widget. The **Reset my layout** button drops all of the player's own positions.
+- **Ready-made layouts (GM)**: the pills in the top bar (for example `Narration | Combat | Map`). The `+` button saves the current arrangement under a new name; a click on a pill switches everybody to it at once. A layout stores for each widget: position, eye (shown or hidden) and padlock, and the grid size. For the active layout a `*` means "changed since saved". Then the arrows button overwrites the layout with the current state; the pencil renames it and the cross deletes it. At most 20 layouts.
+- **Shelf**: switching to a layout moves the widgets that are not in it off the board. They keep their data, are not visible to players and do not take any place, so different layouts can use the same cells. The GM sees them as dashed pills at the bottom; a click puts the widget back where it was (neighbours make room). Minimize and maximize stay local to each screen and are not part of layouts.
 
 ## Files (assets)
 
@@ -267,6 +276,6 @@ cd tables/mode_2/frontend && npm install && npm run dev   # http://localhost:517
 
 There is no login in dev (no `.env` and a localhost client). The bottom-right button switches GM and player. Dev data: `tables/mode_2/data/state.json`.
 
-Production: run `scripts\build_mode2.bat`, edit `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`), upload the contents of `build/mode_2/` (PHP 7.4+). `data/` and `files/` must be writable. State, rolls and uploads stay in `data/` and `files/`.
+Production: run `scripts\build_mode2.bat`, edit `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, optional `VTT_COLOR_TEMPLATE`: `crimson` (default), `ember`, `forest`, `ocean` or `violet`, the same themes as mode_1), upload the contents of `build/mode_2/` (PHP 7.4+). `data/` and `files/` must be writable. State, rolls and uploads stay in `data/` and `files/`.
 
 mode_2 is standalone for now: it is not part of Table Manager and does not touch `VERSION` or `current-source`.

@@ -59,7 +59,7 @@ Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie ta
 
 - Jeden plik UTF-8. `<style>` w `<head>`, `<script>` gdziekolwiek. Bez zewnętrznych skryptów i arkuszy (ramka je blokuje).
 - Działa w `<iframe sandbox="allow-scripts">`. Nie czyta ciasteczek ani DOM stołu i nie woła serwera. Wszystko idzie przez `window.VTT`, które stół wstrzykuje przed Twoim pierwszym skryptem.
-- Stół dodaje ciemny styl bazowy (zmienne CSS `--bg --panel --text --dim --accent --border --danger --ok`). Możesz je dowolnie nadpisać.
+- Stół dodaje styl bazowy zgodny z motywem kolorów stołu (te same motywy co w mode_1, patrz [Uruchamianie mode_2](#uruchamianie-mode_2)). Zmienne CSS: `--bg --panel --panel2 --text --dim --accent --accent-text --border --danger --ok`. Używaj ich zamiast stałych kolorów, a widget będzie pasował do każdego motywu. Możesz je dowolnie nadpisać.
 - Zaczynaj pracę zawsze w `VTT.ready(function () { ... })`.
 - Obrazy i pliki: `VTT.assets.url(ścieżka)`. Identyfikatory `data:` też działają.
 
@@ -233,7 +233,16 @@ Nagłówek każdego widgetu ma:
 - **minimalizuj**: widget zamienia się w pigułkę na dole; kliknięcie przywraca go w te same komórki. Lokalnie, tylko na Twoim ekranie.
 - **maksymalizuj**: zajmuje całe okno (100% x 100vh, najwyższy z-index). Lokalnie, tylko na Twoim ekranie.
 
-Dwuklik na tytule zmienia nazwę (MG). **Edit layout** (MG) pozwala przeciągać nagłówki i uchwyt zmiany rozmiaru na siatce; nakładające się ułożenia są odrzucane.
+Dwuklik na tytule zmienia nazwę (MG).
+
+## Układ, gotowe układy i półka
+
+Nie ma trybu edycji układu: **przeciągasz widget za nagłówek** i **zmieniasz rozmiar prawą krawędzią, dolną krawędzią albo prawym dolnym rogiem**, zawsze. W trakcie przeciągania pojawia się siatka i podgląd docelowego miejsca. Jeśli upuścisz widget na inny, tamten ustępuje (jest spychany w dół). Gdy coś musiałoby wypaść poniżej ostatniego wiersza, podgląd robi się czerwony, a ruch nie jest wykonany.
+
+- **MG**: układ jest wspólny. Gracze widzą każdy pokazany widget w tym samym miejscu co Ty.
+- **Gracze** też mogą przestawiać widgety dla siebie. To zapisuje się tylko w ich przeglądarce i nikomu nie zmienia układu. Gdy MG ruszy dany widget albo przełączy układ, dla tego widgetu znów obowiązuje pozycja MG. Przycisk **Resetuj mój układ** wyrzuca wszystkie własne pozycje gracza.
+- **Gotowe układy (MG)**: pigułki w górnym pasku (np. `Narracja | Walka | Mapa`). Przycisk `+` zapisuje bieżące rozmieszczenie pod nową nazwą, a klik w pigułkę przełącza wszystkich naraz. Układ pamięta dla każdego widgetu pozycję, oko (pokazany lub ukryty) i kłódkę oraz rozmiar siatki. Przy aktywnym układzie `*` znaczy "zmieniony od zapisu". Wtedy przycisk ze strzałkami nadpisuje układ bieżącym stanem, ołówek zmienia nazwę, a krzyżyk usuwa układ. Maksymalnie 20 układów.
+- **Półka**: przełączenie na układ zdejmuje z planszy widgety, których w nim nie ma. Zachowują dane, gracze ich nie widzą i nie zajmują miejsca, więc różne układy mogą używać tych samych komórek. MG widzi je jako przerywane pigułki na dole; klik odkłada widget tam, gdzie był (sąsiedzi robią miejsce). Minimalizacja i maksymalizacja są lokalne dla ekranu i nie należą do układów.
 
 ## Pliki (assety)
 
@@ -267,6 +276,6 @@ cd tables/mode_2/frontend && npm install && npm run dev   # http://localhost:517
 
 W trybie dev nie ma logowania (brak `.env` i klient z localhost). Przycisk w prawym dolnym rogu przełącza MG i gracza. Dane dev: `tables/mode_2/data/state.json`.
 
-Produkcja: uruchom `scripts\build_mode2.bat`, edytuj `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`), wgraj zawartość `build/mode_2/` (PHP 7.4+). `data/` i `files/` muszą być zapisywalne. Stan, rzuty i wgrane pliki zostają w `data/` i `files/`.
+Produkcja: uruchom `scripts\build_mode2.bat`, edytuj `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, opcjonalnie `VTT_COLOR_TEMPLATE`: `crimson` (domyślny), `ember`, `forest`, `ocean` lub `violet`, te same motywy co w mode_1), wgraj zawartość `build/mode_2/` (PHP 7.4+). `data/` i `files/` muszą być zapisywalne. Stan, rzuty i wgrane pliki zostają w `data/` i `files/`.
 
 mode_2 jest na razie samodzielny: nie jest częścią Table Managera i nie rusza `VERSION` ani `current-source`.

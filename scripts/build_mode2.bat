@@ -58,6 +58,7 @@ echo [3/4] Copying files...
 xcopy /s /y /q "!SRC!\frontend\dist\app\*" "!OUT!\app\" >nul
 copy /y "!SRC!\api.php" "!OUT!\" >nul
 copy /y "!SRC!\index.php" "!OUT!\" >nul
+copy /y "!SRC!\themes.json" "!OUT!\" >nul
 xcopy /s /y /q "!SRC!\widgets" "!OUT!\widgets\" >nul
 if exist "!SRC!\files\templates\*.html" xcopy /y /q "!SRC!\files\templates\*.html" "!OUT!\files\templates\" >nul
 if not exist "!SRC!\.env.example" (

@@ -18,6 +18,7 @@ const VTT2_WIDGETS_DIR = __DIR__ . '/widgets';
 const VTT2_MAX_STATE_BYTES = 4000000;
 const VTT2_MAX_WIDGET_DATA_BYTES = 400000;
 const VTT2_MAX_UPLOAD_BYTES = 20971520;
+const VTT2_MAX_PRESETS = 20;
 const VTT2_ALLOWED_EXT = ['pdf', 'html', 'json', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
 const VTT2_BLOCKED_PARTS = [
     'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phar', 'phps',
@@ -147,6 +148,9 @@ function vtt2DefaultState()
         'eventSeq' => 0,
         'rolls' => [],
         'rollSeq' => 0,
+        'presets' => [],
+        'activePreset' => null,
+        'presetSeq' => 0,
     ];
 }
 
@@ -168,6 +172,16 @@ function vtt2ReadState()
         if (empty($w['data'])) {
             $state['widgets'][$i]['data'] = new stdClass();
         }
+        // starsze zapisy nie maja tych pol
+        if (!isset($w['gv'])) {
+            $state['widgets'][$i]['gv'] = 0;
+        }
+        if (!isset($w['shelf'])) {
+            $state['widgets'][$i]['shelf'] = false;
+        }
+    }
+    if (!is_array($state['presets'])) {
+        $state['presets'] = [];
     }
     return $state;
 }
@@ -204,7 +218,7 @@ function vtt2Mutate(callable $fn)
 
 function vtt2WidgetVisibleTo($w, $isGm)
 {
-    return $isGm || !empty($w['visible']);
+    return $isGm || (!empty($w['visible']) && empty($w['shelf']));
 }
 
 /** Widok stanu dla klienta. Gracz nie dostaje ukrytych widgetow ani ich danych. */
@@ -224,13 +238,19 @@ function vtt2View($state, $isGm)
             $events[] = $e;
         }
     }
-    return [
+    $view = [
         'version' => (int)$state['version'],
         'layout' => $state['layout'],
         'widgets' => $widgets,
         'events' => $events,
         'rolls' => $state['rolls'],
     ];
+    if ($isGm) {
+        // uklady (gotowce) widzi tylko MG
+        $view['presets'] = array_values($state['presets']);
+        $view['activePreset'] = $state['activePreset'];
+    }
+    return $view;
 }
 
 function vtt2FindWidget(&$state, $id)
@@ -546,6 +566,26 @@ function vtt2ValidateGrid($grid, $layout)
     return ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
 }
 
+function vtt2FindPreset(&$state, $id)
+{
+    foreach ($state['presets'] as $i => $p) {
+        if ($p['id'] === $id) {
+            return $i;
+        }
+    }
+    return -1;
+}
+
+/** Przycina pozycje do siatki (rozmiar i polozenie). */
+function vtt2ClampGrid($g, $cols, $rows)
+{
+    $w = max(1, min($cols, (int)($g['w'] ?? 1)));
+    $h = max(1, min($rows, (int)($g['h'] ?? 1)));
+    $c = max(1, min($cols - $w + 1, (int)($g['c'] ?? 1)));
+    $r = max(1, min($rows - $h + 1, (int)($g['r'] ?? 1)));
+    return ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
+}
+
 function vtt2GridOverlaps($a, $b)
 {
     return $a['c'] < $b['c'] + $b['w'] && $b['c'] < $a['c'] + $a['w']
@@ -563,6 +603,9 @@ function vtt2FindFreeSpot($state, $w, $h)
             $cand = ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
             $free = true;
             foreach ($state['widgets'] as $other) {
+                if (!empty($other['shelf'])) {
+                    continue;
+                }
                 if (vtt2GridOverlaps($cand, $other['grid'])) {
                     $free = false;
                     break;
@@ -609,7 +652,7 @@ function vtt2LooseEqual($a, $b)
 function vtt2ApplyOp(&$state, $op, $isGm, $name)
 {
     $type = $op['op'] ?? '';
-    if (in_array($type, ['add', 'remove', 'update', 'layout'], true) && !$isGm) {
+    if (in_array($type, ['add', 'remove', 'update', 'layout', 'preset-save', 'preset-rename', 'preset-apply', 'preset-delete'], true) && !$isGm) {
         throw new Vtt2Error('Tylko MG', 403);
     }
 
@@ -645,6 +688,8 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name)
                 'grid' => $grid,
                 'visible' => !empty($op['visible']),
                 'editable' => false,
+                'shelf' => false,
+                'gv' => 0,
                 'manifest' => $manifest,
                 'data' => new stdClass(),
             ];
@@ -680,7 +725,14 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name)
                 $w['alias'] = $set['alias'];
             }
             if (isset($set['grid'])) {
-                $w['grid'] = vtt2ValidateGrid($set['grid'], $state['layout']);
+                $newGrid = vtt2ValidateGrid($set['grid'], $state['layout']);
+                if ($newGrid !== $w['grid']) {
+                    $w['gv'] = (int)($w['gv'] ?? 0) + 1;
+                }
+                $w['grid'] = $newGrid;
+            }
+            if (array_key_exists('shelf', $set)) {
+                $w['shelf'] = (bool)$set['shelf'];
             }
             if (array_key_exists('visible', $set)) {
                 $w['visible'] = (bool)$set['visible'];
@@ -702,13 +754,108 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name)
             $state['layout'] = ['cols' => $cols, 'rows' => $rows];
             return null;
 
+        case 'preset-save':
+            $name = isset($op['name']) && is_string($op['name']) ? mb_substr(trim($op['name']), 0, 40) : '';
+            $items = [];
+            foreach ($state['widgets'] as $w) {
+                if (!empty($w['shelf'])) {
+                    continue;
+                }
+                $items[] = [
+                    'id' => $w['id'],
+                    'grid' => $w['grid'],
+                    'visible' => !empty($w['visible']),
+                    'editable' => !empty($w['editable']),
+                ];
+            }
+            if (isset($op['id'])) {
+                $pi = vtt2FindPreset($state, (string)$op['id']);
+                if ($pi < 0) {
+                    throw new Vtt2Error('Brak ukladu', 404);
+                }
+                if ($name !== '') {
+                    $state['presets'][$pi]['name'] = $name;
+                }
+                $state['presets'][$pi]['cols'] = $state['layout']['cols'];
+                $state['presets'][$pi]['rows'] = $state['layout']['rows'];
+                $state['presets'][$pi]['items'] = $items;
+                $presetId = $state['presets'][$pi]['id'];
+            } else {
+                if (count($state['presets']) >= VTT2_MAX_PRESETS) {
+                    throw new Vtt2Error('Za duzo ukladow');
+                }
+                $state['presetSeq'] = (int)$state['presetSeq'] + 1;
+                $presetId = 'p' . $state['presetSeq'];
+                $state['presets'][] = [
+                    'id' => $presetId,
+                    'name' => $name !== '' ? $name : 'Uklad ' . $state['presetSeq'],
+                    'cols' => $state['layout']['cols'],
+                    'rows' => $state['layout']['rows'],
+                    'items' => $items,
+                ];
+            }
+            $state['activePreset'] = $presetId;
+            return ['id' => $presetId];
+
+        case 'preset-rename':
+            $pi = vtt2FindPreset($state, (string)($op['id'] ?? ''));
+            if ($pi < 0) {
+                throw new Vtt2Error('Brak ukladu', 404);
+            }
+            $name = isset($op['name']) && is_string($op['name']) ? mb_substr(trim($op['name']), 0, 40) : '';
+            if ($name === '') {
+                throw new Vtt2Error('Pusta nazwa');
+            }
+            $state['presets'][$pi]['name'] = $name;
+            return null;
+
+        case 'preset-delete':
+            $pi = vtt2FindPreset($state, (string)($op['id'] ?? ''));
+            if ($pi < 0) {
+                throw new Vtt2Error('Brak ukladu', 404);
+            }
+            array_splice($state['presets'], $pi, 1);
+            if ($state['activePreset'] === ($op['id'] ?? null)) {
+                $state['activePreset'] = null;
+            }
+            return null;
+
+        case 'preset-apply':
+            $pi = vtt2FindPreset($state, (string)($op['id'] ?? ''));
+            if ($pi < 0) {
+                throw new Vtt2Error('Brak ukladu', 404);
+            }
+            $preset = $state['presets'][$pi];
+            $cols = max(4, min(24, (int)$preset['cols']));
+            $rows = max(2, min(24, (int)$preset['rows']));
+            $state['layout'] = ['cols' => $cols, 'rows' => $rows];
+            $byId = [];
+            foreach ($preset['items'] as $item) {
+                $byId[$item['id']] = $item;
+            }
+            foreach ($state['widgets'] as $wi => $w) {
+                if (isset($byId[$w['id']])) {
+                    $item = $byId[$w['id']];
+                    $state['widgets'][$wi]['grid'] = vtt2ClampGrid($item['grid'], $cols, $rows);
+                    $state['widgets'][$wi]['visible'] = !empty($item['visible']);
+                    $state['widgets'][$wi]['editable'] = !empty($item['editable']);
+                    $state['widgets'][$wi]['shelf'] = false;
+                } else {
+                    $state['widgets'][$wi]['grid'] = vtt2ClampGrid($w['grid'], $cols, $rows);
+                    $state['widgets'][$wi]['shelf'] = true;
+                }
+                $state['widgets'][$wi]['gv'] = (int)($w['gv'] ?? 0) + 1;
+            }
+            $state['activePreset'] = $preset['id'];
+            return null;
+
         case 'data':
             $i = vtt2FindWidget($state, (string)($op['id'] ?? ''));
             if ($i < 0) {
                 throw new Vtt2Error('Brak widgetu', 404);
             }
             $w = &$state['widgets'][$i];
-            if (!$isGm && (empty($w['visible']) || empty($w['editable']))) {
+            if (!$isGm && (empty($w['visible']) || !empty($w['shelf']) || empty($w['editable']))) {
                 throw new Vtt2Error('Widget jest zablokowany', 403);
             }
             $data = (array)$w['data'];

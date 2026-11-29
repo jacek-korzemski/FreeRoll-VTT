@@ -26,6 +26,8 @@ export function useGame() {
   const [state, setState] = useState(null)
   const [me, setMe] = useState(null)
   const [error, setError] = useState('')
+  const [apiStatus, setApiStatus] = useState('ok')
+  const [apiFlash, setApiFlash] = useState(0)
   const ref = useRef({ version: 0, pending: 0, chain: Promise.resolve(), latest: null })
 
   const applyServer = useCallback((s) => {
@@ -70,9 +72,13 @@ export function useGame() {
       if (r.pending > 0) return
       try {
         const res = await apiGet('check', { version: r.version })
+        setApiStatus('ok')
+        setApiFlash((n) => n + 1)
         if (res.changed) applyServer(res.state)
       } catch (e) {
         /* chwilowy brak sieci, nastepny tick sprobuje ponownie */
+        setApiStatus('error')
+        setApiFlash((n) => n + 1)
       }
     }
     const id = setInterval(tick, POLL_MS)
@@ -105,6 +111,7 @@ export function useGame() {
           try { await refetch() } catch (e) { /* ignore */ }
         }
         if (!silent) setError('')
+        if (err && err.status === undefined) setApiStatus('error')
         throw err
       },
     )
@@ -121,5 +128,5 @@ export function useGame() {
     setMe((m) => (m ? { ...m, name } : m))
   }, [])
 
-  return { state, me, error, mutate, roll, refetch, setName }
+  return { state, me, error, apiStatus, apiFlash, mutate, roll, refetch, setName }
 }

@@ -14,7 +14,7 @@
   body.can-edit #bar .edit { display: inline-flex; }
   #bar label { color: var(--dim); font-size: 12px; }
   #bar input[type=number] { width: 56px; }
-  #view { flex: 1; overflow: auto; position: relative; background: #0d0e12; }
+  #view { flex: 1; overflow: auto; position: relative; background: var(--bg); }
   #sizer { position: relative; }
   #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
   #grid { position: absolute; inset: 0; pointer-events: none; }
@@ -82,7 +82,7 @@
     stage.style.width = size.w + 'px';
     stage.style.height = size.h + 'px';
     stage.style.backgroundRepeat = 'no-repeat';
-    stage.style.backgroundColor = bgSize.w ? '' : '#15171d';
+    stage.style.backgroundColor = bgSize.w ? '' : 'var(--panel)';
     stage.style.transform = 'scale(' + zoom + ')';
     // pole przewijane musi znac rozmiar po skalowaniu
     view.style.setProperty('--w', size.w * zoom + 'px');

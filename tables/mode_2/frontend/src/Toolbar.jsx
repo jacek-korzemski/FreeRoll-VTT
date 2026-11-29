@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiGet, LOGOUT_URL } from './api.js'
 import { t } from './i18n.js'
+import PresetBar from './PresetBar.jsx'
 
 function AddMenu({ widgets, onAdd, toast }) {
   const [open, setOpen] = useState(false)
@@ -41,25 +42,51 @@ function AddMenu({ widgets, onAdd, toast }) {
   )
 }
 
-export default function Toolbar({ me, state, editLayout, onToggleEdit, onAdd, onFiles, onGrid, onName, toast }) {
+/** Kropka pollingu: zielona, gdy `check` przechodzi, czerwona, gdy nie. Mignieta przy kazdym ticku. */
+function StatusDot({ status, flash }) {
+  const [flashing, setFlashing] = useState(false)
+  const prev = useRef(flash)
+  useEffect(() => {
+    if (prev.current === flash) return undefined
+    prev.current = flash
+    setFlashing(true)
+    const timer = setTimeout(() => setFlashing(false), 300)
+    return () => clearTimeout(timer)
+  }, [flash])
+  return (
+    <span
+      className={`status-dot status-dot--${status}${flashing ? ' status-dot--flash' : ''}`}
+      title={status === 'ok' ? t('connected') : t('connError')}
+      role="status"
+      aria-label={status === 'ok' ? t('connected') : t('connError')}
+    />
+  )
+}
+
+export default function Toolbar({
+  me, state, apiStatus, apiFlash, hasLocal, onResetLocal,
+  onAdd, onFiles, onGrid, onName, presetActions, toast,
+}) {
   return (
     <header className="toolbar">
-      <strong className="brand">FreeRoll</strong>
+      <strong className="brand">{'\u{1F3B2}'} FreeRoll</strong>
+      <StatusDot status={apiStatus} flash={apiFlash} />
       {me.isGm && (
         <>
           <AddMenu widgets={state.widgets} onAdd={onAdd} toast={toast} />
           <button type="button" onClick={onFiles}>{t('files')}</button>
-          <button type="button" className={editLayout ? 'primary' : ''} onClick={onToggleEdit}>
-            {editLayout ? t('doneLayout') : t('editLayout')}
-          </button>
-          {editLayout && (
-            <button type="button" title={t('gridSize')} onClick={onGrid}>
-              {state.layout.cols} x {state.layout.rows}
-            </button>
-          )}
+          <PresetBar state={state} actions={presetActions} />
         </>
       )}
+      {!me.isGm && hasLocal && (
+        <button type="button" onClick={onResetLocal} title={t('resetLayoutTitle')}>{t('resetLayout')}</button>
+      )}
       <span className="spacer" />
+      {me.isGm && (
+        <button type="button" className="ghost" title={t('gridSize')} onClick={onGrid}>
+          {state.layout.cols} x {state.layout.rows}
+        </button>
+      )}
       <button type="button" className="ghost" title={t('setName')} onClick={onName}>
         {me.name || t('setName')}
       </button>

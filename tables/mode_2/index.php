@@ -8,7 +8,35 @@ define('VTT2_NO_DISPATCH', true);
 require_once __DIR__ . '/api.php';
 
 $env = vtt2Env();
-$lang = strtolower($env['VTT_LANGUAGE'] ?? 'en') === 'pl' ? 'pl' : 'en';
+
+/** Motyw kolorow jak w mode_1: tokeny z themes.json, wybor przez .env VTT_COLOR_TEMPLATE (domyslnie crimson). */
+function vtt2Theme($env)
+{
+    $file = __DIR__ . '/themes.json';
+    $catalog = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+    $themes = is_array($catalog) && isset($catalog['themes']) && is_array($catalog['themes']) ? $catalog['themes'] : [];
+    $default = is_array($catalog) && isset($catalog['default']) ? (string)$catalog['default'] : 'crimson';
+    $id = strtolower(trim((string)($env['VTT_COLOR_TEMPLATE'] ?? '')));
+    if ($id === '' || !isset($themes[$id])) {
+        $id = isset($themes[$default]) ? $default : (count($themes) ? (string)key($themes) : 'crimson');
+    }
+    $tokens = isset($themes[$id]['tokens']) && is_array($themes[$id]['tokens']) ? $themes[$id]['tokens'] : [];
+    $parts = [];
+    foreach ($tokens as $key => $value) {
+        if (!is_string($key) || !is_string($value) || !preg_match('/^[a-z0-9-]{1,40}$/', $key) || !preg_match('/^[#0-9a-zA-Z(),.% -]{1,60}$/', $value)) {
+            continue;
+        }
+        $parts[] = '--' . $key . ':' . $value;
+        if ($value[0] === '#' && preg_match('/^#([0-9a-fA-F]{6})$/', $value, $m)) {
+            $n = hexdec($m[1]);
+            $parts[] = '--' . $key . '-rgb:' . (($n >> 16) & 255) . ', ' . (($n >> 8) & 255) . ', ' . ($n & 255);
+        }
+    }
+    return ['id' => $id, 'style' => implode(';', $parts)];
+}
+
+$theme = vtt2Theme($env);
+$themeAttrs = 'data-theme="' . htmlspecialchars($theme['id'], ENT_QUOTES) . '" style="' . htmlspecialchars($theme['style'], ENT_QUOTES) . '"';$lang = strtolower($env['VTT_LANGUAGE'] ?? 'en') === 'pl' ? 'pl' : 'en';
 $L = $lang === 'pl' ? [
     'title' => 'FreeRoll VTT - widgety',
     'subtitle' => 'Podaj haslo, aby wejsc do gry',
@@ -57,33 +85,91 @@ $authed = vtt2IsDev() || !empty($_SESSION['vtt2_auth']);
 if (!$authed):
 ?>
 <!DOCTYPE html>
-<html lang="<?= $lang ?>">
+<html lang="<?= $lang ?>" <?= $themeAttrs ?>>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title><?= htmlspecialchars($L['title']) ?></title>
 <style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: system-ui, sans-serif; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #14151a; color: #eee; }
-form { background: #1f2129; border: 1px solid #333844; border-radius: 12px; padding: 2rem; width: min(92vw, 380px); display: flex; flex-direction: column; gap: .9rem; }
-h1 { font-size: 1.5rem; text-align: center; color: #e0b050; }
-p { text-align: center; color: #9aa; font-size: .9rem; }
-input[type=text], input[type=password] { padding: .8rem; border-radius: 8px; border: 1px solid #3a4050; background: #14151a; color: #eee; font-size: 1rem; }
-label.gm { display: flex; gap: .5rem; align-items: center; font-size: .9rem; color: #bbb; }
-button { padding: .8rem; border: 0; border-radius: 8px; background: #e0b050; color: #1a1305; font-weight: 700; font-size: 1rem; cursor: pointer; }
-.err { background: rgba(200,60,60,.2); border: 1px solid #c04040; border-radius: 6px; padding: .6rem; text-align: center; font-size: .9rem; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, var(--color-bg) 0%, var(--color-panel) 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-strong);
+}
+.login-container {
+    background: rgba(255, 255, 255, 0.05);
+    padding: 2rem 3rem;
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+}
+h1 { margin-bottom: 0.5rem; color: var(--color-accent); font-size: 2rem; }
+.subtitle { color: var(--color-text-dim); margin-bottom: 2rem; font-size: 0.9rem; }
+.error {
+    background: rgba(var(--color-accent-rgb), 0.2);
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent-hover);
+    padding: 0.75rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+}
+form { display: flex; flex-direction: column; gap: 1rem; }
+input[type="password"], input[type="text"] {
+    padding: 0.875rem 1rem;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--color-text-strong);
+    font-size: 1rem;
+    transition: border-color 0.2s;
+}
+input[type="password"]:focus, input[type="text"]:focus { outline: none; border-color: var(--color-accent); }
+input::placeholder { color: var(--color-text-dim); }
+.gm-checkbox { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem; cursor: pointer; user-select: none; }
+.gm-checkbox input[type="checkbox"] { width: 1.2rem; height: 1.2rem; cursor: pointer; accent-color: var(--color-accent); }
+.gm-checkbox label { cursor: pointer; font-size: 0.9rem; color: var(--color-text-muted); }
+button {
+    padding: 0.875rem;
+    background: var(--color-accent);
+    color: var(--color-text-strong);
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+}
+button:hover { background: var(--color-accent-hover); }
+button:active { transform: scale(0.98); }
+.dice { font-size: 3rem; margin-bottom: 1rem; }
 </style>
 </head>
 <body>
-<form method="POST">
+<div class="login-container">
+<div class="dice">&#127922;</div>
 <h1>FreeRoll VTT</h1>
-<p><?= htmlspecialchars($L['subtitle']) ?></p>
-<?php if ($error): ?><div class="err"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+<p class="subtitle"><?= htmlspecialchars($L['subtitle']) ?></p>
+<?php if ($error): ?><div class="error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+<form method="POST">
 <input type="text" name="name" maxlength="40" placeholder="<?= htmlspecialchars($L['name']) ?>">
 <input type="password" name="password" placeholder="<?= htmlspecialchars($L['password']) ?>" required autofocus>
-<label class="gm"><input type="checkbox" name="is_gm" value="1"> <?= htmlspecialchars($L['gm']) ?></label>
+<div class="gm-checkbox">
+<input type="checkbox" id="is_gm" name="is_gm" value="1">
+<label for="is_gm"><?= htmlspecialchars($L['gm']) ?></label>
+</div>
 <button type="submit"><?= htmlspecialchars($L['submit']) ?></button>
 </form>
+</div>
 </body>
 </html>
 <?php
@@ -91,10 +177,10 @@ button { padding: .8rem; border: 0; border-radius: 8px; background: #e0b050; col
 endif;
 
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
-$config = ['apiPath' => $base . 'api.php', 'language' => $lang, 'logoutUrl' => '?logout=1'];
+$config = ['apiPath' => $base . 'api.php', 'language' => $lang, 'logoutUrl' => '?logout=1', 'colorTemplate' => $theme['id']];
 ?>
 <!DOCTYPE html>
-<html lang="<?= $lang ?>">
+<html lang="<?= $lang ?>" <?= $themeAttrs ?>>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">

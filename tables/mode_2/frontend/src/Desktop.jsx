@@ -1,17 +1,16 @@
 import { useRef, useState } from 'react'
 import WidgetFrame from './WidgetFrame.jsx'
 import { t } from './i18n.js'
+import { placeWithPush, diffGrids } from './layout.js'
 
-function overlaps(a, b) {
-  return a.c < b.c + b.w && b.c < a.c + a.w && a.r < b.r + b.h && b.r < a.r + a.h
-}
+const DRAG_THRESHOLD = 4
 
-function Chrome({ widget, isGm, minimized, maximized, onMin, onMax, onUpdate, onRemove, editLayout, onPlacementStart }) {
+function Chrome({ widget, isGm, maximized, onMin, onMax, onUpdate, onRemove, onPlacementStart }) {
   const canEditInfo = widget.editable
   return (
     <div
-      className={'widget-head' + (editLayout ? ' is-draggable' : '')}
-      onPointerDown={editLayout ? (e) => onPlacementStart(e, widget, 'move') : undefined}
+      className="widget-head is-draggable"
+      onPointerDown={(e) => onPlacementStart(e, widget, 'move')}
     >
       <span
         className="widget-title"
@@ -59,107 +58,141 @@ function Chrome({ widget, isGm, minimized, maximized, onMin, onMax, onUpdate, on
   )
 }
 
+/**
+ * Pulpit. `grids` to mapa id -> faktyczne polozenie (u gracza moze byc lokalne).
+ * Przeciaganie naglowka i uchwytow dziala zawsze; `onLayout([{id, grid}])` dostaje zmiany po puszczeniu myszy.
+ */
 export default function Desktop({
-  state, isGm, hub, ui, editLayout, dragTargetId, interacting,
-  onMin, onMax, onUpdate, onRemove,
+  state, isGm, hub, ui, grids, dragTargetId, interacting,
+  onMin, onMax, onUpdate, onRemove, onLayout,
 }) {
   const desktopRef = useRef(null)
   const [placing, setPlacing] = useState(null)
   const { cols, rows } = state.layout
+  const board = state.widgets.filter((w) => !w.shelf)
 
   const startPlacement = (e, widget, mode) => {
-    if (!isGm || !editLayout || ui.max === widget.id) return
-    e.preventDefault()
+    if (e.button !== undefined && e.button !== 0) return
+    if (ui.max === widget.id) return
     const el = e.currentTarget
-    el.setPointerCapture(e.pointerId)
     const rect = desktopRef.current.getBoundingClientRect()
     const cellW = (rect.width - 12) / cols
     const cellH = (rect.height - 12) / rows
-    const start = { x: e.clientX, y: e.clientY, grid: { ...widget.grid } }
-    const others = state.widgets.filter((w) => w.id !== widget.id).map((w) => w.grid)
+    const baseGrid = grids[widget.id]
+    const items = board.map((w) => ({ id: w.id, grid: grids[w.id] || w.grid }))
+    const base = {}
+    items.forEach((it) => { base[it.id] = it.grid })
+    const start = { x: e.clientX, y: e.clientY }
+    let active = false
+    // przy 'move' nie blokujemy domyslnego zachowania (dwuklik tytulu dziala, dopoki ruch < progu)
+    // (a przechwycenie wskaznika dopiero po przekroczeniu progu, zeby nie zjadac klikniec)
+    if (mode !== 'move') {
+      e.preventDefault()
+      try { el.setPointerCapture(e.pointerId) } catch (err) { /* ignore */ }
+    }
 
     const compute = (ev) => {
       const dc = Math.round((ev.clientX - start.x) / cellW)
       const dr = Math.round((ev.clientY - start.y) / cellH)
-      let g
+      let g = { ...baseGrid }
       if (mode === 'move') {
-        g = {
-          ...start.grid,
-          c: Math.max(1, Math.min(cols - start.grid.w + 1, start.grid.c + dc)),
-          r: Math.max(1, Math.min(rows - start.grid.h + 1, start.grid.r + dr)),
-        }
+        g.c = Math.max(1, Math.min(cols - g.w + 1, g.c + dc))
+        g.r = Math.max(1, Math.min(rows - g.h + 1, g.r + dr))
       } else {
-        g = {
-          ...start.grid,
-          w: Math.max(1, Math.min(cols - start.grid.c + 1, start.grid.w + dc)),
-          h: Math.max(1, Math.min(rows - start.grid.r + 1, start.grid.h + dr)),
+        if (mode === 'resize' || mode === 'resize-e') g.w = Math.max(1, Math.min(cols - g.c + 1, g.w + dc))
+        if (mode === 'resize' || mode === 'resize-s') g.h = Math.max(1, Math.min(rows - g.r + 1, g.h + dr))
+      }
+      const res = placeWithPush(items, widget.id, g, cols, rows)
+      return { id: widget.id, grid: g, ok: res.ok, grids: res.grids }
+    }
+
+    const move = (ev) => {
+      if (!active) {
+        if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < DRAG_THRESHOLD) return
+        active = true
+        if (mode === 'move') {
+          try { el.setPointerCapture(e.pointerId) } catch (err) { /* ignore */ }
         }
       }
-      return { id: widget.id, grid: g, valid: !others.some((o) => overlaps(g, o)) }
+      setPlacing(compute(ev))
     }
-
-    const move = (ev) => setPlacing(compute(ev))
-    const up = (ev) => {
+    const finish = (ev, commit) => {
       el.removeEventListener('pointermove', move)
       el.removeEventListener('pointerup', up)
-      el.removeEventListener('pointercancel', up)
-      const result = compute(ev)
+      el.removeEventListener('pointercancel', cancel)
+      try { el.releasePointerCapture(e.pointerId) } catch (err) { /* ignore */ }
       setPlacing(null)
-      const g = result.grid
-      const changed = g.c !== start.grid.c || g.r !== start.grid.r || g.w !== start.grid.w || g.h !== start.grid.h
-      if (result.valid && changed) onUpdate(widget.id, { grid: g })
+      if (!commit || !active) return
+      const result = compute(ev)
+      if (!result.ok) return
+      const changes = diffGrids(base, result.grids)
+      if (changes.length) onLayout(changes)
     }
+    const up = (ev) => finish(ev, true)
+    const cancel = (ev) => finish(ev, false)
     el.addEventListener('pointermove', move)
     el.addEventListener('pointerup', up)
-    el.addEventListener('pointercancel', up)
-    setPlacing(compute(e))
+    el.addEventListener('pointercancel', cancel)
   }
 
-  const visibleCount = state.widgets.length
+  const showGrid = !!placing
+  const effective = (w) => {
+    if (placing && placing.ok && placing.grids[w.id]) return placing.grids[w.id]
+    return grids[w.id] || w.grid
+  }
 
   return (
     <div
       ref={desktopRef}
-      className={'desktop' + (editLayout ? ' is-editing' : '')}
+      className={'desktop' + (showGrid ? ' is-editing' : '')}
       style={{ '--cols': cols, '--rows': rows }}
     >
-      {editLayout && (
+      {showGrid && (
         <div className="grid-lines" aria-hidden="true">
           {Array.from({ length: cols * rows }, (_, i) => <i key={i} />)}
         </div>
       )}
 
-      {visibleCount === 0 && <div className="desktop-empty">{isGm ? t('empty') : t('emptyPlayer')}</div>}
+      {board.length === 0 && <div className="desktop-empty">{isGm ? t('empty') : t('emptyPlayer')}</div>}
+
+      {placing && (
+        <div
+          className={'placeholder' + (placing.ok ? '' : ' is-bad')}
+          style={{ gridColumn: `${placing.grid.c} / span ${placing.grid.w}`, gridRow: `${placing.grid.r} / span ${placing.grid.h}` }}
+        />
+      )}
 
       {state.widgets.map((w) => {
-        const minimized = !!ui.min[w.id]
-        const maximized = ui.max === w.id
-        const g = placing && placing.id === w.id ? placing.grid : w.grid
+        const minimized = !!ui.min[w.id] || !!w.shelf
+        const maximized = ui.max === w.id && !w.shelf
+        const g = effective(w)
         const style = maximized ? undefined : { gridColumn: `${g.c} / span ${g.w}`, gridRow: `${g.r} / span ${g.h}` }
         const cls = ['widget']
         if (minimized) cls.push('is-min')
         if (maximized) cls.push('is-max')
         if (isGm && !w.visible) cls.push('is-hidden')
         if (dragTargetId === w.id) cls.push('is-drop-target')
-        if (placing && placing.id === w.id) cls.push(placing.valid ? 'is-placing' : 'is-placing-bad')
+        if (placing && placing.id === w.id) cls.push(placing.ok ? 'is-placing' : 'is-placing-bad')
         return (
           <section key={w.id} className={cls.join(' ')} style={style} data-widget-shell={w.id}>
             <Chrome
               widget={w}
               isGm={isGm}
-              minimized={minimized}
               maximized={maximized}
               onMin={onMin}
               onMax={onMax}
               onUpdate={onUpdate}
               onRemove={onRemove}
-              editLayout={editLayout && isGm && !maximized}
               onPlacementStart={startPlacement}
             />
             <div className="widget-body">
-              <WidgetFrame widget={w} hub={hub} blocked={interacting || (editLayout && isGm) || !!placing} />
-              {editLayout && isGm && !maximized && (
-                <div className="resize-handle" onPointerDown={(e) => startPlacement(e, w, 'resize')} title="resize" />
+              <WidgetFrame widget={w} hub={hub} blocked={interacting || !!placing} />
+              {!maximized && (
+                <>
+                  <div className="resize-handle rh-e" onPointerDown={(e) => startPlacement(e, w, 'resize-e')} />
+                  <div className="resize-handle rh-s" onPointerDown={(e) => startPlacement(e, w, 'resize-s')} />
+                  <div className="resize-handle rh-se" onPointerDown={(e) => startPlacement(e, w, 'resize')} />
+                </>
               )}
             </div>
           </section>

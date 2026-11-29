@@ -1,12 +1,22 @@
 // @appgraff screen.panel-notes
-import React, { useState, useCallback, useEffect } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import NoteEditor from '../molecules/NoteEditor'
+import FloatingNoteWindow from '../molecules/FloatingNoteWindow'
 import { useNotesTemplate } from '../../contexts/NotesTemplateContext'
 import { readNoteStorageData } from '../../utils/noteTemplateMeta'
 import { t } from '../../lang'
 import { getTableItem, removeTableItem, setTableItem } from '../../utils/tableStorage'
 
 const STORAGE_KEY_CONFIG = 'vtt_notes_config'
+const STORAGE_KEY_FLOATS = 'vtt_notes_floats'
+
+const FLOAT_MIN_W = 280
+const FLOAT_MIN_H = 180
+const FLOAT_DEF_W = 560
+const FLOAT_DEF_H = 440
+const FLOAT_HEADER_H = 36
+const FLOAT_BASE_Z = 900000
 
 function normalizeConfig(raw) {
   const editorIds =
@@ -37,6 +47,47 @@ function listLabel(noteId, sources) {
   return t('notes.listUntitled')
 }
 
+/** Clamp a floating note window rect so it always stays fully inside the viewport. */
+function clampFloatRect(rect) {
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const width = Math.min(
+    Math.max(rect.width ?? FLOAT_DEF_W, FLOAT_MIN_W),
+    Math.max(FLOAT_MIN_W, vw)
+  )
+  const height = Math.min(
+    Math.max(rect.height ?? FLOAT_DEF_H, FLOAT_MIN_H),
+    Math.max(FLOAT_MIN_H, vh)
+  )
+  const minVisible = rect.collapsed ? FLOAT_HEADER_H : height
+  const left = Math.min(Math.max(0, rect.left ?? 0), Math.max(0, vw - width))
+  const top = Math.min(Math.max(0, rect.top ?? 0), Math.max(0, vh - minVisible))
+  return { left, top, width, height }
+}
+
+function loadFloats() {
+  const saved = getTableItem(STORAGE_KEY_FLOATS)
+  if (!saved) return { floats: {}, maxZ: 0 }
+  try {
+    const parsed = JSON.parse(saved)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { floats: {}, maxZ: 0 }
+    }
+    const entries = Object.entries(parsed)
+      .filter(([, f]) => f && typeof f === 'object')
+      .sort((a, b) => (a[1].z || 0) - (b[1].z || 0))
+    const floats = {}
+    let z = 0
+    for (const [fid, f] of entries) {
+      z += 1
+      floats[fid] = { ...clampFloatRect(f), collapsed: !!f.collapsed, z }
+    }
+    return { floats, maxZ: z }
+  } catch {
+    return { floats: {}, maxZ: 0 }
+  }
+}
+
 function NotesPanel() {
   const { setNoteOrder, sources } = useNotesTemplate() || {}
 
@@ -47,6 +98,112 @@ function NotesPanel() {
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [splitAllowed, setSplitAllowed] = useState(true)
   const [expandedNoteId, setExpandedNoteId] = useState(null)
+  const floatZRef = useRef(0)
+  const [floats, setFloats] = useState(() => {
+    const { floats: loaded, maxZ } = loadFloats()
+    floatZRef.current = maxZ
+    return loaded
+  })
+
+  useEffect(() => {
+    setTableItem(STORAGE_KEY_FLOATS, JSON.stringify(floats))
+  }, [floats])
+
+  // Drop windows whose notepad no longer exists (deleted or stale storage).
+  useEffect(() => {
+    setFloats((prev) => {
+      const stale = Object.keys(prev).filter((fid) => !editorIds.includes(fid))
+      if (stale.length === 0) return prev
+      const next = { ...prev }
+      stale.forEach((fid) => delete next[fid])
+      return next
+    })
+  }, [editorIds])
+
+  // Re-clamp all floating windows when the browser window is resized.
+  useEffect(() => {
+    const onWindowResize = () => {
+      setFloats((prev) => {
+        let changed = false
+        const next = {}
+        for (const [fid, f] of Object.entries(prev)) {
+          const r = clampFloatRect(f)
+          next[fid] = { ...f, ...r }
+          if (
+            r.left !== f.left ||
+            r.top !== f.top ||
+            r.width !== f.width ||
+            r.height !== f.height
+          ) {
+            changed = true
+          }
+        }
+        return changed ? next : prev
+      })
+    }
+    window.addEventListener('resize', onWindowResize)
+    return () => window.removeEventListener('resize', onWindowResize)
+  }, [])
+
+  const openFloat = useCallback((fid) => {
+    setFloats((prev) => {
+      const existing = prev[fid]
+      floatZRef.current += 1
+      if (existing) {
+        return { ...prev, [fid]: { ...existing, collapsed: false, z: floatZRef.current } }
+      }
+      const offset = 80 + (Object.keys(prev).length % 6) * 28
+      const base = clampFloatRect({
+        left: offset,
+        top: offset,
+        width: FLOAT_DEF_W,
+        height: FLOAT_DEF_H,
+      })
+      return { ...prev, [fid]: { ...base, collapsed: false, z: floatZRef.current } }
+    })
+  }, [])
+
+  const closeFloat = useCallback((fid) => {
+    setFloats((prev) => {
+      if (!prev[fid]) return prev
+      const next = { ...prev }
+      delete next[fid]
+      return next
+    })
+  }, [])
+
+  const focusFloat = useCallback((fid) => {
+    setFloats((prev) => {
+      const f = prev[fid]
+      if (!f) return prev
+      floatZRef.current += 1
+      return { ...prev, [fid]: { ...f, z: floatZRef.current } }
+    })
+  }, [])
+
+  const toggleFloatCollapsed = useCallback((fid) => {
+    setFloats((prev) =>
+      prev[fid] ? { ...prev, [fid]: { ...prev[fid], collapsed: !prev[fid].collapsed } } : prev
+    )
+  }, [])
+
+  const moveFloat = useCallback((fid, left, top) => {
+    setFloats((prev) => {
+      const f = prev[fid]
+      if (!f) return prev
+      const r = clampFloatRect({ ...f, left, top })
+      return { ...prev, [fid]: { ...f, left: r.left, top: r.top } }
+    })
+  }, [])
+
+  const resizeFloat = useCallback((fid, rect) => {
+    setFloats((prev) => {
+      const f = prev[fid]
+      if (!f) return prev
+      const r = clampFloatRect({ ...f, ...rect })
+      return { ...prev, [fid]: { ...f, ...r } }
+    })
+  }, [])
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 640px)')
@@ -355,6 +512,17 @@ function NotesPanel() {
                           )}
                         </span>
                       )}
+                      <span
+                        className={`notes-item-popout${floats[id] ? ' open' : ''}`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          openFloat(id)
+                        }}
+                        title={t('notes.popout')}
+                        role="presentation"
+                      >
+                        ⧉
+                      </span>
                       {editorIds.length > 1 && (
                         <span
                           className="notes-item-remove"
@@ -450,6 +618,33 @@ function NotesPanel() {
           ))}
         </div>
       </div>
+
+      {createPortal(
+        <>
+          {Object.entries(floats).map(([fid, f]) => (
+            <FloatingNoteWindow
+              key={fid}
+              id={fid}
+              title={listLabel(fid, sources)}
+              noteIndex={editorIds.indexOf(fid) + 1}
+              left={f.left}
+              top={f.top}
+              width={f.width}
+              height={f.height}
+              collapsed={f.collapsed}
+              zIndex={FLOAT_BASE_Z + f.z}
+              canRemove={editorIds.length > 1}
+              onRemove={handleRemoveFromEditor}
+              onFocus={() => focusFloat(fid)}
+              onMove={(l, tp) => moveFloat(fid, l, tp)}
+              onResize={(r) => resizeFloat(fid, r)}
+              onToggleCollapsed={() => toggleFloatCollapsed(fid)}
+              onClose={() => closeFloat(fid)}
+            />
+          ))}
+        </>,
+        document.body
+      )}
     </div>
   )
 }

@@ -19,6 +19,9 @@ export function NotesTemplateProvider({ children }) {
   const liveGettersRef = useRef({})
   /** Mounted template editors: latest title / field meta (DOM-derived). */
   const liveMetaRef = useRef({})
+  /** Per-note sync bus: noteId -> Set<callback>. Lets several mounted
+   *  editors of the same note (panel + floating window) mirror changes. */
+  const noteListenersRef = useRef({})
 
   const setNoteOrder = useCallback((ids) => {
     setNoteOrderState(Array.isArray(ids) ? [...ids] : [])
@@ -28,25 +31,65 @@ export function NotesTemplateProvider({ children }) {
     setSourcesRevision((r) => r + 1)
   }, [])
 
-  const registerNoteTemplate = useCallback((noteId, { title, fieldNames, fieldLabels, getFieldValue }) => {
-    liveGettersRef.current[noteId] = getFieldValue
-    liveMetaRef.current[noteId] = {
+  const subscribeNoteChange = useCallback((noteId, cb) => {
+    if (typeof cb !== 'function') return () => {}
+    let set = noteListenersRef.current[noteId]
+    if (!set) {
+      set = new Set()
+      noteListenersRef.current[noteId] = set
+    }
+    set.add(cb)
+    return () => {
+      set.delete(cb)
+      if (set.size === 0) delete noteListenersRef.current[noteId]
+    }
+  }, [])
+
+  const emitNoteChange = useCallback((noteId, msg) => {
+    const set = noteListenersRef.current[noteId]
+    if (!set) return
+    set.forEach((cb) => {
+      try {
+        cb(msg)
+      } catch (err) {
+        console.error(`[notes:${noteId}] change listener failed`, err)
+      }
+    })
+  }, [])
+
+  const registerNoteTemplate = useCallback((noteId, instanceId, { title, fieldNames, fieldLabels, getFieldValue }) => {
+    const key = instanceId ?? 'default'
+    if (!liveGettersRef.current[noteId]) liveGettersRef.current[noteId] = new Map()
+    if (!liveMetaRef.current[noteId]) liveMetaRef.current[noteId] = new Map()
+    liveGettersRef.current[noteId].set(key, getFieldValue)
+    liveMetaRef.current[noteId].set(key, {
       title: title ?? '',
       fieldNames: fieldNames || [],
       fieldLabels: fieldLabels || {},
+    })
+    setSourcesRevision((r) => r + 1)
+  }, [])
+
+  const unregisterNoteTemplate = useCallback((noteId, instanceId) => {
+    const key = instanceId ?? 'default'
+    const getters = liveGettersRef.current[noteId]
+    if (getters) {
+      getters.delete(key)
+      if (getters.size === 0) delete liveGettersRef.current[noteId]
+    }
+    const metas = liveMetaRef.current[noteId]
+    if (metas) {
+      metas.delete(key)
+      if (metas.size === 0) delete liveMetaRef.current[noteId]
     }
     setSourcesRevision((r) => r + 1)
   }, [])
 
-  const unregisterNoteTemplate = useCallback((noteId) => {
-    delete liveGettersRef.current[noteId]
-    delete liveMetaRef.current[noteId]
-    setSourcesRevision((r) => r + 1)
-  }, [])
-
   const getFieldValue = useCallback((noteId, fieldName) => {
-    const live = liveGettersRef.current[noteId]
-    if (live) {
+    const getters = liveGettersRef.current[noteId]
+    if (getters && getters.size > 0) {
+      // Most recently registered live instance wins.
+      const live = [...getters.values()][getters.size - 1]
       const v = live(fieldName)
       return v ?? ''
     }
@@ -59,7 +102,8 @@ export function NotesTemplateProvider({ children }) {
     return noteOrder.map((id, idx) => {
       const noteIndex = idx + 1
       const stored = readNoteStorageData(id)
-      const liveM = liveMetaRef.current[id]
+      const metas = liveMetaRef.current[id]
+      const liveM = metas && metas.size > 0 ? [...metas.values()][metas.size - 1] : null
       const titleFromStorage = stored?.title ?? ''
       const templateMeta =
         stored?.mode === 'template' && stored?.templateHtml
@@ -91,6 +135,8 @@ export function NotesTemplateProvider({ children }) {
     unregisterNoteTemplate,
     setNoteOrder,
     refreshNoteSources,
+    subscribeNoteChange,
+    emitNoteChange,
   }
 
   return (

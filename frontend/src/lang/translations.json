@@ -139,7 +139,10 @@
       "splitNarrowHint": "Two notepads at once is only available on wider screens.",
       "slotLeft": "Left",
       "slotRight": "Right",
-      "splitPickHint": "Click a notepad, then choose which column it opens in."
+      "splitPickHint": "Click a notepad, then choose which column it opens in.",
+      "popout": "Open in floating window",
+      "floatCollapse": "Collapse window",
+      "floatExpand": "Expand window"
     },
     "zoom": {
       "zoomOut": "Zoom out",
@@ -781,7 +784,10 @@
       "splitNarrowHint": "Tryb dwóch notatników jest dostępny na szerszym ekranie.",
       "slotLeft": "Lewa",
       "slotRight": "Prawa",
-      "splitPickHint": "Kliknij notatnik, potem wybierz kolumnę: lewa lub prawa."
+      "splitPickHint": "Kliknij notatnik, potem wybierz kolumnę: lewa lub prawa.",
+      "popout": "Otwórz w wolnym oknie",
+      "floatCollapse": "Zwiń okno",
+      "floatExpand": "Rozwiń okno"
     },
     "zoom": {
       "zoomOut": "Oddal",

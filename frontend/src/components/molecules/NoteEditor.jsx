@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useCallback, lazy, Suspense } from 'react'
+import React, { useRef, useEffect, useState, useCallback, lazy, Suspense, useId } from 'react'
 import SimpleWYSIWYG from '../atoms/SimpleWYSIWYG'
 import { t } from '../../lang'
 import { API_BASE, ENABLE_L5R } from '../../../config'
@@ -47,8 +47,14 @@ function NoteEditor({ id, noteIndex = 1, onRemove, canRemove, registerNoteTempla
   const registerNoteTemplate = registerProp ?? ctx.registerNoteTemplate
   const unregisterNoteTemplate = unregisterProp ?? ctx.unregisterNoteTemplate
   const refreshNoteSources = ctx.refreshNoteSources
+  const subscribeNoteChange = ctx.subscribeNoteChange
+  const emitNoteChange = ctx.emitNoteChange
+  const instanceId = useId()
   const storageKey = `vtt_notes_${id}`
   const editorRef = useRef(null)
+  const rootRef = useRef(null)
+  const suppressPersistRef = useRef(false)
+  const pendingRemoteRef = useRef(null)
   const templateRef = useRef(null)
   const menuRef = useRef(null)
   const loadMenuRef = useRef(null)
@@ -102,6 +108,18 @@ function NoteEditor({ id, noteIndex = 1, onRemove, canRemove, registerNoteTempla
     }
   }, [storageKey])
 
+  // Persists note data and notifies other mounted editors of the same note
+  // (e.g. a floating window) so they can mirror the change live.
+  const persist = useCallback((data) => {
+    if (suppressPersistRef.current) return
+    setTableItem(storageKey, JSON.stringify(data))
+    emitNoteChange?.(id, { origin: instanceId, data })
+    refreshNoteSources?.()
+  }, [storageKey, id, instanceId, emitNoteChange, refreshNoteSources])
+
+  const stateRef = useRef({ mode, templateHtml, title })
+  stateRef.current = { mode, templateHtml, title }
+
   // --- Notepad mode persistence ---
   const saveNotepad = useCallback((content, newTitle) => {
     const data = {
@@ -110,9 +128,8 @@ function NoteEditor({ id, noteIndex = 1, onRemove, canRemove, registerNoteTempla
       title: newTitle ?? title,
       lastModified: Date.now()
     }
-    setTableItem(storageKey, JSON.stringify(data))
-    refreshNoteSources?.()
-  }, [storageKey, title, refreshNoteSources])
+    persist(data)
+  }, [title, persist])
 
   const handleChange = useCallback((content) => {
     saveNotepad(content, title)
@@ -128,9 +145,8 @@ function NoteEditor({ id, noteIndex = 1, onRemove, canRemove, registerNoteTempla
       title: newTitle ?? title,
       lastModified: Date.now()
     }
-    setTableItem(storageKey, JSON.stringify(data))
-    refreshNoteSources?.()
-  }, [storageKey, templateHtml, templateId, templateFields, title, refreshNoteSources])
+    persist(data)
+  }, [templateHtml, templateId, templateFields, title, persist])
 
   const handleFieldChange = useCallback((fieldName, value) => {
     fieldsRef.current = { ...fieldsRef.current, [fieldName]: value }
@@ -143,11 +159,98 @@ function NoteEditor({ id, noteIndex = 1, onRemove, canRemove, registerNoteTempla
       title,
       lastModified: Date.now()
     }
-    setTableItem(storageKey, JSON.stringify(data))
-    refreshNoteSources?.()
-  }, [storageKey, templateHtml, templateId, title, refreshNoteSources])
+    persist(data)
+  }, [templateHtml, templateId, title, persist])
 
   handleFieldChangeRef.current = handleFieldChange
+
+  // --- Live sync with other mounted editors of this note ---
+  // (e.g. the same notepad open in the bottom panel and in a floating window).
+  const applyRemoteNow = useCallback((msg) => {
+    suppressPersistRef.current = true
+    try {
+      if (msg.cleared) {
+        editorRef.current?.clear()
+        setMode('notepad')
+        setTemplateHtml('')
+        setTemplateId('')
+        fieldsRef.current = {}
+        setTemplateFields({})
+        setTitle('')
+        setInitialContent('Notatnik')
+        return
+      }
+      const data = msg.data
+      if (!data || typeof data !== 'object') return
+      const current = stateRef.current
+      if (typeof data.title === 'string' && data.title !== current.title) {
+        setTitle(data.title)
+      }
+      if (data.mode === 'template' && data.templateHtml) {
+        if (current.mode !== 'template' || data.templateHtml !== current.templateHtml) {
+          fieldsRef.current = data.fields || {}
+          setTemplateFields(fieldsRef.current)
+          setMode('template')
+          setTemplateHtml(data.templateHtml)
+          setTemplateId(data.templateId || '')
+        } else {
+          const fields = data.fields || {}
+          fieldsRef.current = fields
+          setTemplateFields(fields)
+          const handle = mountHandleRef.current
+          if (handle) {
+            for (const [name, value] of Object.entries(fields)) {
+              if (handle.getFieldValue(name) !== value) handle.setFieldValue(name, value)
+            }
+          }
+        }
+      } else if (data.mode === 'notepad') {
+        const content = data.content ?? ''
+        if (current.mode !== 'notepad') setMode('notepad')
+        const el = editorRef.current?.getElement()
+        if (el && el.innerHTML !== content) el.innerHTML = content
+        setInitialContent(content)
+      }
+    } finally {
+      suppressPersistRef.current = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!subscribeNoteChange) return undefined
+    return subscribeNoteChange(id, (msg) => {
+      if (msg.origin === instanceId) return
+      const root = rootRef.current
+      if (root && document.activeElement && root.contains(document.activeElement)) {
+        // Local user is editing here: apply on blur so we don't yank the caret.
+        pendingRemoteRef.current = true
+        return
+      }
+      applyRemoteNow(msg)
+    })
+  }, [id, instanceId, subscribeNoteChange, applyRemoteNow])
+
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root) return undefined
+    const onFocusOut = (e) => {
+      if (e.relatedTarget && root.contains(e.relatedTarget)) return
+      if (!pendingRemoteRef.current) return
+      pendingRemoteRef.current = false
+      // Apply the freshest persisted state, not the stale captured message —
+      // local edits since then may have already won.
+      const raw = getTableItem(storageKey)
+      let msg = { cleared: true }
+      if (raw != null) {
+        let data = null
+        try { data = JSON.parse(raw) } catch { /* legacy raw string */ }
+        msg = data && typeof data === 'object' ? { data } : { data: { mode: 'notepad', content: raw } }
+      }
+      applyRemoteNow(msg)
+    }
+    root.addEventListener('focusout', onFocusOut)
+    return () => root.removeEventListener('focusout', onFocusOut)
+  }, [id, storageKey, applyRemoteNow])
 
   const handleTitleChange = useCallback((e) => {
     const newTitle = e.target.value
@@ -194,7 +297,7 @@ function NoteEditor({ id, noteIndex = 1, onRemove, canRemove, registerNoteTempla
     const fieldNames = [...new Set(fieldEntries.map(e => e.name))]
     const fieldLabels = Object.fromEntries(fieldEntries.map(e => [e.name, e.label]))
     if (registerNoteTemplate) {
-      registerNoteTemplate(id, { noteIndex, title, fieldNames, fieldLabels, getFieldValue: handle.getFieldValue })
+      registerNoteTemplate(id, instanceId, { noteIndex, title, fieldNames, fieldLabels, getFieldValue: handle.getFieldValue })
     }
 
     // L5R card pickers: only wired in builds with EnableL5r.
@@ -236,12 +339,12 @@ function NoteEditor({ id, noteIndex = 1, onRemove, canRemove, registerNoteTempla
     }
 
     return () => {
-      if (unregisterNoteTemplate) unregisterNoteTemplate(id)
+      if (unregisterNoteTemplate) unregisterNoteTemplate(id, instanceId)
       pickerCleanups.forEach((fn) => fn())
       handle.unmount()
       mountHandleRef.current = null
     }
-  }, [mode, templateHtml, templateRenderKey, id, noteIndex, title, registerNoteTemplate, unregisterNoteTemplate])
+  }, [mode, templateHtml, templateRenderKey, id, instanceId, noteIndex, title, registerNoteTemplate, unregisterNoteTemplate])
 
   const applyPicker = useCallback((entry) => {
     const handle = mountHandleRef.current
@@ -412,8 +515,7 @@ ${extraScripts}
               fieldsRef.current = data.fields || {}
               setTemplateFields(fieldsRef.current)
               setTitle(data.title || '')
-              setTableItem(storageKey, JSON.stringify(data))
-              refreshNoteSources?.()
+              persist(data)
               return
             }
           } catch { /* not valid json, treat as HTML */ }
@@ -438,8 +540,7 @@ ${extraScripts}
             title: detectedTitle,
             lastModified: Date.now()
           }
-          setTableItem(storageKey, JSON.stringify(data))
-          refreshNoteSources?.()
+          persist(data)
         } else {
           setMode('notepad')
           const detectedTitle = extractTitle(raw) || ''
@@ -452,7 +553,7 @@ ${extraScripts}
       reader.readAsText(file)
     }
     input.click()
-  }, [storageKey, title, saveNotepad, refreshNoteSources])
+  }, [title, saveNotepad, persist])
 
   const applyJsonFields = useCallback((fields) => {
     fieldsRef.current = { ...fieldsRef.current, ...fields }
@@ -465,10 +566,9 @@ ${extraScripts}
       title,
       lastModified: Date.now()
     }
-    setTableItem(storageKey, JSON.stringify(data))
-    refreshNoteSources?.()
+    persist(data)
     setTemplateRenderKey(k => k + 1)
-  }, [storageKey, templateHtml, templateId, title, refreshNoteSources])
+  }, [templateHtml, templateId, title, persist])
 
   const handleImportJson = useCallback(() => {
     setShowLoadMenu(false)
@@ -553,8 +653,7 @@ ${extraScripts}
             title: newTitle,
             lastModified: Date.now(),
           }
-          setTableItem(storageKey, JSON.stringify(data))
-          refreshNoteSources?.()
+          persist(data)
           setTemplateRenderKey(k => k + 1)
         } catch {
           // silently fail
@@ -563,7 +662,7 @@ ${extraScripts}
       reader.readAsText(file)
     }
     input.click()
-  }, [templateId, applyJsonFields, saveTemplate, storageKey, refreshNoteSources])
+  }, [templateId, applyJsonFields, saveTemplate, persist])
 
   const handleMismatchConfirm = useCallback(() => {
     if (pendingJsonFields) {
@@ -619,13 +718,12 @@ ${extraScripts}
         title: detectedTitle,
         lastModified: Date.now()
       }
-      setTableItem(storageKey, JSON.stringify(data))
-      refreshNoteSources?.()
+      persist(data)
     } catch {
       // silently fail
     }
     setShowTemplateModal(false)
-  }, [storageKey, refreshNoteSources])
+  }, [persist])
 
   const executeClearNotepad = useCallback(() => {
     if (mode === 'notepad') {
@@ -639,13 +737,15 @@ ${extraScripts}
     setTitle('')
     setInitialContent('Notatnik')
     removeTableItem(storageKey)
+    emitNoteChange?.(id, { origin: instanceId, cleared: true })
     refreshNoteSources?.()
-  }, [storageKey, mode, refreshNoteSources])
+  }, [storageKey, mode, id, instanceId, emitNoteChange, refreshNoteSources])
 
   const executeRemoveNotepad = useCallback(() => {
     removeTableItem(storageKey)
+    emitNoteChange?.(id, { origin: instanceId, removed: true })
     onRemove(id)
-  }, [storageKey, onRemove, id])
+  }, [storageKey, onRemove, id, instanceId, emitNoteChange])
 
   const handleClear = useCallback(() => {
     setConfirmAction('clear')
@@ -664,7 +764,7 @@ ${extraScripts}
   const handleConfirmCancel = useCallback(() => setConfirmAction(null), [])
 
   return (
-    <div className="note-editor">
+    <div className="note-editor" ref={rootRef}>
       <div className="note-editor-header">
         <input
           type="text"

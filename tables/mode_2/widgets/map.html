@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Map</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Mapa", "size": [8, 6], "exports": ["bg", "cell", "tokens"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+  #bar { display: flex; gap: 6px; padding: 6px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; align-items: center; }
+  #bar .edit { display: none; }
+  body.can-edit #bar .edit { display: inline-flex; }
+  #bar label { color: var(--dim); font-size: 12px; }
+  #bar input[type=number] { width: 56px; }
+  #view { flex: 1; overflow: auto; position: relative; background: #0d0e12; }
+  #sizer { position: relative; }
+  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #grid { position: absolute; inset: 0; pointer-events: none; }
+  .token { position: absolute; touch-action: none; user-select: none; cursor: default; }
+  body.can-edit .token { cursor: grab; }
+  .token img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; -webkit-user-drag: none; }
+  .token.dragging { opacity: .8; z-index: 10; cursor: grabbing; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="edit">
+    <button id="bg">Background</button>
+    <button id="addToken">+ Token</button>
+    <label><input type="checkbox" id="showGrid" checked> grid</label>
+    <label>cell <input type="number" id="cell" min="16" max="256" step="4"></label>
+  </span>
+  <button id="zin" title="Zoom in">+</button>
+  <button id="zout" title="Zoom out">&minus;</button>
+  <span id="info" style="color:var(--dim);font-size:12px"></span>
+</div>
+<div id="view"><div id="sizer"><div id="stage"><div id="grid"></div></div></div></div>
+
+<script>
+(function () {
+  var view = document.getElementById('view');
+  var stage = document.getElementById('stage');
+  var sizer = document.getElementById('sizer');
+  var grid = document.getElementById('grid');
+  var zoom = 1;
+  var bgSize = { w: 0, h: 0, src: '' };
+  var dragging = null;
+
+  function cell() { return Math.max(16, parseInt(VTT.state.get('cell', 64), 10) || 64); }
+  function tokens() { var t = VTT.state.get('tokens', []); return Array.isArray(t) ? t : []; }
+
+  function stageSize() {
+    var c = cell();
+    if (bgSize.w) return { w: bgSize.w, h: bgSize.h };
+    return { w: c * 24, h: c * 16 };
+  }
+
+  function renderBg() {
+    var src = VTT.state.get('bg', '');
+    if (!src) {
+      bgSize = { w: 0, h: 0, src: '' };
+      stage.style.backgroundImage = '';
+      render();
+      return;
+    }
+    if (bgSize.src === src) return;
+    var img = new Image();
+    img.onload = function () {
+      bgSize = { w: img.naturalWidth, h: img.naturalHeight, src: src };
+      stage.style.backgroundImage = 'url("' + VTT.assets.url(src) + '")';
+      render();
+    };
+    img.src = VTT.assets.url(src);
+  }
+
+  function render() {
+    document.body.classList.toggle('can-edit', VTT.canEdit);
+    var c = cell();
+    var size = stageSize();
+    stage.style.width = size.w + 'px';
+    stage.style.height = size.h + 'px';
+    stage.style.backgroundRepeat = 'no-repeat';
+    stage.style.backgroundColor = bgSize.w ? '' : '#15171d';
+    stage.style.transform = 'scale(' + zoom + ')';
+    // pole przewijane musi znac rozmiar po skalowaniu
+    view.style.setProperty('--w', size.w * zoom + 'px');
+    var show = VTT.state.get('showGrid', true);
+    grid.style.display = show ? 'block' : 'none';
+    grid.style.backgroundImage =
+      'linear-gradient(to right, rgba(255,255,255,.22) 1px, transparent 1px),' +
+      'linear-gradient(to bottom, rgba(255,255,255,.22) 1px, transparent 1px)';
+    grid.style.backgroundSize = c + 'px ' + c + 'px';
+    document.getElementById('cell').value = c;
+    document.getElementById('showGrid').checked = !!show;
+    document.getElementById('info').textContent = Math.round(zoom * 100) + '%';
+
+    Array.prototype.slice.call(stage.querySelectorAll('.token')).forEach(function (n) { n.remove(); });
+    tokens().forEach(function (t) {
+      var el = document.createElement('div');
+      el.className = 'token';
+      el.setAttribute('data-id', t.id);
+      var s = (t.size || 1) * c;
+      el.style.width = s + 'px';
+      el.style.height = s + 'px';
+      el.style.left = t.x * c + 'px';
+      el.style.top = t.y * c + 'px';
+      var img = document.createElement('img');
+      img.src = VTT.assets.url(t.src);
+      img.alt = '';
+      el.appendChild(img);
+      el.addEventListener('pointerdown', onDown);
+      el.addEventListener('contextmenu', function (e) {
+        e.preventDefault();
+        if (!VTT.canEdit) return;
+        VTT.state.set('tokens', tokens().filter(function (x) { return x.id !== t.id; }));
+      });
+      stage.appendChild(el);
+    });
+  }
+
+  function onDown(e) {
+    if (!VTT.canEdit || e.button !== 0) return;
+    e.preventDefault();
+    var el = e.currentTarget;
+    var c = cell();
+    var id = el.getAttribute('data-id');
+    var t = tokens().filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    el.setPointerCapture(e.pointerId);
+    el.classList.add('dragging');
+    dragging = { id: id, startX: e.clientX, startY: e.clientY, x: t.x, y: t.y, nx: t.x, ny: t.y };
+
+    function move(ev) {
+      var dx = (ev.clientX - dragging.startX) / zoom / c;
+      var dy = (ev.clientY - dragging.startY) / zoom / c;
+      dragging.nx = Math.round(dragging.x + dx);
+      dragging.ny = Math.round(dragging.y + dy);
+      el.style.left = (dragging.x + dx) * c + 'px';
+      el.style.top = (dragging.y + dy) * c + 'px';
+    }
+    function up() {
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.classList.remove('dragging');
+      var size = stageSize();
+      var maxX = Math.max(0, Math.floor(size.w / c) - 1);
+      var maxY = Math.max(0, Math.floor(size.h / c) - 1);
+      var nx = Math.max(0, Math.min(maxX, dragging.nx));
+      var ny = Math.max(0, Math.min(maxY, dragging.ny));
+      var d = dragging;
+      dragging = null;
+      if (nx !== d.x || ny !== d.y) {
+        VTT.state.set('tokens', tokens().map(function (x) { return x.id === d.id ? Object.assign({}, x, { x: nx, y: ny }) : x; }));
+      } else {
+        render();
+      }
+    }
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+  }
+
+  function newId() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+
+  VTT.ready(function () {
+    renderBg();
+    render();
+
+    VTT.state.onChange(function (changes) {
+      if ('bg' in changes) renderBg();
+      if (!dragging) render();
+    });
+    VTT.onPermission(render);
+
+    document.getElementById('bg').addEventListener('click', function () {
+      VTT.assets.pick({ types: ['image'] }).then(function (p) { if (p) VTT.state.set('bg', p); });
+    });
+    document.getElementById('addToken').addEventListener('click', function () {
+      VTT.assets.pick({ types: ['image'] }).then(function (p) {
+        if (!p) return;
+        VTT.state.set('tokens', tokens().concat([{ id: newId(), src: p, x: 1, y: 1, size: 1 }]));
+      });
+    });
+    document.getElementById('showGrid').addEventListener('change', function (e) { VTT.state.set('showGrid', e.target.checked); });
+    document.getElementById('cell').addEventListener('change', function (e) {
+      var v = Math.max(16, Math.min(256, parseInt(e.target.value, 10) || 64));
+      VTT.state.set('cell', v);
+    });
+    document.getElementById('zin').addEventListener('click', function () { zoom = Math.min(3, zoom + 0.25); render(); });
+    document.getElementById('zout').addEventListener('click', function () { zoom = Math.max(0.25, zoom - 0.25); render(); });
+    view.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoom = Math.max(0.25, Math.min(3, zoom + (e.deltaY < 0 ? 0.1 : -0.1)));
+      render();
+    }, { passive: false });
+  });
+})();
+</script>
+</body>
+</html>

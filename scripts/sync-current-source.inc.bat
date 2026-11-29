@@ -30,7 +30,7 @@ if exist "!CS!\README.md" copy /y "!CS!\README.md" "!CS_README!" >nul
 for /d %%D in ("!CS!\*") do rmdir /s /q "%%D"
 del /q "!CS!\*" >nul 2>nul
 
-xcopy /E /I /Y /Q "!ROOT!\build\*" "!CS!\" >nul
+xcopy /E /I /Y /Q "!ROOT!\build\mode_1\*" "!CS!\" >nul
 if errorlevel 4 (
     echo !CS_ERR!
     if exist "!CS_README!" del /q "!CS_README!" >nul

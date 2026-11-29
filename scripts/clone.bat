@@ -2,6 +2,8 @@
 REM @appgraff job.clone-room
 setlocal enabledelayedexpansion
 chcp 65001 >nul 2>nul
+for %%I in ("%~dp0..") do set "ROOT=%%~fI"
+cd /d "%ROOT%"
 
 echo.
 echo  ========================================
@@ -13,8 +15,8 @@ echo  No Node.js required.
 echo.
 
 set "SOURCE_FOLDER="
-set /p "SOURCE_FOLDER=Source folder [build]: "
-if "%SOURCE_FOLDER%"=="" set "SOURCE_FOLDER=build"
+set /p "SOURCE_FOLDER=Source folder [build\mode_1]: "
+if "%SOURCE_FOLDER%"=="" set "SOURCE_FOLDER=build\mode_1"
 
 if not exist "%SOURCE_FOLDER%\index.php" (
     echo [ERROR] Source folder "%SOURCE_FOLDER%" is not a valid build package.
@@ -31,8 +33,8 @@ if not exist "%SOURCE_FOLDER%\assets\index.js" (
 )
 
 set "DEST_FOLDER="
-set /p "DEST_FOLDER=Destination folder [build-copy]: "
-if "%DEST_FOLDER%"=="" set "DEST_FOLDER=build-copy"
+set /p "DEST_FOLDER=Destination folder [build\mode_1-copy]: "
+if "%DEST_FOLDER%"=="" set "DEST_FOLDER=build\mode_1-copy"
 
 if /i "%SOURCE_FOLDER%"=="%DEST_FOLDER%" (
     echo [ERROR] Source and destination folders must be different.
@@ -71,7 +73,7 @@ if not exist "%DEST_FOLDER%\backend\data" mkdir "%DEST_FOLDER%\backend\data"
 powershell -Command "if (-not (Test-Path '%DEST_FOLDER%\backend\data\.gitkeep')) { '' | Out-File -FilePath '%DEST_FOLDER%\backend\data\.gitkeep' -Encoding ASCII }"
 
 echo [3/3] Writing deployment configuration...
-powershell -ExecutionPolicy Bypass -File "write-deploy-env.ps1" -OutputPath "%DEST_FOLDER%\.env" -Password "%PASSWORD%" -GmPassword "%GM_PASSWORD%" -BasePath "%BASE_PATH%" -Language "%LANGUAGE%" -EnableL5r "%ENABLE_L5R%" -AllowedOrigins "%ALLOWED_ORIGINS%" -ColorTemplate "%COLOR_TEMPLATE%"
+powershell -ExecutionPolicy Bypass -File "%~dp0write-deploy-env.ps1" -OutputPath "%DEST_FOLDER%\.env" -Password "%PASSWORD%" -GmPassword "%GM_PASSWORD%" -BasePath "%BASE_PATH%" -Language "%LANGUAGE%" -EnableL5r "%ENABLE_L5R%" -AllowedOrigins "%ALLOWED_ORIGINS%" -ColorTemplate "%COLOR_TEMPLATE%"
 if !errorlevel! neq 0 (
     echo [ERROR] Writing %DEST_FOLDER%\.env failed!
     pause

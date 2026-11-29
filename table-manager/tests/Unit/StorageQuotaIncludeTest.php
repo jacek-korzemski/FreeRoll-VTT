@@ -18,7 +18,7 @@ class StorageQuotaIncludeTest extends TestCase
         mkdir($this->tempRoot.'/assets/templates', 0777, true);
         mkdir($this->tempRoot.'/assets/papers', 0777, true);
 
-        require_once dirname(__DIR__, 2).'/../backend/include/storage-quota.php';
+        require_once dirname(__DIR__, 2).'/../tables/mode_1/backend/include/storage-quota.php';
         vttSetAssetBackendRoot($this->tempRoot);
         vttSetUploadQuotaBytes(100);
     }

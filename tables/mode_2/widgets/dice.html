@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Dice</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Rzuty kością", "size": [4, 5], "singleton": true, "rolls": true }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .dice button { min-width: 52px; font-weight: 600; }
+  label { color: var(--dim); font-size: 12px; }
+  input[type=number] { width: 64px; }
+  #formula { flex: 1; min-width: 90px; }
+  #history { flex: 1; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); }
+  .roll { padding: 6px 10px; border-bottom: 1px solid var(--border); }
+  .roll .who { color: var(--accent); font-weight: 600; }
+  .roll .detail { color: var(--dim); font-size: 12px; }
+  .roll .total { font-size: 18px; font-weight: 700; float: right; }
+  .ok { color: var(--ok); } .fail { color: var(--danger); }
+</style>
+</head>
+<body>
+<div class="row dice" id="dice"></div>
+<div class="row">
+  <label>N <input type="number" id="count" min="1" max="50" value="1"></label>
+  <label>+/- <input type="number" id="mod" value="0"></label>
+  <input type="text" id="formula" placeholder="2d6+3">
+  <button id="go">Roll</button>
+</div>
+<div id="history"></div>
+
+<script>
+(function () {
+  var SIDES = [4, 6, 8, 10, 12, 20, 100];
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function describe(r) {
+    return r.parts.map(function (p, i) {
+      var sign = p.sign < 0 ? '-' : (i > 0 ? '+' : '');
+      if (p.const !== undefined) return sign + p.const;
+      return sign + p.n + 'd' + p.d + ' [' + p.rolls.join(', ') + ']';
+    }).join(' ');
+  }
+
+  function render() {
+    var list = VTT.rolls.list().slice().reverse();
+    document.getElementById('history').innerHTML = list.map(function (r) {
+      var mark = r.success === true ? ' <span class="ok">&#10003;</span>' : (r.success === false ? ' <span class="fail">&#10007;</span>' : '');
+      return '<div class="roll"><span class="total">' + r.total + mark + '</span>' +
+        '<span class="who">' + esc(r.name) + (r.label ? ' (' + esc(r.label) + ')' : '') + '</span>' +
+        '<div class="detail">' + esc(describe(r)) + '</div></div>';
+    }).join('');
+  }
+
+  function roll(formula) {
+    VTT.roll(formula).catch(function (e) { alert(e.message); });
+  }
+
+  VTT.ready(function () {
+    var box = document.getElementById('dice');
+    SIDES.forEach(function (s) {
+      var b = document.createElement('button');
+      b.textContent = 'd' + s;
+      b.addEventListener('click', function () {
+        var n = Math.max(1, parseInt(document.getElementById('count').value, 10) || 1);
+        var m = parseInt(document.getElementById('mod').value, 10) || 0;
+        roll(n + 'd' + s + (m ? (m > 0 ? '+' : '') + m : ''));
+      });
+      box.appendChild(b);
+    });
+    document.getElementById('go').addEventListener('click', function () {
+      var f = document.getElementById('formula').value.trim();
+      if (f) roll(f);
+    });
+    document.getElementById('formula').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') document.getElementById('go').click();
+    });
+    VTT.rolls.onChange(render);
+    render();
+  });
+})();
+</script>
+</body>
+</html>

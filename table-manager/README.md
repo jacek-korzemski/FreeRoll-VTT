@@ -1,7 +1,7 @@
 # FreeRoll Table Manager
 
 Panel do zakładania i kasowania stołów FreeRoll VTT. Laravel + Livewire + SQLite.
-Każdy stół to kopia paczki z `current-source/` (ten sam mechanizm co `clone.bat` w repozytorium VTT).
+Każdy stół to kopia paczki z `current-source/` (ten sam mechanizm co `scripts/clone.bat` w repozytorium VTT).
 
 ## Wymagania
 
@@ -9,7 +9,7 @@ Każdy stół to kopia paczki z `current-source/` (ten sam mechanizm co `clone.b
 - Composer
 - Node.js 18+ (tylko do zbudowania CSS/JS panelu: `npm run build`)
 - Apache z `mod_rewrite` (albo nginx — patrz niżej)
-- Gotowa paczka VTT z `build.bat` w katalogu głównym repozytorium FreeRoll
+- Gotowa paczka VTT z `scripts/build.bat` w katalogu głównym repozytorium FreeRoll
 
 ## Instalacja
 
@@ -34,7 +34,7 @@ Domyślnie `SEO=false`: adres `/` to logowanie, tak jak dotychczas. `SEO=true` w
 
 ## Paczka źródłowa (`current-source/`)
 
-1. W katalogu głównym FreeRoll odpal `build.bat` (albo `build_pl.bat`). Wymaga **Node.js** i **Composer**.
+1. W katalogu głównym FreeRoll odpal `scripts/build.bat` (albo `scripts/build_pl.bat`). Wymaga **Node.js** i **Composer**.
 2. Skrypt sam wgrywa gotową paczkę do `table-manager/current-source/` (z vendorami PHP i warstwą TTRPG). Możesz też ręcznie skopiować zawartość `build/` (nie sam folder).
 3. W `current-source/` muszą być m.in.:
    - `index.php`

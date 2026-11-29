@@ -8,7 +8,7 @@ Pamiętam tylko, proszę - nie używaj swojego głównego adresu e-mail, nie uż
 
 FreeRoll VTT to **lekki Virtual TableTop**, który budujesz raz, a potem hostujesz na **zwykłym serwerze PHP/Apache (lub nginx)** – bez Dockera czy działającego non‑stop Node’a.
 
-Możesz wdrożyć **jeden pokój**, wgrywając katalog `build/`, albo uruchomić **Table Manager** (`table-manager/`), w którym gracze zakładają konta i tworzą własne stoły (każdy stół to kopia zbudowanej paczki VTT).
+Możesz wdrożyć **jeden pokój**, wgrywając katalog `build/mode_1/`, albo uruchomić **Table Manager** (`table-manager/`), w którym gracze zakładają konta i tworzą własne stoły (każdy stół to kopia zbudowanej paczki VTT).
 
 ### Najważniejsze funkcje
 
@@ -65,13 +65,13 @@ Możesz wdrożyć **jeden pokój**, wgrywając katalog `build/`, albo uruchomić
   - podstawowa walidacja typów plików i rozmiarów, komunikaty o błędach
 
 - **Prosta autoryzacja i tryb MG**
-  - **hasło gracza** i **hasło MG**, definiowane w `build/.env`
+  - **hasło gracza** i **hasło MG**, definiowane w `build/mode_1/.env`
   - strona logowania obsługiwana przez `index.php`, z tekstami zależnymi od `VTT_LANGUAGE`
   - backend rozróżnia **MG vs gracz** i ogranicza wrażliwe akcje (upload, edycja mgły, zmiany scen itp.)
 
 - **Wielojęzyczny interfejs (en / pl)**
-  - wszystkie teksty trzymane w `frontend/src/lang/translations.json`
-  - język wybierany w `build/.env` (`VTT_LANGUAGE=en` lub `pl`)
+  - wszystkie teksty trzymane w `tables/mode_1/frontend/src/lang/translations.json`
+  - język wybierany w `build/mode_1/.env` (`VTT_LANGUAGE=en` lub `pl`)
 
 ---
 
@@ -80,13 +80,13 @@ Możesz wdrożyć **jeden pokój**, wgrywając katalog `build/`, albo uruchomić
 ### Do zbudowania aplikacji (maintainerzy)
 
 - **Node.js 18+** (`https://nodejs.org/`)
-- **Composer** (`https://getcomposer.org/`) — instaluje warstwę TTRPG Manager do `build/backend/vendor`
-- **Windows** (jeśli chcesz używać dostarczonych skryptów `build.bat` / `build_pl.bat`)
+- **Composer** (`https://getcomposer.org/`) — instaluje warstwę TTRPG Manager do `build/mode_1/backend/vendor`
+- **Windows** (jeśli chcesz używać dostarczonych skryptów `scripts/build.bat` / `scripts/build_pl.bat`)
 
 ### Do utworzenia kolejnego pokoju z gotowej paczki (bez Node)
 
-- **Windows** z PowerShell (dla `clone.bat`)
-- istniejący katalog `build/` (z `build.bat` lub pobranego ZIP-a)
+- **Windows** z PowerShell (dla `scripts/clone.bat`)
+- istniejący katalog `build/mode_1/` (z `scripts/build.bat` lub pobranego ZIP-a)
 
 ### Serwer do uruchomienia paczki
 
@@ -105,26 +105,26 @@ Wygenerowany katalog `build` to statyczne assety + mały backend PHP, więc dzia
 
 W katalogu głównym projektu uruchom **jeden** z poniższych skryptów:
 
-- `build.bat` – interaktywne budowanie (komunikaty po angielsku, domyślny język UI: **en**)
-- `build_pl.bat` – interaktywne budowanie (komunikaty po polsku, domyślny język UI: **pl**)
+- `scripts/build.bat` – interaktywne budowanie (komunikaty po angielsku, domyślny język UI: **en**)
+- `scripts/build_pl.bat` – interaktywne budowanie (komunikaty po polsku, domyślny język UI: **pl**)
 
-Skrypt zbiera ustawienia wdrożenia (hasła, ścieżka, język, L5R, CORS), uruchamia `npm run build`, `composer install --no-dev` w backendzie, składa katalog `build/` i kopiuje paczkę do `table-manager/current-source/`.
+Skrypt zbiera ustawienia wdrożenia (hasła, ścieżka, język, L5R, CORS), uruchamia `npm run build`, `composer install --no-dev` w backendzie, składa katalog `build/mode_1/` i kopiuje paczkę do `table-manager/current-source/`.
 
-Wszystkie ustawienia wdrożenia trafiają do **`build/.env`** (patrz [`deploy.env.example`](deploy.env.example)). Paczka frontendu jest niezależna od ścieżki i języka – `index.php` czyta `.env` w runtime.
+Wszystkie ustawienia wdrożenia trafiają do **`build/mode_1/.env`** (patrz [`deploy.env.example`](../tables/mode_1/deploy.env.example)). Paczka frontendu jest niezależna od ścieżki i języka – `index.php` czyta `.env` w runtime.
 
 ### 2. Sklonuj kolejny pokój (bez Node.js)
 
-Jeśli masz już katalog `build/` i potrzebujesz kolejnej instancji (inna ścieżka, hasła lub język):
+Jeśli masz już katalog `build/mode_1/` i potrzebujesz kolejnej instancji (inna ścieżka, hasła lub język):
 
 ```bat
-clone.bat
+scripts/clone.bat
 ```
 
-Skrypt kopiuje paczkę do nowego folderu i zapisuje świeży `build/.env`. Dane sesji (`backend/data/state.json`) są resetowane.
+Skrypt kopiuje paczkę do nowego folderu i zapisuje świeży `build/mode_1/.env`. Dane sesji (`backend/data/state.json`) są resetowane.
 
 ### 3. Wgraj paczkę na serwer
 
-- **Wgraj zawartość katalogu `build/`** (nie sam folder) do docelowego katalogu na serwerze zgodnego z `VTT_BASE_PATH` z `.env`.
+- **Wgraj zawartość katalogu `build/mode_1/`** (nie sam folder) do docelowego katalogu na serwerze zgodnego z `VTT_BASE_PATH` z `.env`.
 - Na serwerze umieść własne materiały w:
   - `backend/assets/map/` – elementy mapy
   - `backend/assets/tokens/` – tokeny
@@ -136,19 +136,19 @@ Skrypt kopiuje paczkę do nowego folderu i zapisuje świeży `build/.env`. Dane 
 
 Następnie otwórz w przeglądarce skonfigurowany adres (np. `https://twojadomena.pl/vtt/room1/`) i zaloguj się wybranym hasłem gracza / MG.
 
-Aby później zmienić hasła lub ścieżkę, edytuj `build/.env` na serwerze (albo uruchom lokalnie `clone.bat` i wgraj ponownie).
+Aby później zmienić hasła lub ścieżkę, edytuj `build/mode_1/.env` na serwerze (albo uruchom lokalnie `scripts/clone.bat` i wgraj ponownie).
 
 ---
 
 ## Table Manager (wiele stołów, konta użytkowników)
 
-[Table Manager](table-manager/) to panel Laravel + Livewire + SQLite. Użytkownicy się rejestrują, zakładają do **3 stołów** na konto (domyślnie **50 MB** wgranych materiałów na stół, czyli **150 MB** na konto) i grają pod `/vtt/user/<username>/<slug>/`. Każdy stół to pełna kopia paczki VTT z `table-manager/current-source/` (ten sam pomysł co `clone.bat`).
+[Table Manager](../table-manager/) to panel Laravel + Livewire + SQLite. Użytkownicy się rejestrują, zakładają do **3 stołów** na konto (domyślnie **50 MB** wgranych materiałów na stół, czyli **150 MB** na konto) i grają pod `/vtt/user/<username>/<slug>/`. Każdy stół to pełna kopia paczki VTT z `table-manager/current-source/` (ten sam pomysł co `scripts/clone.bat`).
 
-Wybierz ten wariant, gdy chcesz jeden hosting z wieloma pokojami zamiast ręcznego wgrywania `build/` na każdą sesję.
+Wybierz ten wariant, gdy chcesz jeden hosting z wieloma pokojami zamiast ręcznego wgrywania `build/mode_1/` na każdą sesję.
 
 ### Dodatkowe wymagania (Table Manager)
 
-- **PHP 8.3+** (samodzielny pokój z `build/` może działać na starszym PHP)
+- **PHP 8.3+** (samodzielny pokój z `build/mode_1/` może działać na starszym PHP)
 - **Composer**
 - **Node.js 18+** (tylko do zbudowania CSS/JS panelu: `npm run build` w `table-manager/`)
 - Apache z `mod_rewrite` albo nginx (patrz niżej)
@@ -158,8 +158,8 @@ Wybierz ten wariant, gdy chcesz jeden hosting z wieloma pokojami zamiast ręczne
 
 Table Manager **nie** odpala `npm run build` ani `composer install` przy tworzeniu stołu. Paczka VTT musi być już złożona.
 
-1. W **katalogu głównym** repozytorium FreeRoll odpal `build.bat` albo `build_pl.bat` (Node.js + Composer).
-2. Skrypt zapisuje `build/` **i** kopiuje go do `table-manager/current-source/` (zostawia `current-source/README.md`).
+1. W **katalogu głównym** repozytorium FreeRoll odpal `scripts/build.bat` albo `scripts/build_pl.bat` (Node.js + Composer).
+2. Skrypt zapisuje `build/mode_1/` **i** kopiuje go do `table-manager/current-source/` (zostawia `current-source/README.md`).
 3. W `current-source/` powinny być m.in.:
    - `index.php`
    - `assets/index.js`
@@ -172,7 +172,7 @@ Table Manager **nie** odpala `npm run build` ani `composer install` przy tworzen
 
 Flaga L5R jest dziedziczona z `current-source/.env` (`VTT_ENABLE_L5R`). Żeby nowe stoły miały L5R, zbuduj paczkę z włączonym L5R.
 
-Jeśli pominiesz automatyczne kopiowanie, wklej **zawartość** katalogu `build/` (nie sam folder) do `table-manager/current-source/`.
+Jeśli pominiesz automatyczne kopiowanie, wklej **zawartość** katalogu `build/mode_1/` (nie sam folder) do `table-manager/current-source/`.
 
 ### 2. Zainstaluj Table Manager
 
@@ -197,7 +197,7 @@ Domyślnie `SEO=false`: adres `/` to logowanie. `SEO=true` włącz tylko na witr
 
 ### 3. Skieruj serwer WWW na `table-manager/public`
 
-**DocumentRoot musi wskazywać na `table-manager/public`**, nie na korzeń repozytorium i nie na pojedynczy folder `build/` VTT.
+**DocumentRoot musi wskazywać na `table-manager/public`**, nie na korzeń repozytorium i nie na pojedynczy folder `build/mode_1/` VTT.
 
 | Adres | Co to jest |
 |-------|------------|
@@ -205,7 +205,7 @@ Domyślnie `SEO=false`: adres `/` to logowanie. `SEO=true` włącz tylko na witr
 | `https://twojadomena.pl/vtt/user/<username>/<slug>/` | Gotowy stół VTT |
 | `https://twojadomena.pl/admin` | Panel admina (tylko z paska adresu — bez linku w UI gracza) |
 
-Laravelowe `.htaccess` serwuje istniejące pliki pod `/vtt/` jak zwykłe PHP/statyki, więc sklonowane stoły działają jak samodzielny upload `build/`.
+Laravelowe `.htaccess` serwuje istniejące pliki pod `/vtt/` jak zwykłe PHP/statyki, więc sklonowane stoły działają jak samodzielny upload `build/mode_1/`.
 
 **Szkic nginx:**
 
@@ -241,7 +241,7 @@ Hasła VTT i język można potem zmienić z dashboardu. Usunięcie stołu kasuje
 
 ### 5. Skonfiguruj panel admina
 
-Logowanie admina **nie** jest w bazie danych. Przed produkcją edytuj [`table-manager/config/admin.php`](table-manager/config/admin.php):
+Logowanie admina **nie** jest w bazie danych. Przed produkcją edytuj [`table-manager/config/admin.php`](../table-manager/config/admin.php):
 
 ```php
 'username' => 'admin',
@@ -263,7 +263,7 @@ php artisan serve
 
 Wbudowany serwer PHP serwuje `public/`, więc `/vtt/user/...` działa, o ile `current-source/` jest wgrane.
 
-Więcej szczegółów: [`table-manager/README.md`](table-manager/README.md).
+Więcej szczegółów: [`table-manager/README.md`](../table-manager/README.md).
 
 ---
 
@@ -272,7 +272,7 @@ Więcej szczegółów: [`table-manager/README.md`](table-manager/README.md).
 ### Backend w trybie deweloperskim (bez logowania, CORS dla localhost)
 
 ```bash
-cd backend
+cd tables/mode_1
 php -S localhost:8080
 ```
 
@@ -281,7 +281,7 @@ Uruchamia to wbudowany serwer PHP pod `http://localhost:8080` i włącza skróty
 ### Frontend z serwerem deweloperskim Vite
 
 ```bash
-cd frontend
+cd tables/mode_1/frontend
 npm install
 npm run dev
 ```

@@ -18,7 +18,7 @@ if /i "%PROMPT_LOCALE%"=="pl" (
     set "TV_INFO=Installing PHP dependencies (Composer, --no-dev)..."
 )
 
-if not exist "!ROOT!\backend\composer.json" (
+if not exist "!ROOT!\tables\mode_1\backend\composer.json" (
     echo !TV_ERR_JSON!
     exit /b 1
 )
@@ -32,16 +32,16 @@ if errorlevel 1 (
 
 echo !TV_INFO!
 
-if not exist "!ROOT!\build\backend\src" mkdir "!ROOT!\build\backend\src"
-xcopy /E /I /Y /Q "!ROOT!\backend\src" "!ROOT!\build\backend\src\" >nul
-if exist "!ROOT!\backend\include" (
-    if not exist "!ROOT!\build\backend\include" mkdir "!ROOT!\build\backend\include"
-    xcopy /E /I /Y /Q "!ROOT!\backend\include" "!ROOT!\build\backend\include\" >nul
+if not exist "!ROOT!\build\mode_1\backend\src" mkdir "!ROOT!\build\mode_1\backend\src"
+xcopy /E /I /Y /Q "!ROOT!\tables\mode_1\backend\src" "!ROOT!\build\mode_1\backend\src\" >nul
+if exist "!ROOT!\tables\mode_1\backend\include" (
+    if not exist "!ROOT!\build\mode_1\backend\include" mkdir "!ROOT!\build\mode_1\backend\include"
+    xcopy /E /I /Y /Q "!ROOT!\tables\mode_1\backend\include" "!ROOT!\build\mode_1\backend\include\" >nul
 )
-copy /y "!ROOT!\backend\composer.json" "!ROOT!\build\backend\" >nul
-if exist "!ROOT!\backend\composer.lock" copy /y "!ROOT!\backend\composer.lock" "!ROOT!\build\backend\" >nul
+copy /y "!ROOT!\tables\mode_1\backend\composer.json" "!ROOT!\build\mode_1\backend\" >nul
+if exist "!ROOT!\tables\mode_1\backend\composer.lock" copy /y "!ROOT!\tables\mode_1\backend\composer.lock" "!ROOT!\build\mode_1\backend\" >nul
 
-cd /d "!ROOT!\build\backend"
+cd /d "!ROOT!\build\mode_1\backend"
 call composer install --no-dev --optimize-autoloader --no-interaction
 set "TV_CERR=!errorlevel!"
 cd /d "!ROOT!"
@@ -50,7 +50,7 @@ if not "!TV_CERR!"=="0" (
     exit /b 1
 )
 
-if not exist "!ROOT!\build\backend\vendor\autoload.php" (
+if not exist "!ROOT!\build\mode_1\backend\vendor\autoload.php" (
     echo !TV_ERR_AUTOLOAD!
     exit /b 1
 )
@@ -58,18 +58,18 @@ if not exist "!ROOT!\build\backend\vendor\autoload.php" (
 (
     echo Order Allow,Deny
     echo Deny from all
-) > "!ROOT!\build\backend\vendor\.htaccess"
+) > "!ROOT!\build\mode_1\backend\vendor\.htaccess"
 
 (
     echo Order Allow,Deny
     echo Deny from all
-) > "!ROOT!\build\backend\src\.htaccess"
+) > "!ROOT!\build\mode_1\backend\src\.htaccess"
 
-if exist "!ROOT!\build\backend\include" (
+if exist "!ROOT!\build\mode_1\backend\include" (
     (
         echo Order Allow,Deny
         echo Deny from all
-    ) > "!ROOT!\build\backend\include\.htaccess"
+    ) > "!ROOT!\build\mode_1\backend\include\.htaccess"
 )
 
 exit /b 0

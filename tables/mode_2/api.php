@@ -1,0 +1,1088 @@
+<?php
+/**
+ * FreeRoll mode_2 - jedno lekkie API.
+ *
+ * Stan gry: data/state.json. Pliki uzytkownika: files/. Polling: ?action=check&version=N.
+ * PHP 7.4+. Bez zaleznosci.
+ *
+ * index.php wczytuje ten plik z VTT2_NO_DISPATCH, zeby uzyc helperow sesji i .env.
+ */
+
+// ---------------------------------------------------------------- konfiguracja
+
+const VTT2_DATA_DIR = __DIR__ . '/data';
+const VTT2_STATE_FILE = VTT2_DATA_DIR . '/state.json';
+const VTT2_LOCK_FILE = VTT2_DATA_DIR . '/state.lock';
+const VTT2_FILES_DIR = __DIR__ . '/files';
+const VTT2_WIDGETS_DIR = __DIR__ . '/widgets';
+const VTT2_MAX_STATE_BYTES = 4000000;
+const VTT2_MAX_WIDGET_DATA_BYTES = 400000;
+const VTT2_MAX_UPLOAD_BYTES = 20971520;
+const VTT2_ALLOWED_EXT = ['pdf', 'html', 'json', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
+const VTT2_BLOCKED_PARTS = [
+    'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phar', 'phps',
+    'cgi', 'pl', 'py', 'sh', 'exe', 'bat', 'cmd', 'htaccess', 'htpasswd', 'asp', 'aspx', 'jsp', 'ini',
+];
+
+class Vtt2Error extends Exception
+{
+    public $httpCode;
+
+    public function __construct($message, $httpCode = 400)
+    {
+        parent::__construct($message);
+        $this->httpCode = $httpCode;
+    }
+}
+
+// ---------------------------------------------------------------- env i sesja
+
+function vtt2Env()
+{
+    static $env = null;
+    if ($env !== null) {
+        return $env;
+    }
+    $env = [];
+    $path = __DIR__ . '/.env';
+    if (is_file($path)) {
+        foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+            $line = trim($line);
+            if ($line === '' || $line[0] === '#' || strpos($line, '=') === false) {
+                continue;
+            }
+            list($k, $v) = explode('=', $line, 2);
+            $env[trim($k)] = trim(trim($v), '"\'');
+        }
+    }
+    return $env;
+}
+
+function vtt2IsLoopback()
+{
+    $addr = $_SERVER['REMOTE_ADDR'] ?? '';
+    return $addr === '127.0.0.1' || $addr === '::1';
+}
+
+/** Dev: brak .env i polaczenie z localhost. Wtedy brak logowania, rola z naglowka X-Dev-Role. */
+function vtt2IsDev()
+{
+    return !is_file(__DIR__ . '/.env') && vtt2IsLoopback();
+}
+
+function vtt2StartSession()
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+    $path = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/') . '/';
+    session_name('vtt2');
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => $path,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+/** Zwraca [authenticated, isGm, name] i zamyka sesje (brak blokady przy pollingu). */
+function vtt2Auth()
+{
+    if (vtt2IsDev()) {
+        $role = $_SERVER['HTTP_X_DEV_ROLE'] ?? 'gm';
+        $name = trim($_SERVER['HTTP_X_DEV_NAME'] ?? '');
+        return ['authenticated' => true, 'gm' => $role !== 'player', 'name' => $name !== '' ? $name : 'Dev'];
+    }
+    vtt2StartSession();
+    $auth = [
+        'authenticated' => !empty($_SESSION['vtt2_auth']),
+        'gm' => !empty($_SESSION['vtt2_gm']),
+        'name' => (string)($_SESSION['vtt2_name'] ?? ''),
+    ];
+    session_write_close();
+    return $auth;
+}
+
+// ---------------------------------------------------------------- narzedzia
+
+function vtt2Json($data, $code = 200)
+{
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    exit;
+}
+
+function vtt2Fail($message, $code = 400)
+{
+    vtt2Json(['success' => false, 'error' => $message], $code);
+}
+
+function vtt2Ensure()
+{
+    foreach ([VTT2_DATA_DIR, VTT2_FILES_DIR, VTT2_FILES_DIR . '/widgets', VTT2_FILES_DIR . '/templates'] as $dir) {
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0775, true);
+        }
+    }
+    $deny = "Order Allow,Deny\nDeny from all\n<IfModule mod_authz_core.c>\n    Require all denied\n</IfModule>\n";
+    foreach ([VTT2_DATA_DIR, VTT2_FILES_DIR] as $dir) {
+        $ht = $dir . '/.htaccess';
+        if (is_dir($dir) && !is_file($ht)) {
+            @file_put_contents($ht, $deny);
+        }
+    }
+}
+
+function vtt2DefaultState()
+{
+    return [
+        'version' => 1,
+        'layout' => ['cols' => 12, 'rows' => 8],
+        'nextId' => 1,
+        'widgets' => [],
+        'events' => [],
+        'eventSeq' => 0,
+        'rolls' => [],
+        'rollSeq' => 0,
+    ];
+}
+
+function vtt2ReadState()
+{
+    $state = vtt2DefaultState();
+    if (is_file(VTT2_STATE_FILE)) {
+        $raw = @file_get_contents(VTT2_STATE_FILE);
+        $data = json_decode((string)$raw, true);
+        if (is_array($data)) {
+            $state = array_merge($state, $data);
+        }
+    }
+    if (!isset($state['layout']['cols'])) {
+        $state['layout'] = ['cols' => 12, 'rows' => 8];
+    }
+    foreach ($state['widgets'] as $i => $w) {
+        // json_decode(assoc) zamienia {} na [] - klient zawsze dostaje obiekt
+        if (empty($w['data'])) {
+            $state['widgets'][$i]['data'] = new stdClass();
+        }
+    }
+    return $state;
+}
+
+/** Wykonuje $fn(&$state) pod blokada. Jesli rzuci wyjatek, nic nie jest zapisane. */
+function vtt2Mutate(callable $fn)
+{
+    vtt2Ensure();
+    $lock = fopen(VTT2_LOCK_FILE, 'c');
+    if (!$lock || !flock($lock, LOCK_EX)) {
+        throw new Vtt2Error('Nie mozna zablokowac stanu', 500);
+    }
+    try {
+        $state = vtt2ReadState();
+        $result = $fn($state);
+        $state['version'] = (int)$state['version'] + 1;
+        $json = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json === false) {
+            throw new Vtt2Error('Stan nie daje sie zapisac', 500);
+        }
+        if (strlen($json) > VTT2_MAX_STATE_BYTES) {
+            throw new Vtt2Error('Stan jest za duzy', 413);
+        }
+        $tmp = VTT2_STATE_FILE . '.tmp';
+        if (file_put_contents($tmp, $json) === false || !@rename($tmp, VTT2_STATE_FILE)) {
+            throw new Vtt2Error('Zapis stanu nie powiodl sie', 500);
+        }
+        return [$state, $result];
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+function vtt2WidgetVisibleTo($w, $isGm)
+{
+    return $isGm || !empty($w['visible']);
+}
+
+/** Widok stanu dla klienta. Gracz nie dostaje ukrytych widgetow ani ich danych. */
+function vtt2View($state, $isGm)
+{
+    $widgets = [];
+    $visibleIds = [];
+    foreach ($state['widgets'] as $w) {
+        if (vtt2WidgetVisibleTo($w, $isGm)) {
+            $widgets[] = $w;
+            $visibleIds[$w['id']] = true;
+        }
+    }
+    $events = [];
+    foreach ($state['events'] as $e) {
+        if ($isGm || empty($e['scope']) || isset($visibleIds[$e['scope']])) {
+            $events[] = $e;
+        }
+    }
+    return [
+        'version' => (int)$state['version'],
+        'layout' => $state['layout'],
+        'widgets' => $widgets,
+        'events' => $events,
+        'rolls' => $state['rolls'],
+    ];
+}
+
+function vtt2FindWidget(&$state, $id)
+{
+    foreach ($state['widgets'] as $i => $w) {
+        if ($w['id'] === $id) {
+            return $i;
+        }
+    }
+    return -1;
+}
+
+// ---------------------------------------------------------------- sciezki i widgety
+
+/** Normalizuje sciezke wzgledna. Rzuca przy `..`, bezwzglednych i ukrytych segmentach. */
+function vtt2SafeRel($path, $allowEmpty = false)
+{
+    $path = str_replace('\\', '/', (string)$path);
+    $path = trim($path, '/');
+    if ($path === '') {
+        if ($allowEmpty) {
+            return '';
+        }
+        throw new Vtt2Error('Pusta sciezka');
+    }
+    if (strlen($path) > 200 || preg_match('/[\x00-\x1f]/', $path)) {
+        throw new Vtt2Error('Nieprawidlowa sciezka');
+    }
+    $parts = explode('/', $path);
+    foreach ($parts as $part) {
+        if ($part === '' || $part === '.' || $part === '..' || $part[0] === '.') {
+            throw new Vtt2Error('Nieprawidlowa sciezka');
+        }
+    }
+    return implode('/', $parts);
+}
+
+function vtt2FilePath($rel)
+{
+    return VTT2_FILES_DIR . '/' . $rel;
+}
+
+function vtt2ExtOf($name)
+{
+    return strtolower(pathinfo($name, PATHINFO_EXTENSION));
+}
+
+function vtt2CleanFileName($name)
+{
+    $name = basename(str_replace('\\', '/', (string)$name));
+    $name = preg_replace('/[^\p{L}\p{N}._ \-()]/u', '_', $name);
+    $name = trim($name, ". \t");
+    if ($name === '' || strlen($name) > 120) {
+        throw new Vtt2Error('Nieprawidlowa nazwa pliku');
+    }
+    $parts = explode('.', strtolower($name));
+    array_shift($parts);
+    foreach ($parts as $p) {
+        if (in_array($p, VTT2_BLOCKED_PARTS, true)) {
+            throw new Vtt2Error('Zabroniona nazwa pliku');
+        }
+    }
+    if (!in_array(vtt2ExtOf($name), VTT2_ALLOWED_EXT, true)) {
+        throw new Vtt2Error('Niedozwolone rozszerzenie. Dozwolone: ' . implode(', ', VTT2_ALLOWED_EXT));
+    }
+    return $name;
+}
+
+function vtt2ParseManifest($html)
+{
+    $m = [];
+    if (preg_match('#<script[^>]*id=["\']vtt-manifest["\'][^>]*>(.*?)</script>#is', $html, $m)) {
+        $data = json_decode(trim($m[1]), true);
+        if (is_array($data)) {
+            return $data;
+        }
+    }
+    return [];
+}
+
+function vtt2NormalizeManifest($raw, $fallbackName)
+{
+    $size = [4, 3];
+    if (isset($raw['size']) && is_array($raw['size']) && count($raw['size']) === 2) {
+        $size = [max(1, min(24, (int)$raw['size'][0])), max(1, min(24, (int)$raw['size'][1]))];
+    }
+    $list = function ($v) {
+        $out = [];
+        if (is_array($v)) {
+            foreach ($v as $item) {
+                if (is_string($item) && preg_match('/^[A-Za-z0-9_.:*-]{1,64}$/', $item)) {
+                    $out[] = $item;
+                }
+            }
+        }
+        return $out;
+    };
+    return [
+        'name' => isset($raw['name']) && is_string($raw['name']) ? mb_substr($raw['name'], 0, 60) : $fallbackName,
+        'singleton' => !empty($raw['singleton']),
+        'size' => $size,
+        'exports' => $list($raw['exports'] ?? []),
+        'accepts' => $list($raw['accepts'] ?? []),
+        'rolls' => !empty($raw['rolls']),
+    ];
+}
+
+/** src: "builtin:nazwa.html" albo "file:sciezka/w/files.html". Zwraca [path, relTag]. */
+function vtt2ResolveWidgetSrc($src)
+{
+    $src = (string)$src;
+    if (strpos($src, 'builtin:') === 0) {
+        $name = substr($src, 8);
+        if (!preg_match('/^[A-Za-z0-9_-]{1,60}\.html$/', $name)) {
+            throw new Vtt2Error('Nieprawidlowy widget');
+        }
+        $path = VTT2_WIDGETS_DIR . '/' . $name;
+    } elseif (strpos($src, 'file:') === 0) {
+        $rel = vtt2SafeRel(substr($src, 5));
+        if (vtt2ExtOf($rel) !== 'html') {
+            throw new Vtt2Error('Widget musi byc plikiem .html');
+        }
+        $path = vtt2FilePath($rel);
+    } else {
+        throw new Vtt2Error('Nieznane zrodlo widgetu');
+    }
+    if (!is_file($path)) {
+        throw new Vtt2Error('Nie znaleziono pliku widgetu', 404);
+    }
+    return $path;
+}
+
+// ---------------------------------------------------------------- sanitizacja HTML
+
+function vtt2SanitizeStyle($style)
+{
+    $out = [];
+    foreach (explode(';', (string)$style) as $decl) {
+        $pair = explode(':', $decl, 2);
+        if (count($pair) !== 2) {
+            continue;
+        }
+        $prop = strtolower(trim($pair[0]));
+        $val = trim($pair[1]);
+        if (in_array($prop, ['color', 'background-color'], true) && preg_match('/^(#[0-9a-f]{3,8}|rgba?\([0-9 ,.%]+\)|[a-z]{3,20})$/i', $val)) {
+            $out[] = $prop . ':' . $val;
+        } elseif ($prop === 'font-size' && preg_match('/^[0-9.]{1,5}(px|em|rem|%|pt)$/i', $val)) {
+            $out[] = $prop . ':' . $val;
+        } elseif ($prop === 'text-align' && preg_match('/^(left|right|center|justify)$/i', $val)) {
+            $out[] = $prop . ':' . $val;
+        }
+    }
+    return implode(';', $out);
+}
+
+function vtt2SanitizeNode(DOMNode $node)
+{
+    static $allowed = [
+        'p', 'br', 'div', 'span', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'h1', 'h2', 'h3',
+        'ul', 'ol', 'li', 'blockquote', 'hr', 'a', 'img', 'font', 'table', 'thead', 'tbody', 'tr', 'td', 'th',
+    ];
+    static $dropWhole = ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'link', 'meta', 'svg', 'math'];
+
+    $children = [];
+    foreach ($node->childNodes as $child) {
+        $children[] = $child;
+    }
+    foreach ($children as $child) {
+        if ($child->nodeType === XML_COMMENT_NODE) {
+            $node->removeChild($child);
+            continue;
+        }
+        if ($child->nodeType !== XML_ELEMENT_NODE) {
+            continue;
+        }
+        $tag = strtolower($child->nodeName);
+        if (in_array($tag, $dropWhole, true)) {
+            $node->removeChild($child);
+            continue;
+        }
+        vtt2SanitizeNode($child);
+        if (!in_array($tag, $allowed, true)) {
+            while ($child->firstChild) {
+                $node->insertBefore($child->firstChild, $child);
+            }
+            $node->removeChild($child);
+            continue;
+        }
+        $attrs = [];
+        foreach ($child->attributes as $attr) {
+            $attrs[] = $attr->nodeName;
+        }
+        foreach ($attrs as $name) {
+            $value = $child->getAttribute($name);
+            $keep = false;
+            $lname = strtolower($name);
+            if ($lname === 'style') {
+                $clean = vtt2SanitizeStyle($value);
+                if ($clean !== '') {
+                    $child->setAttribute('style', $clean);
+                    $keep = true;
+                }
+            } elseif ($tag === 'a' && $lname === 'href' && preg_match('#^(https?:|mailto:|\#)#i', $value)) {
+                $keep = true;
+            } elseif ($tag === 'img' && $lname === 'src' && preg_match('#^(https?://|api\.php\?action=asset-file|data:image/(png|jpeg|gif|webp);base64,)#i', $value)) {
+                $keep = true;
+            } elseif ($tag === 'img' && in_array($lname, ['alt', 'width', 'height'], true)) {
+                $keep = true;
+            } elseif ($tag === 'font' && in_array($lname, ['color', 'size'], true)) {
+                $keep = true;
+            } elseif (in_array($tag, ['td', 'th'], true) && in_array($lname, ['colspan', 'rowspan'], true) && ctype_digit($value)) {
+                $keep = true;
+            }
+            if (!$keep) {
+                $child->removeAttribute($name);
+            }
+        }
+        if ($tag === 'a') {
+            $child->setAttribute('rel', 'noopener noreferrer');
+            $child->setAttribute('target', '_blank');
+        }
+    }
+}
+
+function vtt2SanitizeHtml($html)
+{
+    $html = (string)$html;
+    if (trim($html) === '') {
+        return '';
+    }
+    if (strlen($html) > 200000) {
+        throw new Vtt2Error('Tresc HTML jest za duza', 413);
+    }
+    if (!class_exists('DOMDocument')) {
+        return htmlspecialchars(strip_tags($html), ENT_QUOTES, 'UTF-8');
+    }
+    $doc = new DOMDocument();
+    libxml_use_internal_errors(true);
+    $doc->loadHTML('<?xml encoding="utf-8" ?><div id="vtt-root">' . $html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+    libxml_clear_errors();
+    $root = $doc->getElementById('vtt-root');
+    if (!$root) {
+        return '';
+    }
+    vtt2SanitizeNode($root);
+    $out = '';
+    foreach ($root->childNodes as $child) {
+        $out .= $doc->saveHTML($child);
+    }
+    return $out;
+}
+
+// ---------------------------------------------------------------- kosci
+
+function vtt2RollFormula($formula)
+{
+    $f = preg_replace('/\s+/', '', strtolower((string)$formula));
+    if ($f === '' || strlen($f) > 120) {
+        throw new Vtt2Error('Nieprawidlowa formula');
+    }
+    if (!preg_match('/^([+-]?(\d*d\d+|\d+))+$/', $f)) {
+        throw new Vtt2Error('Nieprawidlowa formula');
+    }
+    preg_match_all('/([+-]?)(?:(\d*)d(\d+)|(\d+))/', $f, $terms, PREG_SET_ORDER);
+    $total = 0;
+    $dice = 0;
+    $parts = [];
+    foreach ($terms as $t) {
+        $sign = $t[1] === '-' ? -1 : 1;
+        if (isset($t[4]) && $t[4] !== '') {
+            $total += $sign * (int)$t[4];
+            $parts[] = ['sign' => $sign, 'const' => (int)$t[4]];
+            continue;
+        }
+        $n = $t[2] === '' ? 1 : (int)$t[2];
+        $d = (int)$t[3];
+        $dice += $n;
+        if ($n < 1 || $d < 2 || $d > 1000 || $dice > 100) {
+            throw new Vtt2Error('Za duzo kosci albo zly rozmiar');
+        }
+        $rolls = [];
+        for ($i = 0; $i < $n; $i++) {
+            $rolls[] = random_int(1, $d);
+        }
+        $total += $sign * array_sum($rolls);
+        $parts[] = ['sign' => $sign, 'n' => $n, 'd' => $d, 'rolls' => $rolls];
+    }
+    return ['formula' => $f, 'parts' => $parts, 'total' => $total];
+}
+
+// ---------------------------------------------------------------- operacje na stanie
+
+function vtt2CleanKey($key)
+{
+    if (!is_string($key) || !preg_match('/^[A-Za-z0-9_.:\-]{1,64}$/', $key)) {
+        throw new Vtt2Error('Nieprawidlowy klucz danych');
+    }
+    return $key;
+}
+
+function vtt2ValidateGrid($grid, $layout)
+{
+    if (!is_array($grid)) {
+        throw new Vtt2Error('Brak pozycji');
+    }
+    $c = (int)($grid['c'] ?? 0);
+    $r = (int)($grid['r'] ?? 0);
+    $w = (int)($grid['w'] ?? 0);
+    $h = (int)($grid['h'] ?? 0);
+    if ($c < 1 || $r < 1 || $w < 1 || $h < 1 || $c + $w - 1 > $layout['cols'] || $r + $h - 1 > $layout['rows']) {
+        throw new Vtt2Error('Pozycja poza siatka');
+    }
+    return ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
+}
+
+function vtt2GridOverlaps($a, $b)
+{
+    return $a['c'] < $b['c'] + $b['w'] && $b['c'] < $a['c'] + $a['w']
+        && $a['r'] < $b['r'] + $b['h'] && $b['r'] < $a['r'] + $a['h'];
+}
+
+function vtt2FindFreeSpot($state, $w, $h)
+{
+    $cols = $state['layout']['cols'];
+    $rows = $state['layout']['rows'];
+    $w = min($w, $cols);
+    $h = min($h, $rows);
+    for ($r = 1; $r + $h - 1 <= $rows; $r++) {
+        for ($c = 1; $c + $w - 1 <= $cols; $c++) {
+            $cand = ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
+            $free = true;
+            foreach ($state['widgets'] as $other) {
+                if (vtt2GridOverlaps($cand, $other['grid'])) {
+                    $free = false;
+                    break;
+                }
+            }
+            if ($free) {
+                return $cand;
+            }
+        }
+    }
+    return ['c' => 1, 'r' => 1, 'w' => $w, 'h' => $h];
+}
+
+function vtt2SlugAlias($text, $state, $ignoreId = null)
+{
+    $slug = strtolower(preg_replace('/[^a-z0-9_-]+/i', '-', iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', (string)$text) ?: (string)$text));
+    $slug = trim($slug, '-');
+    if ($slug === '') {
+        $slug = 'widget';
+    }
+    $slug = substr($slug, 0, 28);
+    $candidate = $slug;
+    $n = 2;
+    while (true) {
+        $taken = false;
+        foreach ($state['widgets'] as $w) {
+            if ($w['alias'] === $candidate && $w['id'] !== $ignoreId) {
+                $taken = true;
+                break;
+            }
+        }
+        if (!$taken) {
+            return $candidate;
+        }
+        $candidate = $slug . '-' . $n++;
+    }
+}
+
+function vtt2LooseEqual($a, $b)
+{
+    return json_encode($a) === json_encode($b) || $a == $b;
+}
+
+function vtt2ApplyOp(&$state, $op, $isGm, $name)
+{
+    $type = $op['op'] ?? '';
+    if (in_array($type, ['add', 'remove', 'update', 'layout'], true) && !$isGm) {
+        throw new Vtt2Error('Tylko MG', 403);
+    }
+
+    switch ($type) {
+        case 'add':
+            $path = vtt2ResolveWidgetSrc($op['src'] ?? '');
+            $html = (string)file_get_contents($path);
+            $fallbackName = pathinfo($path, PATHINFO_FILENAME);
+            $manifest = vtt2NormalizeManifest(vtt2ParseManifest($html), $fallbackName);
+            if ($manifest['singleton']) {
+                foreach ($state['widgets'] as $w) {
+                    if ($w['src'] === $op['src']) {
+                        throw new Vtt2Error('Ten widget moze wystapic tylko raz', 409);
+                    }
+                }
+            }
+            if (count($state['widgets']) >= 60) {
+                throw new Vtt2Error('Za duzo widgetow');
+            }
+            $grid = isset($op['grid'])
+                ? vtt2ValidateGrid($op['grid'], $state['layout'])
+                : vtt2FindFreeSpot($state, $manifest['size'][0], $manifest['size'][1]);
+            $title = isset($op['title']) && is_string($op['title']) && trim($op['title']) !== ''
+                ? mb_substr(trim($op['title']), 0, 60) : $manifest['name'];
+            $alias = isset($op['alias']) && is_string($op['alias']) && preg_match('/^[a-z0-9_-]{1,32}$/', $op['alias'])
+                ? $op['alias'] : $title;
+            $id = 'w' . $state['nextId']++;
+            $state['widgets'][] = [
+                'id' => $id,
+                'src' => $op['src'],
+                'alias' => vtt2SlugAlias($alias, $state),
+                'title' => $title,
+                'grid' => $grid,
+                'visible' => !empty($op['visible']),
+                'editable' => false,
+                'manifest' => $manifest,
+                'data' => new stdClass(),
+            ];
+            return ['id' => $id];
+
+        case 'remove':
+            $i = vtt2FindWidget($state, (string)($op['id'] ?? ''));
+            if ($i < 0) {
+                throw new Vtt2Error('Brak widgetu', 404);
+            }
+            array_splice($state['widgets'], $i, 1);
+            return null;
+
+        case 'update':
+            $i = vtt2FindWidget($state, (string)($op['id'] ?? ''));
+            if ($i < 0) {
+                throw new Vtt2Error('Brak widgetu', 404);
+            }
+            $set = $op['set'] ?? [];
+            $w = &$state['widgets'][$i];
+            if (isset($set['title']) && is_string($set['title'])) {
+                $w['title'] = mb_substr(trim($set['title']), 0, 60);
+            }
+            if (isset($set['alias'])) {
+                if (!is_string($set['alias']) || !preg_match('/^[a-z0-9_-]{1,32}$/', $set['alias'])) {
+                    throw new Vtt2Error('Nieprawidlowy alias');
+                }
+                foreach ($state['widgets'] as $other) {
+                    if ($other['alias'] === $set['alias'] && $other['id'] !== $w['id']) {
+                        throw new Vtt2Error('Alias jest zajety', 409);
+                    }
+                }
+                $w['alias'] = $set['alias'];
+            }
+            if (isset($set['grid'])) {
+                $w['grid'] = vtt2ValidateGrid($set['grid'], $state['layout']);
+            }
+            if (array_key_exists('visible', $set)) {
+                $w['visible'] = (bool)$set['visible'];
+            }
+            if (array_key_exists('editable', $set)) {
+                $w['editable'] = (bool)$set['editable'];
+            }
+            unset($w);
+            return null;
+
+        case 'layout':
+            $cols = max(4, min(24, (int)($op['cols'] ?? $state['layout']['cols'])));
+            $rows = max(2, min(24, (int)($op['rows'] ?? $state['layout']['rows'])));
+            foreach ($state['widgets'] as $w) {
+                if ($w['grid']['c'] + $w['grid']['w'] - 1 > $cols || $w['grid']['r'] + $w['grid']['h'] - 1 > $rows) {
+                    throw new Vtt2Error('Siatka za mala dla istniejacych widgetow');
+                }
+            }
+            $state['layout'] = ['cols' => $cols, 'rows' => $rows];
+            return null;
+
+        case 'data':
+            $i = vtt2FindWidget($state, (string)($op['id'] ?? ''));
+            if ($i < 0) {
+                throw new Vtt2Error('Brak widgetu', 404);
+            }
+            $w = &$state['widgets'][$i];
+            if (!$isGm && (empty($w['visible']) || empty($w['editable']))) {
+                throw new Vtt2Error('Widget jest zablokowany', 403);
+            }
+            $data = (array)$w['data'];
+            if (!empty($op['expect']) && is_array($op['expect'])) {
+                foreach ($op['expect'] as $key => $expected) {
+                    $current = array_key_exists($key, $data) ? $data[$key] : null;
+                    if (!vtt2LooseEqual($current, $expected)) {
+                        throw new Vtt2Error('Stan widgetu sie zmienil, sprobuj ponownie', 409);
+                    }
+                }
+            }
+            foreach ((array)($op['unset'] ?? []) as $key) {
+                unset($data[vtt2CleanKey($key)]);
+            }
+            foreach ((array)($op['set'] ?? []) as $key => $value) {
+                $key = vtt2CleanKey((string)$key);
+                if (is_string($value) && substr($key, -4) === 'Html') {
+                    $value = vtt2SanitizeHtml($value);
+                }
+                $data[$key] = $value;
+            }
+            if (strlen((string)json_encode($data)) > VTT2_MAX_WIDGET_DATA_BYTES) {
+                throw new Vtt2Error('Dane widgetu sa za duze', 413);
+            }
+            $w['data'] = $data === [] ? new stdClass() : $data;
+            unset($w);
+            return null;
+
+        case 'emit':
+            $topic = (string)($op['topic'] ?? '');
+            if (!preg_match('/^[A-Za-z0-9_.:\-]{1,48}$/', $topic)) {
+                throw new Vtt2Error('Nieprawidlowy temat zdarzenia');
+            }
+            $scope = isset($op['scope']) && is_string($op['scope']) ? $op['scope'] : null;
+            if ($scope !== null) {
+                $i = vtt2FindWidget($state, $scope);
+                if ($i < 0 || !vtt2WidgetVisibleTo($state['widgets'][$i], $isGm)) {
+                    throw new Vtt2Error('Brak widgetu', 404);
+                }
+            } elseif (!$isGm) {
+                throw new Vtt2Error('Brak zakresu zdarzenia', 403);
+            }
+            $payload = $op['data'] ?? null;
+            if (strlen((string)json_encode($payload)) > 4096) {
+                throw new Vtt2Error('Zdarzenie jest za duze', 413);
+            }
+            $to = isset($op['to']) && is_string($op['to']) && preg_match('/^[A-Za-z0-9_-]{1,32}$/', $op['to']) ? $op['to'] : null;
+            $state['events'][] = [
+                'id' => ++$state['eventSeq'],
+                'ts' => time(),
+                'topic' => $topic,
+                'data' => $payload,
+                'scope' => $scope,
+                'to' => $to,
+            ];
+            if (count($state['events']) > 60) {
+                $state['events'] = array_slice($state['events'], -60);
+            }
+            return null;
+    }
+    throw new Vtt2Error('Nieznana operacja');
+}
+
+// ---------------------------------------------------------------- akcje
+
+function vtt2ReadBody()
+{
+    $raw = file_get_contents('php://input');
+    $data = json_decode((string)$raw, true);
+    return is_array($data) ? $data : [];
+}
+
+function vtt2RequirePost()
+{
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        throw new Vtt2Error('Wymagany POST', 405);
+    }
+    if (($_SERVER['HTTP_X_VTT'] ?? '') !== '1') {
+        throw new Vtt2Error('Brak naglowka X-VTT', 403);
+    }
+}
+
+function vtt2Cleanup($rel)
+{
+    $path = vtt2FilePath($rel);
+    if (is_dir($path)) {
+        foreach (scandir($path) as $item) {
+            if ($item !== '.' && $item !== '..') {
+                vtt2Cleanup($rel . '/' . $item);
+            }
+        }
+        @rmdir($path);
+    } elseif (is_file($path)) {
+        @unlink($path);
+    }
+}
+
+function vtt2ListFiles($rel = '')
+{
+    $base = vtt2FilePath($rel);
+    $out = [];
+    if (!is_dir($base)) {
+        return $out;
+    }
+    $items = scandir($base);
+    sort($items, SORT_NATURAL | SORT_FLAG_CASE);
+    foreach ($items as $item) {
+        if ($item[0] === '.') {
+            continue;
+        }
+        $itemRel = $rel === '' ? $item : $rel . '/' . $item;
+        $full = $base . '/' . $item;
+        if (is_dir($full)) {
+            $out[] = ['path' => $itemRel, 'name' => $item, 'type' => 'dir'];
+            $out = array_merge($out, vtt2ListFiles($itemRel));
+        } else {
+            $out[] = [
+                'path' => $itemRel,
+                'name' => $item,
+                'type' => 'file',
+                'ext' => vtt2ExtOf($item),
+                'size' => filesize($full),
+                'mtime' => filemtime($full),
+            ];
+        }
+    }
+    return $out;
+}
+
+function vtt2MimeFor($ext)
+{
+    $map = [
+        'pdf' => 'application/pdf', 'html' => 'text/html; charset=utf-8', 'json' => 'application/json; charset=utf-8',
+        'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'gif' => 'image/gif', 'webp' => 'image/webp',
+    ];
+    return $map[$ext] ?? 'application/octet-stream';
+}
+
+function vtt2ServeFile($path, $ext)
+{
+    header('Content-Type: ' . vtt2MimeFor($ext));
+    header('X-Content-Type-Options: nosniff');
+    header('Cache-Control: private, max-age=30');
+    header('Content-Length: ' . filesize($path));
+    header('Content-Disposition: inline');
+    if ($ext === 'html' || $ext === 'json') {
+        header("Content-Security-Policy: sandbox allow-scripts; default-src 'none'; img-src * data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'");
+    }
+    readfile($path);
+    exit;
+}
+
+function vtt2HandleUpload()
+{
+    if (empty($_FILES['file']) || !is_array($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK) {
+        throw new Vtt2Error('Wgranie pliku nie powiodlo sie (limit PHP albo brak pliku)');
+    }
+    $file = $_FILES['file'];
+    if ($file['size'] > VTT2_MAX_UPLOAD_BYTES) {
+        throw new Vtt2Error('Plik jest za duzy (max 20 MB)', 413);
+    }
+    $dir = vtt2SafeRel($_POST['dir'] ?? '', true);
+    $name = vtt2CleanFileName($file['name']);
+    $ext = vtt2ExtOf($name);
+    $head = (string)file_get_contents($file['tmp_name'], false, null, 0, 16);
+    if (in_array($ext, ['jpg', 'jpeg', 'png', 'gif', 'webp'], true)) {
+        $info = @getimagesize($file['tmp_name']);
+        if (!$info) {
+            throw new Vtt2Error('To nie jest poprawny obraz');
+        }
+    } elseif ($ext === 'pdf') {
+        if (strpos($head, '%PDF') !== 0) {
+            throw new Vtt2Error('To nie jest poprawny PDF');
+        }
+    } elseif ($ext === 'json') {
+        json_decode((string)file_get_contents($file['tmp_name']));
+        if (json_last_error() !== JSON_ERROR_NONE) {
+            throw new Vtt2Error('To nie jest poprawny JSON');
+        }
+    } elseif (strpos((string)file_get_contents($file['tmp_name']), "\0") !== false) {
+        throw new Vtt2Error('To nie jest tekstowy plik HTML');
+    }
+    vtt2Ensure();
+    $targetDir = vtt2FilePath($dir);
+    if (!is_dir($targetDir) && !@mkdir($targetDir, 0775, true)) {
+        throw new Vtt2Error('Nie mozna utworzyc katalogu', 500);
+    }
+    $target = $targetDir . '/' . $name;
+    if (!move_uploaded_file($file['tmp_name'], $target)) {
+        throw new Vtt2Error('Zapis pliku nie powiodl sie', 500);
+    }
+    return ($dir === '' ? '' : $dir . '/') . $name;
+}
+
+function vtt2ListWidgetCatalog()
+{
+    $out = [];
+    foreach ((array)glob(VTT2_WIDGETS_DIR . '/*.html') as $path) {
+        $html = (string)file_get_contents($path);
+        $out[] = [
+            'src' => 'builtin:' . basename($path),
+            'origin' => 'builtin',
+            'manifest' => vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME)),
+        ];
+    }
+    foreach ((array)glob(VTT2_FILES_DIR . '/widgets/*.html') as $path) {
+        $html = (string)file_get_contents($path);
+        $out[] = [
+            'src' => 'file:widgets/' . basename($path),
+            'origin' => 'file',
+            'manifest' => vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME)),
+        ];
+    }
+    return $out;
+}
+
+function vtt2Dispatch()
+{
+    $action = (string)($_GET['action'] ?? '');
+    try {
+        $auth = vtt2Auth();
+        if ($action === 'auth') {
+            vtt2Json([
+                'success' => true,
+                'authenticated' => $auth['authenticated'],
+                'isGameMaster' => $auth['authenticated'] && $auth['gm'],
+                'name' => $auth['name'],
+                'dev' => vtt2IsDev(),
+            ]);
+        }
+        if (!$auth['authenticated']) {
+            vtt2Fail('Brak autoryzacji', 401);
+        }
+        $isGm = $auth['gm'];
+
+        switch ($action) {
+            case 'state':
+                vtt2Ensure();
+                vtt2Json(['success' => true, 'state' => vtt2View(vtt2ReadState(), $isGm)]);
+
+            case 'check':
+                $since = (int)($_GET['version'] ?? 0);
+                $state = vtt2ReadState();
+                if ((int)$state['version'] === $since) {
+                    vtt2Json(['success' => true, 'changed' => false, 'version' => $since]);
+                }
+                vtt2Json(['success' => true, 'changed' => true, 'state' => vtt2View($state, $isGm)]);
+
+            case 'patch':
+                vtt2RequirePost();
+                $body = vtt2ReadBody();
+                $ops = $body['ops'] ?? null;
+                if (!is_array($ops) || $ops === [] || count($ops) > 20) {
+                    throw new Vtt2Error('Brak operacji');
+                }
+                list($state, $results) = vtt2Mutate(function (&$state) use ($ops, $isGm, $auth) {
+                    $results = [];
+                    foreach ($ops as $op) {
+                        $results[] = vtt2ApplyOp($state, is_array($op) ? $op : [], $isGm, $auth['name']);
+                    }
+                    return $results;
+                });
+                vtt2Json(['success' => true, 'results' => $results, 'state' => vtt2View($state, $isGm)]);
+
+            case 'roll':
+                vtt2RequirePost();
+                $body = vtt2ReadBody();
+                $roll = vtt2RollFormula($body['formula'] ?? '');
+                $label = mb_substr(trim((string)($body['label'] ?? '')), 0, 80);
+                $who = mb_substr(trim((string)($body['name'] ?? $auth['name'])), 0, 40);
+                $check = in_array($body['check'] ?? '', ['lte', 'lt', 'gte', 'gt'], true) ? $body['check'] : null;
+                $target = isset($body['target']) && is_numeric($body['target']) ? (float)$body['target'] : null;
+                $success = null;
+                if ($check !== null && $target !== null) {
+                    $t = $roll['total'];
+                    $success = $check === 'lte' ? $t <= $target : ($check === 'lt' ? $t < $target : ($check === 'gte' ? $t >= $target : $t > $target));
+                }
+                list($state) = vtt2Mutate(function (&$state) use ($roll, $label, $who, $check, $target, $success, $isGm) {
+                    $state['rolls'][] = [
+                        'id' => ++$state['rollSeq'],
+                        'ts' => time(),
+                        'name' => $who !== '' ? $who : ($isGm ? 'MG' : 'Gracz'),
+                        'label' => $label,
+                        'formula' => $roll['formula'],
+                        'parts' => $roll['parts'],
+                        'total' => $roll['total'],
+                        'check' => $check,
+                        'target' => $target,
+                        'success' => $success,
+                    ];
+                    if (count($state['rolls']) > 100) {
+                        $state['rolls'] = array_slice($state['rolls'], -100);
+                    }
+                });
+                vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2View($state, $isGm)]);
+
+            case 'widget-file':
+                $state = vtt2ReadState();
+                $i = vtt2FindWidget($state, (string)($_GET['id'] ?? ''));
+                if ($i < 0 || !vtt2WidgetVisibleTo($state['widgets'][$i], $isGm)) {
+                    throw new Vtt2Error('Brak widgetu', 404);
+                }
+                $path = vtt2ResolveWidgetSrc($state['widgets'][$i]['src']);
+                header('Content-Type: text/html; charset=utf-8');
+                header('X-Content-Type-Options: nosniff');
+                header('Content-Security-Policy: sandbox allow-scripts');
+                header('Cache-Control: no-store');
+                readfile($path);
+                exit;
+
+            case 'asset-file':
+                $rel = vtt2SafeRel($_GET['path'] ?? '');
+                $ext = vtt2ExtOf($rel);
+                $path = vtt2FilePath($rel);
+                if (!in_array($ext, VTT2_ALLOWED_EXT, true) || !is_file($path)) {
+                    throw new Vtt2Error('Brak pliku', 404);
+                }
+                vtt2ServeFile($path, $ext);
+
+            case 'widgets-list':
+                if (!$isGm) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+                vtt2Ensure();
+                vtt2Json(['success' => true, 'widgets' => vtt2ListWidgetCatalog()]);
+
+            case 'assets-list':
+                if (!$isGm) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+                vtt2Ensure();
+                vtt2Json(['success' => true, 'entries' => vtt2ListFiles(), 'allowed' => VTT2_ALLOWED_EXT, 'maxBytes' => VTT2_MAX_UPLOAD_BYTES]);
+
+            case 'asset-upload':
+                vtt2RequirePost();
+                if (!$isGm) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+                vtt2Json(['success' => true, 'path' => vtt2HandleUpload()]);
+
+            case 'asset-mkdir':
+                vtt2RequirePost();
+                if (!$isGm) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+                $body = vtt2ReadBody();
+                $rel = vtt2SafeRel($body['path'] ?? '');
+                vtt2Ensure();
+                if (!is_dir(vtt2FilePath($rel)) && !@mkdir(vtt2FilePath($rel), 0775, true)) {
+                    throw new Vtt2Error('Nie mozna utworzyc katalogu', 500);
+                }
+                vtt2Json(['success' => true]);
+
+            case 'asset-delete':
+                vtt2RequirePost();
+                if (!$isGm) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+                $body = vtt2ReadBody();
+                $rel = vtt2SafeRel($body['path'] ?? '');
+                if (!file_exists(vtt2FilePath($rel))) {
+                    throw new Vtt2Error('Brak pliku', 404);
+                }
+                vtt2Cleanup($rel);
+                vtt2Json(['success' => true]);
+        }
+        throw new Vtt2Error('Nieznana akcja', 404);
+    } catch (Vtt2Error $e) {
+        vtt2Fail($e->getMessage(), $e->httpCode);
+    } catch (Throwable $e) {
+        vtt2Fail('Blad serwera: ' . $e->getMessage(), 500);
+    }
+}
+
+if (!defined('VTT2_NO_DISPATCH')) {
+    vtt2Dispatch();
+}

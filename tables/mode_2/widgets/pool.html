@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Fate token pool</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Pula tokenów losu", "size": [3, 2], "exports": ["coins"], "accepts": ["fate-token"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; gap: 8px; background: radial-gradient(circle at 30% 20%, #3a2f1f, #1e1a14); }
+  #bar { display: none; gap: 6px; align-items: center; }
+  body.can-edit #bar { display: flex; }
+  #count { margin-left: auto; color: var(--dim); }
+  #coins { flex: 1; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 8px; overflow: auto; }
+  #coins img { width: 48px; height: 48px; cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 3px 3px rgba(0,0,0,.5)); }
+  body:not(.can-edit) #coins img { cursor: default; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <button id="add">+ coin</button>
+  <button id="reset">Reset (5)</button>
+  <span id="count"></span>
+</div>
+<div id="coins"></div>
+
+<script>
+(function () {
+  var COIN = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#e0b050" stroke="#8a6416" stroke-width="4"/><circle cx="32" cy="32" r="21" fill="none" stroke="#fff3c4" stroke-width="2" opacity=".7"/><text x="32" y="41" text-anchor="middle" font-size="26" font-family="serif" font-weight="700" fill="#7a5410">F</text></svg>'
+  );
+  var DEFAULT = 5;
+
+  function coins() { return Math.max(0, parseInt(VTT.state.get('coins', DEFAULT), 10) || 0); }
+
+  function render() {
+    document.body.classList.toggle('can-edit', VTT.canEdit);
+    var n = coins();
+    document.getElementById('count').textContent = n;
+    var box = document.getElementById('coins');
+    box.innerHTML = '';
+    for (var i = 0; i < Math.min(n, 60); i++) {
+      var img = document.createElement('img');
+      img.src = COIN;
+      img.alt = 'coin';
+      img.draggable = false;
+      img.addEventListener('pointerdown', onDown);
+      box.appendChild(img);
+    }
+  }
+
+  function onDown(e) {
+    if (!VTT.canEdit) return;
+    e.preventDefault();
+    VTT.drag.start({ kind: 'fate-token', payload: { value: 1 }, ghost: COIN, x: e.clientX, y: e.clientY }, function () {
+      var n = coins();
+      if (n < 1) return false;
+      VTT.state.set('coins', n - 1);
+      return true;
+    });
+  }
+
+  VTT.drop.on('fate-token', function (payload) {
+    if (!VTT.canEdit) return false;
+    VTT.state.set('coins', coins() + (parseInt(payload && payload.value, 10) || 1));
+    return true;
+  });
+
+  VTT.ready(function () {
+    render();
+    VTT.state.onChange(render);
+    VTT.onPermission(render);
+    document.getElementById('add').addEventListener('click', function () { VTT.state.set('coins', coins() + 1); });
+    document.getElementById('reset').addEventListener('click', function () { VTT.state.set('coins', DEFAULT); });
+  });
+})();
+</script>
+</body>
+</html>

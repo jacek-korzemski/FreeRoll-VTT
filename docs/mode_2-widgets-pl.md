@@ -1,0 +1,272 @@
+# mode_2: tworzenie widgetów (PL)
+
+English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
+
+`tables/mode_2` to stół-pulpit z widgetami. Ekran to jedna siatka (kolumny x wiersze). Każde okno na niej to **widget**: jeden zwykły plik `.html` z własnym `<style>` i `<script>`. Stół opakowuje go, synchronizuje jego dane i pozwala widgetom ze sobą rozmawiać. Do napisania widgetu nie potrzeba żadnego buildu.
+
+- [Szybki start](#szybki-start)
+- [Budowa widgetu](#budowa-widgetu)
+- [Manifest](#manifest)
+- [Dokumentacja API `VTT`](#dokumentacja-api-vtt)
+- [Rzuty i `@pola`](#rzuty-i-pola)
+- [Rozmowa między widgetami](#rozmowa-między-widgetami)
+- [Przykład: pula tokenów losu i karta postaci](#przykład-pula-tokenów-losu-i-karta-postaci)
+- [Oczko, kłódka i uprawnienia](#oczko-kłódka-i-uprawnienia)
+- [Pliki (assety)](#pliki-assety)
+- [Stary szablon jako karta postaci](#stary-szablon-jako-karta-postaci)
+- [Bezpieczeństwo](#bezpieczeństwo)
+- [Uruchamianie mode_2](#uruchamianie-mode_2)
+
+## Szybki start
+
+1. Zapisz jako `hello.html`:
+
+```html
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script type="application/json" id="vtt-manifest">
+{ "name": "Hello", "size": [3, 2] }
+</script>
+<style>
+  button { font-size: 18px; }
+</style>
+</head>
+<body>
+  <p>Kliknięcia: <b id="n">0</b></p>
+  <button id="b">Klik</button>
+<script>
+  VTT.ready(function () {
+    var n = document.getElementById('n');
+    n.textContent = VTT.state.get('clicks', 0);
+    VTT.state.onChange(function () { n.textContent = VTT.state.get('clicks', 0); });
+    document.getElementById('b').onclick = function () {
+      VTT.state.set('clicks', VTT.state.get('clicks', 0) + 1);
+    };
+  });
+</script>
+</body>
+</html>
+```
+
+2. Otwórz **Files** (MG), utwórz folder `widgets` i wgraj tam `hello.html` (`files/widgets/hello.html`).
+3. Kliknij **+ Widget** i wybierz „Hello”. Otwórz oczko, żeby pokazać go graczom, i kłódkę, żeby mogli klikać.
+
+Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `pool.html`.
+
+## Budowa widgetu
+
+- Jeden plik UTF-8. `<style>` w `<head>`, `<script>` gdziekolwiek. Bez zewnętrznych skryptów i arkuszy (ramka je blokuje).
+- Działa w `<iframe sandbox="allow-scripts">`. Nie czyta ciasteczek ani DOM stołu i nie woła serwera. Wszystko idzie przez `window.VTT`, które stół wstrzykuje przed Twoim pierwszym skryptem.
+- Stół dodaje ciemny styl bazowy (zmienne CSS `--bg --panel --text --dim --accent --border --danger --ok`). Możesz je dowolnie nadpisać.
+- Zaczynaj pracę zawsze w `VTT.ready(function () { ... })`.
+- Obrazy i pliki: `VTT.assets.url(ścieżka)`. Identyfikatory `data:` też działają.
+
+## Manifest
+
+Opcjonalny blok JSON na stronie. Serwer czyta go, gdy MG dodaje widget:
+
+```html
+<script type="application/json" id="vtt-manifest">
+{
+  "name": "Karta postaci",
+  "size": [5, 7],
+  "singleton": false,
+  "exports": ["name", "fate"],
+  "accepts": ["fate-token"],
+  "rolls": false
+}
+</script>
+```
+
+| Pole | Znaczenie |
+|---|---|
+| `name` | Domyślny tytuł (MG może go zmienić). |
+| `size` | Domyślna szerokość i wysokość w komórkach siatki. |
+| `singleton` | `true` = może istnieć tylko jedna instancja (np. okno kości). Serwer odrzuci drugą. |
+| `exports` | Klucze, które inne widgety mogą czytać. `["*"]` eksportuje wszystko. Brak na liście = prywatne. |
+| `accepts` | Rodzaje przeciąganych obiektów, które widget przyjmuje jako cel (`"*"` = każdy). |
+| `rolls` | `true` = stół wysyła Ci wspólną historię rzutów (`VTT.rolls`). |
+
+Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widget i dodaj ponownie.
+
+## Dokumentacja API `VTT`
+
+### Podstawy
+
+| Wywołanie | Znaczenie |
+|---|---|
+| `VTT.ready(fn)` | Wywoła `fn`, gdy stół przekaże widgetowi dane. |
+| `VTT.me` | `{ role: 'gm' \| 'player', name }` |
+| `VTT.widget` | `{ id, alias, title }` |
+| `VTT.canEdit` | `true`, jeśli ten klient może zapisywać dane widgetu (MG zawsze może). |
+| `VTT.onPermission(fn)` | Wywołane z nowym `canEdit`, gdy MG przełączy kłódkę. |
+
+### Stan (synchronizowany ze wszystkimi, którzy widzą widget)
+
+| Wywołanie | Znaczenie |
+|---|---|
+| `VTT.state.get(klucz, domyślna)` | Odczyt. |
+| `VTT.state.all()` | Kopia wszystkich danych. |
+| `VTT.state.set(klucz, wartość)` / `set({a:1, b:2})` | Zapis. Zwraca `false` (i nic nie robi), gdy `!VTT.canEdit`. |
+| `VTT.state.unset(klucz)` | Usuwa klucz. |
+| `VTT.state.onChange(fn)` | `fn(zmiany, wszystko)` dla zmian lokalnych i zdalnych. `zmiany` mapuje klucz na nową wartość. |
+
+Zasady: klucze `[A-Za-z0-9_.:-]`, maks. 64 znaki. Wartość to dowolny JSON. Dane jednego widgetu to maks. ok. 400 KB. Klucze **kończące się na `Html`** trzymają tekst, który serwer sanityzuje (dozwolone tagi `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, style `color`, `background-color`, `font-size`, `text-align`). Często wpisywany tekst zapisuj z opóźnieniem (debounce, patrz `text.html`); polling działa co 2 sekundy.
+
+### Rzuty
+
+| Wywołanie | Znaczenie |
+|---|---|
+| `VTT.roll(formuła, { label, check, target })` | Rzut na serwerze, zwraca obietnicę z wpisem. `check` to `lte`, `lt`, `gte` albo `gt` względem `target`. |
+| `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` | Wspólna historia (wymaga `"rolls": true` w manifeście). |
+| `VTT.expand(tekst)` | Podstawia `@pola` w tekście. |
+
+### Assety
+
+| Wywołanie | Znaczenie |
+|---|---|
+| `VTT.assets.url(ścieżka)` | URL do `<img src>` itp. Ścieżka względem `files/`. |
+| `VTT.assets.read(ścieżka, 'text' \| 'json')` | Obietnica z zawartością pliku. |
+| `VTT.assets.pick({ types: ['image'] })` | Otwiera przeglądarkę plików, zwraca ścieżkę albo `null`. Tylko MG. Typy: `image`, `html`, `json`, `pdf`. |
+| `VTT.assets.list()` | Obietnica z listą plików. Tylko MG. |
+
+### Inne widgety
+
+| Wywołanie | Znaczenie |
+|---|---|
+| `VTT.read(alias lub id, klucz)` | Obietnica z wartością eksportowaną przez inny widget. |
+| `VTT.watch(alias, klucz, fn)` | `fn(wartość)` przy każdej zmianie; zwraca funkcję `unwatch`. |
+| `VTT.widgets()` | Obietnica z `[{ id, alias, title, exports }]`. |
+| `VTT.emit(temat, dane, { to })` | Wysyła zdarzenie do wszystkich (albo do aliasu `to`). |
+| `VTT.on(temat, fn)` | `fn(dane, { topic, id })`. `'*'` nasłuchuje wszystkiego. |
+| `VTT.drag.start(opts, onCommit, onCancel)` | Patrz niżej. |
+| `VTT.drop.on(rodzaj, handler)` | Patrz niżej. |
+
+## Rzuty i `@pola`
+
+Formuły: `d20`, `2d6+3`, `d20-1`, `4d6+d4+2`. Limity: 100 kości łącznie, 2-1000 ścian.
+
+`@nazwa` pobiera wartość z własnych danych widgetu (te same zasady co w szablonach kart):
+
+- `d20+@str` dodaje liczbę zapisaną pod `str`.
+- Jeśli pole zawiera kości (`d4`), kości są dodawane do rzutu.
+- `d20+@athletics+@prof?@athletics_prof` dodaje `@prof` tylko wtedy, gdy `athletics_prof` jest zaznaczone (`true`).
+- Etykiety też mogą używać pól: `"Atak: @weapon"`.
+
+Wartości z innych widgetów: `@alias.klucz` albo `@{alias.klucz}` (nawiasy, gdy alias ma `-`): `d20+@{karta-a.str}`. Klucz musi być na liście `exports` tamtego widgetu.
+
+## Rozmowa między widgetami
+
+Są trzy narzędzia. Wybierz najlżejsze, które wystarczy.
+
+### 1. Czytanie wspólnych pól (exports)
+
+Widget A eksportuje `["fate"]`. Widget B:
+
+```js
+VTT.read('karta-a', 'fate').then(function (n) { /* ... */ });
+VTT.watch('karta-a', 'fate', function (n) { /* na żywo */ });
+```
+
+Alias widać w podpowiedzi przycisku `@` w nagłówku widgetu; MG może go zmienić. To tylko odczyt: tą drogą nie zapiszesz niczego w cudzym widgecie.
+
+### 2. Przenoszenie rzeczy między widgetami (transfer drag and drop)
+
+Widget źródłowy zaczyna przeciąganie, widget docelowy je przyjmuje, a **obie zmiany zapisują się w jednej atomowej transakcji na serwerze**: albo obie, albo żadna. Moneta nie może się zdublować ani zginąć.
+
+Źródło:
+
+```js
+img.addEventListener('pointerdown', function (e) {
+  VTT.drag.start(
+    { kind: 'fate-token', payload: { value: 1 }, ghost: 'tokens/coin.png', x: e.clientX, y: e.clientY },
+    function onCommit() {            // tylko jeśli cel przyjął
+      var n = VTT.state.get('coins', 0);
+      if (n < 1) return false;       // false anuluje cały transfer
+      VTT.state.set('coins', n - 1);
+    }
+  );
+});
+```
+
+Cel (jego manifest musi mieć ten rodzaj w `accepts`):
+
+```js
+VTT.drop.on('fate-token', function (payload, info) {
+  if (!VTT.canEdit) return false;     // false = odrzuć
+  VTT.state.set('fate', VTT.state.get('fate', 0) + payload.value);
+});
+```
+
+Szczegóły:
+- `ghost` to ścieżka assetu (obraz), URL obrazu / `data:` albo krótki tekst/emoji.
+- Zapisy `VTT.state.*` wykonane w `onCommit` i w handlerze celu nie idą osobno. Stół je zbiera, dokłada zabezpieczenie compare-and-set na poprzednich wartościach i wysyła jedno żądanie. Jeśli ktoś w międzyczasie zmienił te wartości, serwer odpowie „stan się zmienił” i transfer się cofnie (widgety się zsynchronizują).
+- Cel musi być widoczny i edytowalny dla osoby, która upuszcza (MG zawsze może). Serwer sprawdza uprawnienia do obu widgetów.
+- Handler może zwrócić obietnicę.
+
+### 3. Zdarzenia
+
+```js
+VTT.emit('highlight', { id: 'goblin-1' });
+VTT.on('highlight', function (data) { /* ... */ });
+```
+
+Zdarzenia to krótki wspólny dziennik (ostatnie 60). Trafiają do klientów online, bez gwarancji dostarczenia. Nie używaj ich do zmiany stanu: do tego służy transfer powyżej albo zapis w stanie własnego widgetu.
+
+## Przykład: pula tokenów losu i karta postaci
+
+Oba są w repo: `widgets/pool.html` („Pula tokenów losu”) i `widgets/sheet.html` („Karta postaci”).
+
+1. Dodaj jedną pulę i dwie karty. Manifest karty ma `"accepts": ["fate-token"]` i `"exports": ["*"]`.
+2. Otwórz kłódkę puli i karty A, jeśli gracze mają przesuwać monety. MG zawsze może.
+3. Przeciągnij monetę z puli na kartę A: w puli ubywa monety, a pole `fate` karty rośnie o jeden, w jednej transakcji. Moneta z paska na karcie wraca do puli po przeciągnięciu.
+
+## Oczko, kłódka i uprawnienia
+
+Nagłówek każdego widgetu ma:
+
+- **Oczko** (MG): otwarte = gracze widzą widget w tym samym miejscu siatki; zamknięte = ukryty. Ukryty widget (i jego dane) w ogóle nie jest wysyłany graczom.
+- **Kłódka** (MG): otwarta = gracze mogą zapisywać dane widgetu (`VTT.canEdit` jest dla nich `true`); zamknięta = tylko odczyt. MG zawsze może.
+- **@** (MG): pokazuje i zmienia alias (`a-z 0-9 _ -`) używany w `@alias.pole` i `VTT.read`.
+- **minimalizuj**: widget zamienia się w pigułkę na dole; kliknięcie przywraca go w te same komórki. Lokalnie, tylko na Twoim ekranie.
+- **maksymalizuj**: zajmuje całe okno (100% x 100vh, najwyższy z-index). Lokalnie, tylko na Twoim ekranie.
+
+Dwuklik na tytule zmienia nazwę (MG). **Edit layout** (MG) pozwala przeciągać nagłówki i uchwyt zmiany rozmiaru na siatce; nakładające się ułożenia są odrzucane.
+
+## Pliki (assety)
+
+Panel **Files** (MG) to mała przeglądarka plików dla `files/`. Przyjmowane typy: `.pdf`, `.html`, `.json`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` (maks. 20 MB). Bez SVG i skryptów. Pliki można przeciągnąć na panel, żeby je wgrać.
+
+- Gracze nie przeglądają plików, ale widgety mogą pokazać każdy plik, który MG wskaże (`VTT.assets.url`).
+- Widgety do menu **+ Widget** wrzucasz do `files/widgets/*.html`.
+- Szablony kart postaci mogą leżeć gdziekolwiek, np. w `files/templates/`.
+
+## Stary szablon jako karta postaci
+
+Widget karty wczytuje szablony HTML z mode_1 (`data-field`, `data-roll`, `data-roll-label`, `data-roll-check`, `@pole`, `+@a?@b`). Kopie do testów leżą w `tables/mode_2/files/templates/`. Jako MG dodaj „Karta postaci” i wybierz szablon z listy. Wartości pól trafiają do danych widgetu pod nazwą pola, więc inne widgety mogą je czytać (`@{karta-a.str}`). Nazwy `template` i `fate` są zarezerwowane.
+
+Nieobsługiwane: skrypty w szablonie (`<script>`, `<iframe>`, `<link>` są usuwane). Style szablonu zostają. Atrybut `data-roll-check` rozumie `lte` i `gte`.
+
+## Bezpieczeństwo
+
+- Widgety działają bez `allow-same-origin`, z CSP (`default-src 'none'`), które blokuje `fetch`, XHR, WebSocket, formularze i ramki zagnieżdżone. Z innych domen mogą się ładować tylko obrazy, media i fonty. Nie dosięgną sesji, DOM stołu ani innych widgetów bezpośrednio.
+- Wgrane pliki są serwowane wyłącznie przez API z `X-Content-Type-Options: nosniff`, a HTML dostaje `Content-Security-Policy: sandbox`.
+- Serwer egzekwuje wszystko: akcje tylko dla MG, widoczność, kłódkę, typ pliku, path traversal, singleton.
+- Mimo to używaj tylko widgetów od zaufanych osób. Złośliwy widget może podszyć się pod to, co pokazuje jego własne okno.
+
+## Uruchamianie mode_2
+
+Development (dwa terminale):
+
+```bash
+cd tables/mode_2 && php -S localhost:8080
+cd tables/mode_2/frontend && npm install && npm run dev   # http://localhost:5173
+```
+
+W trybie dev nie ma logowania (brak `.env` i klient z localhost). Przycisk w prawym dolnym rogu przełącza MG i gracza. Dane dev: `tables/mode_2/data/state.json`.
+
+Produkcja: uruchom `scripts\build_mode2.bat`, edytuj `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`), wgraj zawartość `build/mode_2/` (PHP 7.4+). `data/` i `files/` muszą być zapisywalne. Stan, rzuty i wgrane pliki zostają w `data/` i `files/`.
+
+mode_2 jest na razie samodzielny: nie jest częścią Table Managera i nie rusza `VERSION` ani `current-source`.

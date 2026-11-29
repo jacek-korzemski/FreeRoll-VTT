@@ -6,35 +6,42 @@
 .restore/
 
 # Backend data (ale nie .gitkeep)
-backend/data/*
-!backend/data/.gitkeep
+tables/*/backend/data/*
+!tables/*/backend/data/.gitkeep
+
+# mode_2: stan i wgrane pliki (files/) (szablony kart sa w repo)
+tables/mode_2/data/*
+!tables/mode_2/data/.gitkeep
+tables/mode_2/files/*
+!tables/mode_2/files/templates/
+!tables/mode_2/files/.gitkeep
 
 # Composer (backend TTRPG layer)
-backend/vendor/
+tables/*/backend/vendor/
 
 # Backend assets (tylko templates trafia do repo)
-backend/assets/*
-!backend/assets/templates/
-!backend/assets/map/
-!backend/assets/tokens/
-!backend/assets/backgrounds/
-backend/assets/map/*
-backend/assets/tokens/*
-backend/assets/backgrounds/*
-!backend/assets/map/.gitkeep
-!backend/assets/tokens/.gitkeep
-!backend/assets/backgrounds/.gitkeep
+tables/*/backend/assets/*
+!tables/*/backend/assets/templates/
+!tables/*/backend/assets/map/
+!tables/*/backend/assets/tokens/
+!tables/*/backend/assets/backgrounds/
+tables/*/backend/assets/map/*
+tables/*/backend/assets/tokens/*
+tables/*/backend/assets/backgrounds/*
+!tables/*/backend/assets/map/.gitkeep
+!tables/*/backend/assets/tokens/.gitkeep
+!tables/*/backend/assets/backgrounds/.gitkeep
 
 # Root (Husky)
 /node_modules/
 
 # Frontend
-frontend/node_modules/
-frontend/dist/
+tables/*/frontend/node_modules/
+tables/*/frontend/dist/
+tables/mode_2/app/
 
-# Build output
+# Build output (build/mode_1, build/mode_2, kopie z clone.bat)
 build/
-build-copy/
 
 # Dev junction onto table-manager/public/vtt/global (scripts/link-global-assets.ps1)
 /vtt/
@@ -55,6 +62,6 @@ desktop.ini
 *.log
 npm-debug.log*
 
-prompts/*
+docs/prompts/*
 .update/
 .appgraff/

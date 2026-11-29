@@ -15,13 +15,13 @@ if /i "%PROMPT_LOCALE%"=="pl" (
     set "VER_OK=Package version:"
 )
 
-if not exist "%~dp0VERSION" (
+if not exist "%~dp0..\VERSION" (
     echo !VER_MISSING!
     exit /b 1
 )
 
 set "PKG_VERSION="
-for /f "usebackq tokens=* delims=" %%V in ("%~dp0VERSION") do (
+for /f "usebackq tokens=* delims=" %%V in ("%~dp0..\VERSION") do (
     if not defined PKG_VERSION set "PKG_VERSION=%%V"
 )
 
@@ -40,7 +40,7 @@ if defined NONNUM (
     exit /b 1
 )
 
-copy /y "%~dp0VERSION" "%~dp0build\VERSION" >nul
+copy /y "%~dp0..\VERSION" "%~dp0..\build\mode_1\VERSION" >nul
 if !errorlevel! neq 0 (
     echo !VER_COPY!
     exit /b 1

@@ -4,12 +4,24 @@ export const IS_DEV = !cfg.apiPath
 export const API = cfg.apiPath || '/api.php'
 export const LANG = cfg.language || (navigator.language && navigator.language.startsWith('pl') ? 'pl' : 'en')
 export const LOGOUT_URL = cfg.logoutUrl || ''
+export const ENABLE_L5R = import.meta.env.DEV
+  ? import.meta.env.VITE_ENABLE_L5R === 'true'
+  : !!(cfg && cfg.enableL5r)
+
+function clientId() {
+  let cid = sessionStorage.getItem('vtt2_cid')
+  if (!cid) {
+    cid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
+    sessionStorage.setItem('vtt2_cid', cid)
+  }
+  return cid
+}
 
 function headers(extra) {
-  const h = { 'X-VTT': '1', ...extra }
+  const h = { 'X-VTT': '1', 'X-VTT-Client': clientId(), ...extra }
   if (IS_DEV) {
     h['X-Dev-Role'] = localStorage.getItem('vtt2_dev_role') || 'gm'
-    h['X-Dev-Name'] = localStorage.getItem('vtt2_name') || ''
+    h['X-Dev-Name'] = encodeURIComponent(localStorage.getItem('vtt2_name') || '')
   }
   return h
 }

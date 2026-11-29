@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Roll Tables / Oracle</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Tabele losowe", "size": [3, 3], "exports": ["revealed"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .top { display: flex; align-items: center; gap: 5px; padding: 7px 9px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+  .top select { flex: 1 1 140px; width: 100%; max-width: 100%; min-width: 0; font-weight: 600; font-size: 13px; }
+  .top button { font-size: 12px; padding: 4px 8px; white-space: nowrap; }
+  .btn-accent { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .btn-accent:hover:not(:disabled) { filter: brightness(1.1); background: var(--accent); }
+  .btn-ok { border-color: var(--ok); color: var(--ok); font-weight: 700; }
+  .main { flex: 1; min-height: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .oracle-card {
+    background: radial-gradient(circle at top right, rgba(233,69,96,.16), transparent 60%), var(--panel);
+    border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+    display: flex; flex-direction: column; gap: 8px; text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .oracle-card.is-public { border-color: var(--ok); background: radial-gradient(circle at top right, rgba(34,197,94,.16), transparent 60%), var(--panel); }
+  .oracle-card.anim-spin { animation: oraclePop .52s cubic-bezier(.18,.89,.32,1.28); }
+  @keyframes oraclePop {
+    0% { transform: scale(.94); opacity: .4; filter: blur(2px); }
+    45% { transform: scale(1.03); opacity: 1; filter: blur(0); }
+    100% { transform: scale(1); }
+  }
+  .oracle-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); font-weight: 700; }
+  .oracle-card.is-public .oracle-tag { color: var(--ok); }
+  .oracle-text { font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--text); word-break: break-word; }
+  .oracle-sub { font-size: 12px; color: var(--dim); }
+  .oracle-acts { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; margin-top: 4px; }
+  .section { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .sec-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; flex-wrap: wrap; }
+  .sec-head .spacer { flex: 1; }
+  .row-list { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; }
+  .t-row { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+  .t-row input.w { width: 52px; text-align: center; font-size: 12px; }
+  .t-row input.txt { flex: 1; min-width: 0; font-size: 13px; }
+  .t-row button { padding: 2px 6px; background: transparent; border-color: transparent; color: var(--dim); }
+  .t-row button:hover { color: var(--danger); }
+  .import-box { background: var(--panel2); border: 1px solid var(--accent); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .import-box textarea { width: 100%; min-height: 110px; font-family: ui-monospace, Consolas, monospace; font-size: 12px; resize: vertical; }
+  .imp-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .imp-row input[type="text"] { flex: 1; min-width: 140px; }
+  .player-wait { margin: auto; text-align: center; color: var(--dim); padding: 24px 12px; font-size: 14px; }
+  .err { color: var(--danger); font-size: 12px; }
+  .hint { font-size: 11px; color: var(--dim); line-height: 1.35; }
+</style>
+</head>
+<body>
+<div id="app" style="display:flex;flex-direction:column;height:100%;"></div>
+<script>
+(function () {
+  var STR = {
+    pl: {
+      roll: 'Losuj',
+      reroll: 'Losuj ponownie',
+      reveal: 'Pokaż graczom',
+      hidePublic: 'Ukryj wynik',
+      gmDraft: 'Podgląd MG (ukryty przed graczami)',
+      publicCard: 'Wynik dla wszystkich',
+      shownToPlayers: 'Pokazano graczom!',
+      waitPlayer: 'Oczekiwanie na wynik wyroczni od Mistrza Gry...',
+      newTable: '+ Nowa tabela',
+      importBtn: 'Import CSV / JSON',
+      delTable: 'Usuń tabelę',
+      entries: 'Pozycje',
+      addRow: '+ Dodaj pozycję',
+      weightPh: 'Waga',
+      textPh: 'Treść wpisu...',
+      impTitle: 'Nazwa importowanej tabeli',
+      impPaste: 'Wklej dane CSV (np. z Excela), TSV lub JSON...',
+      impFile: 'Wczytaj plik (.csv / .json)',
+      impAsset: 'Z plików stołu',
+      impGo: 'Importuj',
+      impCancel: 'Zamknij',
+      impHint: 'Obsługuje CSV z Excela (średniki ; lub przecinki , lub tabulatory, BOM UTF-8 i Windows-1250), kolumnę wagi/zakresu (np. 1-3) oraz format JSON.',
+      impEmpty: 'Brak rozpoznanych wpisów do zaimportowania.',
+      newTablePrompt: 'Nazwa nowej tabeli:',
+      defTableName: 'Nowa tabela',
+      confirmDel: 'Usunąć wybraną tabelę?',
+      noTables: 'Brak tabel. Utwórz nową albo zaimportuj CSV/JSON.'
+    },
+    en: {
+      roll: 'Roll',
+      reroll: 'Roll again',
+      reveal: 'Reveal to players',
+      hidePublic: 'Hide result',
+      gmDraft: 'GM preview (hidden from players)',
+      publicCard: 'Shown to all players',
+      shownToPlayers: 'Revealed to players!',
+      waitPlayer: 'Waiting for the Game Master to reveal a roll result...',
+      newTable: '+ New table',
+      importBtn: 'Import CSV / JSON',
+      delTable: 'Delete table',
+      entries: 'Entries',
+      addRow: '+ Add entry',
+      weightPh: 'Wt',
+      textPh: 'Result text...',
+      impTitle: 'Imported table name',
+      impPaste: 'Paste CSV (Excel-friendly), TSV, or JSON here...',
+      impFile: 'Load file (.csv / .json)',
+      impAsset: 'From table files',
+      impGo: 'Import',
+      impCancel: 'Close',
+      impHint: 'Supports Excel CSV (; or , or tab-delimited, UTF-8 BOM & Windows-1250), optional weight/range column (e.g. 1-3), and JSON.',
+      impEmpty: 'No valid entries found to import.',
+      newTablePrompt: 'New table name:',
+      defTableName: 'New table',
+      confirmDel: 'Delete selected table?',
+      noTables: 'No tables yet. Create one or import CSV/JSON.'
+    }
+  };
+
+  var STARTER_PL = [
+    {
+      id: 't_omen', name: 'Nieszczęścia i Omeny',
+      entries: [
+        { w: 1, text: 'Czarne wrony krążą nad drużyną i kraczą imię jednego z bohaterów.' },
+        { w: 1, text: 'Pęka rzemień przy ekwipunku — losowy przedmiot wypada w błoto.' },
+        { w: 1, text: 'Zimny podmuch gasi pochodnie; w ciemności błyska para żółtych oczu.' },
+        { w: 1, text: 'Na ścieżce stoi świeży kamień nagrobny bez nazwiska.' },
+        { w: 1, text: 'Wszystkie monety w sakiewkach stają się lodowate w dotyku.' },
+        { w: 1, text: 'Słychać odległy dzwon bijący dokładnie trzynaście razy.' }
+      ]
+    },
+    {
+      id: 't_loot', name: 'Losowy łup',
+      entries: [
+        { w: 2, text: '2k6 srebrnych monet w nadpalonej sakiewce' },
+        { w: 2, text: 'Zapieczętowany list z nieznanym herbem woskowym' },
+        { w: 1, text: 'Fiolka mętnego wywaru (+1k4 PŻ, gorzki posmak popiołu)' },
+        { w: 1, text: 'Sztylet ze srebrzonym ostrzem (lekki, z wyrytymi runami)' },
+        { w: 1, text: 'Klucz z czarnego żelaza, wciąż ciepły' }
+      ]
+    },
+    {
+      id: 't_npc', name: 'Generator BN (Imię i cecha)',
+      entries: [
+        { w: 1, text: 'Mirek Kruk — nie patrzy w oczy, zawsze liczy drobne' },
+        { w: 1, text: 'Aldona Szara — mówi szeptem, nosi ciężki klucz na szyi' },
+        { w: 1, text: 'Bartosz Żelazo — uśmiecha się tylko wtedy, gdy kłamie' },
+        { w: 1, text: 'Wera z Młyna — pamięta każdą przysługę i każdy dług' }
+      ]
+    }
+  ];
+
+  var STARTER_EN = [
+    {
+      id: 't_omen', name: 'Misfortunes & Omens',
+      entries: [
+        { w: 1, text: 'Black crows circle overhead, croaking one character’s name.' },
+        { w: 1, text: 'A strap snaps — a random piece of gear drops into the mud.' },
+        { w: 1, text: 'A cold draft snuffs the torches; yellow eyes gleam in the dark.' },
+        { w: 1, text: 'A fresh, unmarked headstone stands right beside the trail.' },
+        { w: 1, text: 'Every coin in the party’s pouches turns freezing cold.' }
+      ]
+    },
+    {
+      id: 't_loot', name: 'Random Loot',
+      entries: [
+        { w: 2, text: '2d6 silver coins in a scorched leather pouch' },
+        { w: 2, text: 'A wax-sealed letter bearing an unfamiliar crest' },
+        { w: 1, text: 'Vial of murky tonic (heals 1d4 HP, tastes of ash)' },
+        { w: 1, text: 'Silvered dagger with etched runes' },
+        { w: 1, text: 'A black iron key, strangely warm to the touch' }
+      ]
+    },
+    {
+      id: 't_npc', name: 'NPC Generator',
+      entries: [
+        { w: 1, text: 'Mirek Crow — avoids eye contact, constantly counts coins' },
+        { w: 1, text: 'Aldona Ash — speaks in whispers, wears a heavy iron key' },
+        { w: 1, text: 'Bram Iron — smiles only when lying' },
+        { w: 1, text: 'Vera of the Mill — never forgets a favor or a debt' }
+      ]
+    }
+  ];
+
+  var selectedId = '';
+  var showImport = false;
+  var importName = '';
+  var importRaw = '';
+  var importErr = '';
+  var showEntries = false;
+  var lastDraftSeq = 0;
+  var lastRevealSeq = 0;
+  var animDraft = false;
+  var animReveal = false;
+  var spinInterval = null;
+  var spinPreviewText = '';
+
+  function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
+  function isGm() { return VTT.me && VTT.me.role === 'gm'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function uid() { return 'tbl_' + Math.random().toString(36).slice(2, 9); }
+  function gmTables() {
+    var t = VTT.state.get('gm:tables');
+    return Array.isArray(t) ? t : null;
+  }
+  function gmDraft() { return VTT.state.get('gm:draft', null); }
+  function revealed() { return VTT.state.get('revealed', null); }
+
+  function ensureStarter() {
+    if (!isGm() || !VTT.canEdit) return;
+    if (gmTables() !== null) return;
+    var seed = VTT.lang === 'pl' ? STARTER_PL : STARTER_EN;
+    VTT.state.set('gm:tables', seed);
+    selectedId = seed[0].id;
+  }
+
+  function currentTable() {
+    var list = gmTables() || [];
+    if (!list.length) return null;
+    var found = list.filter(function (x) { return x.id === selectedId; })[0];
+    if (!found) { found = list[0]; selectedId = found.id; }
+    return found;
+  }
+
+  // Excel-friendly CSV + JSON parser
+  function parseCsvRows(text, delim) {
+    var rows = [];
+    var row = [];
+    var cur = '';
+    var inQ = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (inQ) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') { cur += '"'; i++; }
+          else inQ = false;
+        } else cur += ch;
+      } else {
+        if (ch === '"') inQ = true;
+        else if (ch === delim) { row.push(cur.trim()); cur = ''; }
+        else if (ch === '\r') {
+          if (text[i + 1] === '\n') i++;
+          row.push(cur.trim()); rows.push(row); row = []; cur = '';
+        } else if (ch === '\n') {
+          row.push(cur.trim()); rows.push(row); row = []; cur = '';
+        } else cur += ch;
+      }
+    }
+    if (cur.length || row.length) { row.push(cur.trim()); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return c !== ''; }); });
+  }
+
+  function detectDelimiter(text) {
+    var sample = text.split(/\r?\n/).slice(0, 6).join('\n');
+    var cSemi = (sample.match(/;/g) || []).length;
+    var cTab = (sample.match(/\t/g) || []).length;
+    var cComma = (sample.match(/,/g) || []).length;
+    if (cTab >= cSemi && cTab >= cComma && cTab > 0) return '\t';
+    if (cSemi >= cComma && cSemi > 0) return ';';
+    if (cComma > 0) return ',';
+    return ';';
+  }
+
+  function parseWeightCell(cell) {
+    var s = String(cell || '').trim();
+    var mRange = s.match(/^(\d+)\s*[-–—]\s*(\d+)$/);
+    if (mRange) {
+      var a = parseInt(mRange[1], 10), b = parseInt(mRange[2], 10);
+      if (b >= a) return Math.max(1, Math.min(100, b - a + 1));
+    }
+    if (/^\d+$/.test(s)) return Math.max(1, Math.min(100, parseInt(s, 10)));
+    return null;
+  }
+
+  function looksLikeHeader(row) {
+    var joined = row.join(' ').toLowerCase();
+    return /\b(wynik|tekst|opis|nazwa|wpis|rezultat|waga|lp|result|text|entry|name|weight|roll|description)\b/.test(joined);
+  }
+
+  function parseImportedData(raw, fallbackTitle) {
+    var clean = String(raw || '').replace(/^\uFEFF/, '').trim();
+    if (!clean) return [];
+    var outTables = [];
+
+    // Try JSON first
+    if (clean[0] === '{' || clean[0] === '[') {
+      try {
+        var json = JSON.parse(clean);
+        var normalizeEntries = function (arr) {
+          return (arr || []).map(function (it) {
+            if (typeof it === 'string') return { w: 1, text: it.trim() };
+            if (!it || typeof it !== 'object') return null;
+            var txt = it.text || it.result || it.name || it.entry || it.label || it.description || '';
+            if (!txt) return null;
+            var w = parseInt(it.w || it.weight || 1, 10) || 1;
+            if (it.range) { var rw = parseWeightCell(it.range); if (rw) w = rw; }
+            return { w: Math.max(1, w), text: String(txt).trim() };
+          }).filter(function (x) { return x && x.text; });
+        };
+        if (Array.isArray(json)) {
+          if (json.length && typeof json[0] === 'object' && (json[0].entries || json[0].items || json[0].rows)) {
+            json.forEach(function (tbl) {
+              var entries = normalizeEntries(tbl.entries || tbl.items || tbl.rows);
+              if (entries.length) outTables.push({ id: uid(), name: String(tbl.name || tbl.title || fallbackTitle), entries: entries });
+            });
+          } else {
+            var e1 = normalizeEntries(json);
+            if (e1.length) outTables.push({ id: uid(), name: fallbackTitle, entries: e1 });
+          }
+        } else if (json && typeof json === 'object') {
+          if (Array.isArray(json.tables)) {
+            json.tables.forEach(function (tbl) {
+              var entries = normalizeEntries(tbl.entries || tbl.items || tbl.rows);
+              if (entries.length) outTables.push({ id: uid(), name: String(tbl.name || tbl.title || fallbackTitle), entries: entries });
+            });
+          } else if (json.entries || json.items || json.rows) {
+            var e2 = normalizeEntries(json.entries || json.items || json.rows);
+            if (e2.length) outTables.push({ id: uid(), name: String(json.name || json.title || fallbackTitle), entries: e2 });
+          }
+        }
+        if (outTables.length) return outTables;
+      } catch (e) { /* fall back to CSV */ }
+    }
+
+    // CSV / TSV
+    var delim = detectDelimiter(clean);
+    var rows = parseCsvRows(clean, delim);
+    if (!rows.length) return [];
+    if (rows.length > 1 && looksLikeHeader(rows[0])) rows = rows.slice(1);
+
+    var entries = [];
+    rows.forEach(function (r) {
+      var cells = r.map(function (c) { return c.trim(); }).filter(function (c, i, a) { return c !== '' || i < a.length - 1; });
+      if (!cells.length) return;
+      if (cells.length === 1) {
+        if (cells[0]) entries.push({ w: 1, text: cells[0] });
+        return;
+      }
+      var wFirst = parseWeightCell(cells[0]);
+      var wLast = parseWeightCell(cells[cells.length - 1]);
+      if (wFirst !== null && cells.slice(1).join('').trim() !== '') {
+        // Check if col 0 is just sequential index (1, 2, 3...) vs actual weights/ranges
+        var restText = cells.slice(1).filter(Boolean).join(' — ');
+        entries.push({ w: wFirst, text: restText, _rawFirst: cells[0] });
+      } else if (cells.length === 2 && wLast !== null && cells[0]) {
+        entries.push({ w: wLast, text: cells[0] });
+      } else {
+        entries.push({ w: 1, text: cells.filter(Boolean).join(' — ') });
+      }
+    });
+
+    // If first column was simply sequential row numbers 1, 2, 3, ..., normalize all weights to 1
+    if (entries.length > 2) {
+      var allSeq = entries.every(function (e, idx) { return e._rawFirst === String(idx + 1); });
+      if (allSeq) entries.forEach(function (e) { e.w = 1; });
+    }
+    entries.forEach(function (e) { delete e._rawFirst; });
+    if (entries.length) outTables.push({ id: uid(), name: fallbackTitle, entries: entries });
+    return outTables;
+  }
+
+  function decodeBuffer(buf) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    } catch (e) {
+      try { return new TextDecoder('windows-1250').decode(buf); }
+      catch (e2) { return new TextDecoder().decode(buf); }
+    }
+  }
+
+  function pickWeighted(entries) {
+    var total = 0;
+    entries.forEach(function (e) { total += Math.max(1, parseInt(e.w, 10) || 1); });
+    var roll = Math.floor(Math.random() * total) + 1;
+    var acc = 0;
+    for (var i = 0; i < entries.length; i++) {
+      acc += Math.max(1, parseInt(entries[i].w, 10) || 1);
+      if (roll <= acc) return { entry: entries[i], roll: roll, total: total };
+    }
+    return { entry: entries[0], roll: 1, total: total };
+  }
+
+  function rollCurrentTable() {
+    var tbl = currentTable();
+    if (!tbl || !tbl.entries || !tbl.entries.length || !VTT.canEdit) return;
+    clearInterval(spinInterval);
+    var res = pickWeighted(tbl.entries);
+    var seq = ((gmDraft() && gmDraft().seq) || 0) + 1;
+    var ticks = 0;
+    spinInterval = setInterval(function () {
+      ticks++;
+      var sample = tbl.entries[Math.floor(Math.random() * tbl.entries.length)];
+      spinPreviewText = sample ? sample.text : '';
+      var el = document.getElementById('draft-text');
+      if (el) el.textContent = spinPreviewText;
+      if (ticks >= 7) {
+        clearInterval(spinInterval);
+        spinInterval = null;
+        spinPreviewText = '';
+        VTT.state.set('gm:draft', {
+          tableName: tbl.name,
+          text: res.entry.text,
+          rollLabel: res.roll + '/' + res.total,
+          seq: seq,
+          ts: Date.now()
+        });
+      }
+    }, 55);
+  }
+
+  function revealDraft() {
+    var d = gmDraft();
+    if (!d || !VTT.canEdit) return;
+    var curRev = revealed();
+    var seq = ((curRev && curRev.seq) || 0) + 1;
+    VTT.state.set('revealed', {
+      tableName: d.tableName,
+      text: d.text,
+      rollLabel: d.rollLabel,
+      seq: seq,
+      ts: Date.now()
+    });
+  }
+
+  function updateTable(id, fn) {
+    var list = (gmTables() || []).map(function (tbl) { return tbl.id === id ? fn(Object.assign({}, tbl)) : tbl; });
+    VTT.state.set('gm:tables', list);
+  }
+
+  function renderPlayer() {
+    var t = L();
+    var rev = revealed();
+    if (rev && rev.seq && rev.seq !== lastRevealSeq) {
+      lastRevealSeq = rev.seq;
+      animReveal = true;
+    }
+    var body = rev ? '<div class="oracle-card is-public' + (animReveal ? ' anim-spin' : '') + '">' +
+      '<div class="oracle-tag">✨ ' + esc(rev.tableName) + '</div>' +
+      '<div class="oracle-text">' + esc(rev.text) + '</div>' +
+      (rev.rollLabel ? '<div class="oracle-sub">#' + esc(rev.rollLabel) + '</div>' : '') +
+      '</div>' : '<div class="player-wait">' + esc(t.waitPlayer) + '</div>';
+    animReveal = false;
+    document.getElementById('app').innerHTML = '<div class="main">' + body + '</div>';
+  }
+
+  function renderGm() {
+    var t = L();
+    var ed = VTT.canEdit;
+    var list = gmTables() || [];
+    var cur = currentTable();
+    var draft = gmDraft();
+    var rev = revealed();
+
+    if (draft && draft.seq && draft.seq !== lastDraftSeq) { lastDraftSeq = draft.seq; animDraft = true; }
+    if (rev && rev.seq && rev.seq !== lastRevealSeq) { lastRevealSeq = rev.seq; animReveal = true; }
+
+    var draftHtml = draft ? '<div class="oracle-card' + (animDraft ? ' anim-spin' : '') + '">' +
+      '<div class="oracle-tag">🔒 ' + esc(t.gmDraft) + ' — ' + esc(draft.tableName) + '</div>' +
+      '<div class="oracle-text" id="draft-text">' + esc(spinPreviewText || draft.text) + '</div>' +
+      '<div class="oracle-sub">#' + esc(draft.rollLabel) + '</div>' +
+      '<div class="oracle-acts">' +
+        '<button type="button" id="btn-reroll" class="btn-accent">🎲 ' + esc(t.reroll) + '</button>' +
+        '<button type="button" id="btn-reveal" class="btn-ok">👁 ' + esc(t.reveal) + '</button>' +
+      '</div></div>' : (spinPreviewText ? '<div class="oracle-card"><div class="oracle-text" id="draft-text">' + esc(spinPreviewText) + '</div></div>' : '');
+
+    var revHtml = rev ? '<div class="oracle-card is-public' + (animReveal ? ' anim-spin' : '') + '">' +
+      '<div class="oracle-tag">✨ ' + esc(t.publicCard) + ' — ' + esc(rev.tableName) + '</div>' +
+      '<div class="oracle-text">' + esc(rev.text) + '</div>' +
+      '<div class="oracle-acts"><button type="button" id="btn-hide-pub">' + esc(t.hidePublic) + '</button></div>' +
+      '</div>' : '';
+
+    animDraft = false;
+    animReveal = false;
+
+    var importHtml = showImport ? '<div class="import-box">' +
+      '<div class="imp-row"><input type="text" id="imp-name" placeholder="' + esc(t.impTitle) + '" value="' + esc(importName) + '">' +
+      '<label class="btn" style="padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--panel);cursor:pointer;font-size:12px;">📁 ' + esc(t.impFile) + '<input type="file" id="imp-file" accept=".csv,.tsv,.txt,.json" hidden></label>' +
+      '<button type="button" id="imp-asset">' + esc(t.impAsset) + '</button></div>' +
+      '<textarea id="imp-raw" placeholder="' + esc(t.impPaste) + '">' + esc(importRaw) + '</textarea>' +
+      '<div class="hint">' + esc(t.impHint) + '</div>' +
+      (importErr ? '<div class="err">' + esc(importErr) + '</div>' : '') +
+      '<div class="imp-row"><button type="button" class="btn-accent" id="imp-go">' + esc(t.impGo) + '</button>' +
+      '<button type="button" id="imp-cancel">' + esc(t.impCancel) + '</button></div>' +
+      '</div>' : '';
+
+    var tableBody = '';
+    if (cur) {
+      tableBody = '<div class="section">' +
+        '<div class="sec-head">' +
+          '<span>' + esc(t.entries) + ' (' + (cur.entries ? cur.entries.length : 0) + ')</span>' +
+          '<span class="spacer"></span>' +
+          '<button type="button" id="tog-entries" style="font-size:11px;padding:2px 7px;">' + (showEntries ? '▲' : '▼') + '</button>' +
+          '<button type="button" id="btn-del-tbl" style="font-size:11px;padding:2px 7px;color:var(--danger);">' + esc(t.delTable) + '</button>' +
+        '</div>' +
+        (showEntries ? '<div class="row-list">' + (cur.entries || []).map(function (e, i) {
+          return '<div class="t-row">' +
+            '<input type="number" class="w" min="1" max="100" data-rw="' + i + '" value="' + (e.w || 1) + '">' +
+            '<input type="text" class="txt" data-rt="' + i + '" value="' + esc(e.text) + '">' +
+            '<button type="button" data-rdel="' + i + '">✕</button>' +
+          '</div>';
+        }).join('') + '</div>' +
+        '<form id="add-row-form" style="display:flex;gap:6px;"><input name="w" type="number" min="1" value="1" style="width:52px;text-align:center;" placeholder="' + esc(t.weightPh) + '"><input name="text" style="flex:1;min-width:0;" placeholder="' + esc(t.textPh) + '"><button type="submit">' + esc(t.addRow) + '</button></form>' : '') +
+      '</div>';
+    } else {
+      tableBody = '<div class="player-wait">' + esc(t.noTables) + '</div>';
+    }
+
+    document.getElementById('app').innerHTML =
+      '<div class="top">' +
+        '<select id="sel-table">' + list.map(function (tbl) {
+          return '<option value="' + esc(tbl.id) + '"' + (cur && tbl.id === cur.id ? ' selected' : '') + '>' + esc(tbl.name) + ' (' + (tbl.entries ? tbl.entries.length : 0) + ')</option>';
+        }).join('') + '</select>' +
+        '<button type="button" class="btn-accent" id="btn-roll"' + (cur && cur.entries && cur.entries.length && ed ? '' : ' disabled') + '>🎲 ' + esc(t.roll) + '</button>' +
+        '<button type="button" id="btn-new">' + esc(t.newTable) + '</button>' +
+        '<button type="button" id="btn-imp">' + esc(t.importBtn) + '</button>' +
+      '</div>' +
+      '<div class="main">' + importHtml + draftHtml + revHtml + tableBody + '</div>';
+
+    bindGm();
+  }
+
+  function bindGm() {
+    var t = L();
+    var sel = document.getElementById('sel-table');
+    if (sel) sel.addEventListener('change', function () { selectedId = sel.value; render(); });
+    var rollBtn = document.getElementById('btn-roll');
+    if (rollBtn) rollBtn.addEventListener('click', rollCurrentTable);
+    var rerollBtn = document.getElementById('btn-reroll');
+    if (rerollBtn) rerollBtn.addEventListener('click', rollCurrentTable);
+    var revBtn = document.getElementById('btn-reveal');
+    if (revBtn) revBtn.addEventListener('click', revealDraft);
+    var hideBtn = document.getElementById('btn-hide-pub');
+    if (hideBtn) hideBtn.addEventListener('click', function () { VTT.state.unset('revealed'); });
+    var newBtn = document.getElementById('btn-new');
+    if (newBtn) newBtn.addEventListener('click', function () {
+      var name = prompt(t.newTablePrompt, t.defTableName);
+      if (!name || !name.trim()) return;
+      var tbl = { id: uid(), name: name.trim(), entries: [] };
+      selectedId = tbl.id;
+      showEntries = true;
+      VTT.state.set('gm:tables', (gmTables() || []).concat([tbl]));
+    });
+    var impBtn = document.getElementById('btn-imp');
+    if (impBtn) impBtn.addEventListener('click', function () { showImport = !showImport; importErr = ''; render(); });
+
+    if (showImport) {
+      var iname = document.getElementById('imp-name');
+      iname.addEventListener('input', function () { importName = iname.value; });
+      var iraw = document.getElementById('imp-raw');
+      iraw.addEventListener('input', function () { importRaw = iraw.value; });
+      document.getElementById('imp-cancel').addEventListener('click', function () { showImport = false; render(); });
+      document.getElementById('imp-file').addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        if (!importName) importName = f.name.replace(/\.[^.]+$/, '');
+        var reader = new FileReader();
+        reader.onload = function () {
+          importRaw = decodeBuffer(reader.result);
+          importErr = '';
+          render();
+        };
+        reader.readAsArrayBuffer(f);
+      });
+      document.getElementById('imp-asset').addEventListener('click', function () {
+        VTT.assets.pick({ types: ['json', 'text', 'csv'] }).then(function (path) {
+          if (!path) return;
+          if (!importName) importName = path.split('/').pop().replace(/\.[^.]+$/, '');
+          return VTT.assets.read(path, 'text').then(function (txt) {
+            importRaw = txt || '';
+            importErr = '';
+            render();
+          });
+        }).catch(function (err) { importErr = err.message; render(); });
+      });
+      document.getElementById('imp-go').addEventListener('click', function () {
+        var parsed = parseImportedData(importRaw, (importName || '').trim() || t.defTableName);
+        if (!parsed.length) { importErr = t.impEmpty; render(); return; }
+        selectedId = parsed[0].id;
+        showImport = false;
+        importRaw = '';
+        importName = '';
+        importErr = '';
+        VTT.state.set('gm:tables', (gmTables() || []).concat(parsed));
+      });
+    }
+
+    var togE = document.getElementById('tog-entries');
+    if (togE) togE.addEventListener('click', function () { showEntries = !showEntries; render(); });
+    var delT = document.getElementById('btn-del-tbl');
+    if (delT) delT.addEventListener('click', function () {
+      var cur = currentTable();
+      if (!cur || !confirm(t.confirmDel)) return;
+      var next = (gmTables() || []).filter(function (x) { return x.id !== cur.id; });
+      selectedId = next[0] ? next[0].id : '';
+      VTT.state.set('gm:tables', next);
+    });
+
+    var addRow = document.getElementById('add-row-form');
+    if (addRow) addRow.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var cur = currentTable();
+      if (!cur) return;
+      var txt = addRow.text.value.trim();
+      if (!txt) return;
+      var w = Math.max(1, parseInt(addRow.w.value, 10) || 1);
+      updateTable(cur.id, function (tbl) {
+        tbl.entries = (tbl.entries || []).concat([{ w: w, text: txt }]);
+        return tbl;
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-rw]'), function (inp) {
+      inp.addEventListener('change', function () {
+        var cur = currentTable(); if (!cur) return;
+        var idx = Number(inp.getAttribute('data-rw'));
+        var w = Math.max(1, parseInt(inp.value, 10) || 1);
+        updateTable(cur.id, function (tbl) {
+          tbl.entries = (tbl.entries || []).map(function (it, i) { return i === idx ? Object.assign({}, it, { w: w }) : it; });
+          return tbl;
+        });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-rt]'), function (inp) {
+      inp.addEventListener('change', function () {
+        var cur = currentTable(); if (!cur) return;
+        var idx = Number(inp.getAttribute('data-rt'));
+        updateTable(cur.id, function (tbl) {
+          tbl.entries = (tbl.entries || []).map(function (it, i) { return i === idx ? Object.assign({}, it, { text: inp.value }) : it; });
+          return tbl;
+        });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-rdel]'), function (b) {
+      b.addEventListener('click', function () {
+        var cur = currentTable(); if (!cur) return;
+        var idx = Number(b.getAttribute('data-rdel'));
+        updateTable(cur.id, function (tbl) {
+          tbl.entries = (tbl.entries || []).filter(function (_, i) { return i !== idx; });
+          return tbl;
+        });
+      });
+    });
+  }
+
+  function render() {
+    if (isGm()) renderGm(); else renderPlayer();
+  }
+
+  VTT.ready(function () {
+    ensureStarter();
+    render();
+    VTT.state.onChange(render);
+    VTT.onPermission(render);
+  });
+})();
+</script>
+</body>
+</html>

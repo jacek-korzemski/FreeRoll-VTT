@@ -23,8 +23,14 @@ export default function WidgetFrame({ widget, hub, blocked }) {
   useEffect(() => {
     const el = iframeRef.current
     if (!el || srcDoc == null) return undefined
-    hub.attach(widget.id, el.contentWindow, el)
-    return () => hub.detach(widget.id)
+    // srcdoc w sandboxie potrafi wymienić okno po pierwszym attach. Podpinaj też po load.
+    const hook = () => hub.attach(widget.id, el.contentWindow, el)
+    hook()
+    el.addEventListener('load', hook)
+    return () => {
+      el.removeEventListener('load', hook)
+      hub.detach(widget.id)
+    }
   }, [hub, widget.id, srcDoc])
 
   if (error) return <div className="widget-error">Widget: {error}</div>
@@ -35,6 +41,7 @@ export default function WidgetFrame({ widget, hub, blocked }) {
       ref={iframeRef}
       className="widget-frame"
       title={widget.title}
+      data-wid={widget.id}
       sandbox="allow-scripts"
       csp={FRAME_CSP}
       srcDoc={srcDoc}

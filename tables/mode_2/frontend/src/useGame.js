@@ -3,23 +3,49 @@ import { apiGet, apiPost } from './api.js'
 
 const POLL_MS = 2000
 
-/** Zastosowanie operacji lokalnie, zanim odpowie serwer (tylko data/update/emit). */
+/** Zastosowanie operacji lokalnie, zanim odpowie serwer. */
 function optimistic(state, ops) {
   let widgets = state.widgets
+  let layout = state.layout
+  let banner = state.banner
   ops.forEach((op) => {
     if (op.op === 'data') {
       widgets = widgets.map((w) => {
         if (w.id !== op.id) return w
         const data = { ...(w.data || {}) }
-        ;(op.unset || []).forEach((k) => delete data[k])
+        ;(op.unset || []).forEach((k) => {
+          if (k.startsWith('priv:*')) {
+            const suffix = k.slice(6)
+            Object.keys(data).forEach((dk) => {
+              if (dk.startsWith('priv:') && (!suffix || dk.endsWith(suffix))) delete data[dk]
+            })
+          } else {
+            delete data[k]
+          }
+        })
         Object.entries(op.set || {}).forEach(([k, v]) => { data[k] = v })
+        Object.entries(op.push || {}).forEach(([k, spec]) => {
+          const val = spec && typeof spec === 'object' && 'value' in spec ? spec.value : spec
+          const limit = spec && typeof spec === 'object' && spec.limit ? Math.max(1, Math.min(500, spec.limit)) : 200
+          const arr = Array.isArray(data[k]) ? data[k].slice() : []
+          arr.push(val)
+          data[k] = arr.length > limit ? arr.slice(-limit) : arr
+        })
         return { ...w, data }
       })
     } else if (op.op === 'update') {
       widgets = widgets.map((w) => (w.id === op.id ? { ...w, ...op.set } : w))
+    } else if (op.op === 'remove') {
+      widgets = widgets.filter((w) => w.id !== op.id)
+      if (banner && banner.scope === op.id) banner = null
+    } else if (op.op === 'layout') {
+      layout = { cols: op.cols, rows: op.rows }
+    } else if (op.op === 'banner') {
+      banner = op.banner ? { ...op.banner, id: 'opt', ts: Math.floor(Date.now() / 1000), scope: op.scope } : null
     }
   })
-  return widgets === state.widgets ? state : { ...state, widgets }
+  if (widgets === state.widgets && layout === state.layout && banner === state.banner) return state
+  return { ...state, widgets, layout, banner }
 }
 
 export function useGame() {
@@ -56,7 +82,12 @@ export function useGame() {
         const auth = await apiGet('auth')
         if (!alive) return
         if (!auth.authenticated) { setError('auth'); return }
-        setMe({ isGm: !!auth.isGameMaster, name: localStorage.getItem('vtt2_name') || auth.name || '' })
+        const savedName = localStorage.getItem('vtt2_name')
+        const effectiveName = savedName !== null && savedName !== '' ? savedName : (auth.name || '')
+        setMe({ isGm: !!auth.isGameMaster, name: effectiveName, id: auth.cid || '' })
+        if (savedName && savedName !== auth.name) {
+          apiPost('set-name', { name: savedName }).catch(() => {})
+        }
         await refetch()
       } catch (e) {
         if (alive) setError(e.message)
@@ -74,7 +105,15 @@ export function useGame() {
         const res = await apiGet('check', { version: r.version })
         setApiStatus('ok')
         setApiFlash((n) => n + 1)
-        if (res.changed) applyServer(res.state)
+        if (res.changed) {
+          applyServer(res.state)
+        } else if (res.players) {
+          setState((s) => {
+            if (!s) return s
+            if (JSON.stringify(s.players || []) === JSON.stringify(res.players)) return s
+            return { ...s, players: res.players }
+          })
+        }
       } catch (e) {
         /* chwilowy brak sieci, nastepny tick sprobuje ponownie */
         setApiStatus('error')
@@ -123,10 +162,21 @@ export function useGame() {
     return res.roll
   }, [applyServer, me])
 
+  const clearRolls = useCallback(async () => {
+    const res = await apiPost('roll-clear', {})
+    applyServer(res.state)
+    return res
+  }, [applyServer])
+
   const setName = useCallback((name) => {
     localStorage.setItem('vtt2_name', name)
     setMe((m) => (m ? { ...m, name } : m))
+    apiPost('set-name', { name }).then((res) => {
+      if (res && res.players) {
+        setState((s) => (s ? { ...s, players: res.players } : s))
+      }
+    }).catch(() => {})
   }, [])
 
-  return { state, me, error, apiStatus, apiFlash, mutate, roll, refetch, setName }
+  return { state, me, error, apiStatus, apiFlash, mutate, roll, clearRolls, refetch, setName }
 }

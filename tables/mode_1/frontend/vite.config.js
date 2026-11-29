@@ -1,5 +1,15 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+const COLOR_SCHEMES = ['crimson', 'ember', 'forest', 'ocean', 'violet']
+
+function colorFromScheme(env) {
+  const n = parseInt(env.VTT_COLOR_SCHEME, 10)
+  return n >= 1 && n <= COLOR_SCHEMES.length ? COLOR_SCHEMES[n - 1] : 'crimson'
+}
 
 // When L5R support is NOT built in, replace the dice-image barrel
 // (src/assets/l5r/index.js) with an empty stub. The L5R dice panel is already
@@ -25,10 +35,15 @@ function l5rExcludeAssets(enabled) {
 }
 
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, process.cwd(), '')
+  const dev = mode === 'development'
+  const env = loadEnv(mode, dev ? repoRoot : process.cwd(), '')
   const l5rEnabled = env.VITE_ENABLE_L5R === 'true'
 
   return {
+    envDir: dev ? repoRoot : process.cwd(),
+    define: dev
+      ? { 'import.meta.env.VITE_COLOR_TEMPLATE': JSON.stringify(colorFromScheme(env)) }
+      : {},
     plugins: [react(), l5rExcludeAssets(l5rEnabled)],
     // Dev server always at http://localhost:5173/ (not under /vtt/room1/).
     // Production builds use relative asset paths; deploy base path comes from PHP runtime config.

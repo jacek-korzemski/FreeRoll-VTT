@@ -65,6 +65,7 @@ function StatusDot({ status, flash }) {
 
 export default function Toolbar({
   me, state, apiStatus, apiFlash, hasLocal, onResetLocal,
+  autoLayout, onToggleAuto, showHorizontal, horizontal, onToggleHorizontal,
   onAdd, onFiles, onGrid, onName, presetActions, toast,
 }) {
   return (
@@ -80,6 +81,24 @@ export default function Toolbar({
       )}
       {!me.isGm && hasLocal && (
         <button type="button" onClick={onResetLocal} title={t('resetLayoutTitle')}>{t('resetLayout')}</button>
+      )}
+      <button
+        type="button"
+        className={autoLayout ? 'primary' : ''}
+        title={t('autoLayoutOn')}
+        onClick={onToggleAuto}
+      >
+        {t('autoLayout')}
+      </button>
+      {showHorizontal && (
+        <button
+          type="button"
+          className={horizontal ? 'primary' : ''}
+          title={t('horizontalOn')}
+          onClick={onToggleHorizontal}
+        >
+          {t('horizontal')}
+        </button>
       )}
       <span className="spacer" />
       {me.isGm && (

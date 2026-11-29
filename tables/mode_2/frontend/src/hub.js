@@ -1,4 +1,4 @@
-import { assetBase, apiGet, fetchAssetText } from './api.js'
+import { assetBase, apiGet, fetchAssetText, ENABLE_L5R, LANG } from './api.js'
 
 const MARK = 'vtt2'
 
@@ -7,12 +7,26 @@ function canEditWidget(widget, isGm) {
 }
 
 function exportsAllow(widget, key) {
+  if (key.startsWith('gm:') || key.startsWith('priv:') || key.startsWith('inbox:')) return false
   const ex = (widget.manifest && widget.manifest.exports) || []
   return ex.includes('*') || ex.includes(key)
 }
 
+function exportsAll(widget) {
+  const ex = (widget.manifest && widget.manifest.exports) || []
+  if (!ex.length) return undefined
+  const data = widget.data || {}
+  const allowAll = ex.includes('*')
+  const out = {}
+  Object.keys(data).forEach((k) => {
+    if (k.startsWith('gm:') || k.startsWith('priv:') || k.startsWith('inbox:')) return
+    if (allowAll || ex.includes(k)) out[k] = data[k]
+  })
+  return out
+}
+
 function hasPatch(p) {
-  return p && ((p.set && Object.keys(p.set).length) || (p.unset && p.unset.length))
+  return p && ((p.set && Object.keys(p.set).length) || (p.unset && p.unset.length) || (p.push && Object.keys(p.push).length))
 }
 
 /**
@@ -21,7 +35,7 @@ function hasPatch(p) {
  */
 export class Hub {
   constructor() {
-    this.frames = new Map() // widgetId -> { win, el, ready, lastData, lastCanEdit, lastRolls }
+    this.frames = new Map() // widgetId -> { win, el, ready, lastData, lastCanEdit, lastRolls, lastMeta, lastWidgets }
     this.watchers = new Map()
     this.ctx = null
     this.lastEventId = null
@@ -38,8 +52,26 @@ export class Hub {
     window.removeEventListener('message', this.onMessage)
   }
 
+  setPanHandler(fn) {
+    this.onPan = fn || null
+  }
+
   attach(widgetId, win, el) {
-    this.frames.set(widgetId, { win, el, ready: false, lastData: null, lastCanEdit: null, lastRolls: null })
+    const prev = this.frames.get(widgetId)
+    if (prev && prev.win === win) return
+    // load srcdoc potrafi podmienić okno już po 'ready'. Nie zeruj wtedy synchronizacji,
+    // bo widget nie wyśle drugiego 'ready' i polling przestanie dosyłać rzuty i dane.
+    this.frames.set(widgetId, {
+      win,
+      el,
+      ready: prev ? prev.ready : false,
+      lastData: prev ? prev.lastData : null,
+      lastCanEdit: prev ? prev.lastCanEdit : null,
+      lastRolls: prev ? prev.lastRolls : null,
+      lastMeta: prev ? prev.lastMeta : null,
+      lastWidgets: prev ? prev.lastWidgets : null,
+    })
+    if (prev && prev.ready) this.sync(true)
   }
 
   detach(widgetId) {
@@ -72,6 +104,22 @@ export class Hub {
     this.sync()
   }
 
+  widgetsList() {
+    if (!this.ctx || !this.ctx.state) return []
+    return this.ctx.state.widgets.map((x) => ({
+      id: x.id, alias: x.alias, title: x.title, src: x.src, exports: (x.manifest && x.manifest.exports) || [],
+    }))
+  }
+
+  metaPayload() {
+    const { state, me } = this.ctx || {}
+    return {
+      me: { role: me && me.isGm ? 'gm' : 'player', name: (me && me.name) || '', id: (me && me.id) || '' },
+      players: (state && state.players) || [],
+      banner: (state && state.banner) || null,
+    }
+  }
+
   sync(force = false) {
     const { state, me } = this.ctx || {}
     if (!state) return
@@ -81,6 +129,11 @@ export class Hub {
     }
     const newEvents = state.events.filter((e) => e.id > this.lastEventId)
     if (newEvents.length) this.lastEventId = newEvents[newEvents.length - 1].id
+
+    const meta = this.metaPayload()
+    const metaJson = JSON.stringify(meta)
+    const wlist = this.widgetsList()
+    const wlistJson = JSON.stringify(wlist)
 
     this.frames.forEach((f, id) => {
       if (!f.ready) return
@@ -93,15 +146,25 @@ export class Hub {
         f.lastCanEdit = canEdit
         this.send(id, { t: 'state', data: w.data || {}, canEdit, widget: this.widgetInfo(w) })
       }
+      if (force || metaJson !== f.lastMeta) {
+        f.lastMeta = metaJson
+        this.send(id, { t: 'meta', ...meta })
+      }
+      if (force || wlistJson !== f.lastWidgets) {
+        f.lastWidgets = wlistJson
+        this.send(id, { t: 'widgets.changed', widgets: wlist })
+      }
       if (w.manifest && w.manifest.rolls) {
-        const key = state.rolls.length ? state.rolls[state.rolls.length - 1].id : 0
+        const last = state.rolls.length ? state.rolls[state.rolls.length - 1] : null
+        const key = state.rolls.length + ':' + (last ? last.id : 0)
         if (force || key !== f.lastRolls) {
           f.lastRolls = key
           this.send(id, { t: 'rolls', rolls: state.rolls })
         }
       }
       newEvents.forEach((e) => {
-        if (e.to && e.to !== w.alias && e.to !== w.id) return
+        if (e.to === '@gm') { if (!isGm) return }
+        else if (e.to && e.to !== w.alias && e.to !== w.id) return
         this.send(id, { t: 'event', topic: e.topic, data: e.data, eventId: e.id })
       })
     })
@@ -129,6 +192,16 @@ export class Hub {
   readValue(aliasRef, key, requesterId) {
     const w = this.widgetByAlias(aliasRef)
     if (!w) return undefined
+    if (key === '*') {
+      if (w.id === requesterId) {
+        const out = {}
+        Object.entries(w.data || {}).forEach(([k, v]) => {
+          if (!k.startsWith('gm:') && !k.startsWith('priv:') && !k.startsWith('inbox:')) out[k] = v
+        })
+        return out
+      }
+      return exportsAll(w)
+    }
     if (w.id !== requesterId && !exportsAllow(w, key)) return undefined
     const data = w.data || {}
     return data[key]
@@ -140,7 +213,14 @@ export class Hub {
     for (const [id, f] of this.frames) {
       if (f.win === source) return id
     }
-    return null
+    // Okno srcdoc w sandboxie bywa inne niz to zapisane przy pierwszym attach.
+    const el = [...document.querySelectorAll('iframe[data-wid]')].find((frame) => {
+      try { return frame.contentWindow === source } catch (err) { return false }
+    })
+    if (!el) return null
+    const id = el.getAttribute('data-wid')
+    this.attach(id, source, el)
+    return id
   }
 
   async onMessage(e) {
@@ -159,29 +239,88 @@ export class Hub {
           f.ready = true
           f.lastData = JSON.stringify(w.data || {})
           f.lastCanEdit = canEditWidget(w, isGm)
-          f.lastRolls = this.ctx.state.rolls.length ? this.ctx.state.rolls[this.ctx.state.rolls.length - 1].id : 0
+          const meta = this.metaPayload()
+          f.lastMeta = JSON.stringify(meta)
+          const wlist = this.widgetsList()
+          f.lastWidgets = JSON.stringify(wlist)
+          const rollsNow = this.ctx.state.rolls
+          const lastNow = rollsNow.length ? rollsNow[rollsNow.length - 1] : null
+          f.lastRolls = rollsNow.length + ':' + (lastNow ? lastNow.id : 0)
           this.send(id, {
             t: 'init',
             cfg: {
-              me: { role: isGm ? 'gm' : 'player', name: this.ctx.me.name || '' },
+              me: meta.me,
               widget: this.widgetInfo(w),
               manifest: w.manifest || {},
               assetBase: assetBase(),
+              features: { l5r: ENABLE_L5R },
+              lang: LANG,
+              imageBase: new URL('widgets/l5r/', location.href).href,
             },
             data: w.data || {},
             canEdit: f.lastCanEdit,
             rolls: w.manifest && w.manifest.rolls ? this.ctx.state.rolls : [],
+            players: meta.players,
+            banner: meta.banner,
+            widgets: wlist,
           })
           break
         }
-        case 'state.patch':
+        case 'pan':
+          if (this.onPan) this.onPan(m)
+          break
+        case 'state.patch': {
           if (!canEditWidget(w, isGm)) break
-          this.ctx.mutate([{ op: 'data', id, set: m.set || {}, unset: m.unset || [] }]).catch((err) => this.ctx.toast(err.message))
+          const op = { op: 'data', id }
+          if (m.set && Object.keys(m.set).length) op.set = m.set
+          if (m.unset && m.unset.length) op.unset = m.unset
+          if (m.expect && Object.keys(m.expect).length) op.expect = m.expect
+          if (m.push && Object.keys(m.push).length) op.push = m.push
+          this.ctx.mutate([op]).catch((err) => this.ctx.toast(err.message))
+          break
+        }
+        case 'state.commit': {
+          if (!canEditWidget(w, isGm)) {
+            this.reply(id, m.id, null, 'Widget jest zablokowany')
+            break
+          }
+          const op = { op: 'data', id }
+          if (m.set && Object.keys(m.set).length) op.set = m.set
+          if (m.unset && m.unset.length) op.unset = m.unset
+          if (m.expect && Object.keys(m.expect).length) op.expect = m.expect
+          if (m.push && Object.keys(m.push).length) op.push = m.push
+          try {
+            await this.ctx.mutate([op])
+            this.reply(id, m.id, true)
+          } catch (err) {
+            this.reply(id, m.id, null, err.message)
+          }
+          break
+        }
+        case 'banner.set':
+          try {
+            await this.ctx.mutate([{ op: 'banner', scope: id, banner: m.banner ?? null }])
+            this.reply(id, m.id, true)
+          } catch (err) {
+            this.reply(id, m.id, null, err.message)
+          }
           break
         case 'roll':
           try {
-            const r = await this.ctx.roll({ formula: m.formula, label: m.label, check: m.check, target: m.target })
+            const body = m.type === 'l5r'
+              ? { type: 'l5r', label: m.label, dice: m.dice, totals: m.totals }
+              : { formula: m.formula, label: m.label, check: m.check, target: m.target }
+            if (m.name) body.name = m.name
+            const r = await this.ctx.roll(body)
             this.reply(id, m.id, r)
+          } catch (err) {
+            this.reply(id, m.id, null, err.message)
+          }
+          break
+        case 'rolls.clear':
+          try {
+            await this.ctx.clearRolls()
+            this.reply(id, m.id, true)
           } catch (err) {
             this.reply(id, m.id, null, err.message)
           }
@@ -198,9 +337,7 @@ export class Hub {
           this.watchers.delete(m.watchId)
           break
         case 'widgets':
-          this.reply(id, m.id, this.ctx.state.widgets.map((x) => ({
-            id: x.id, alias: x.alias, title: x.title, exports: (x.manifest && x.manifest.exports) || [],
-          })))
+          this.reply(id, m.id, this.widgetsList())
           break
         case 'assets.read':
           try {

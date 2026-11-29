@@ -13,6 +13,9 @@
 const VTT2_DATA_DIR = __DIR__ . '/data';
 const VTT2_STATE_FILE = VTT2_DATA_DIR . '/state.json';
 const VTT2_LOCK_FILE = VTT2_DATA_DIR . '/state.lock';
+const VTT2_PRESENCE_FILE = VTT2_DATA_DIR . '/presence.json';
+const VTT2_PRESENCE_LOCK = VTT2_DATA_DIR . '/presence.lock';
+const VTT2_PRESENCE_TTL = 45;
 const VTT2_FILES_DIR = __DIR__ . '/files';
 const VTT2_WIDGETS_DIR = __DIR__ . '/widgets';
 const VTT2_MAX_STATE_BYTES = 4000000;
@@ -38,25 +41,30 @@ class Vtt2Error extends Exception
 
 // ---------------------------------------------------------------- env i sesja
 
+function vtt2ParseEnvFile($path)
+{
+    $env = [];
+    if (!is_file($path)) {
+        return $env;
+    }
+    foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+        $line = trim($line);
+        if ($line === '' || $line[0] === '#' || strpos($line, '=') === false) {
+            continue;
+        }
+        list($k, $v) = explode('=', $line, 2);
+        $env[trim($k)] = trim(trim($v), '"\'');
+    }
+    return $env;
+}
+
 function vtt2Env()
 {
     static $env = null;
     if ($env !== null) {
         return $env;
     }
-    $env = [];
-    $path = __DIR__ . '/.env';
-    if (is_file($path)) {
-        foreach (file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
-            $line = trim($line);
-            if ($line === '' || $line[0] === '#' || strpos($line, '=') === false) {
-                continue;
-            }
-            list($k, $v) = explode('=', $line, 2);
-            $env[trim($k)] = trim(trim($v), '"\'');
-        }
-    }
-    return $env;
+    return $env = vtt2ParseEnvFile(__DIR__ . '/.env');
 }
 
 function vtt2IsLoopback()
@@ -69,6 +77,20 @@ function vtt2IsLoopback()
 function vtt2IsDev()
 {
     return !is_file(__DIR__ . '/.env') && vtt2IsLoopback();
+}
+
+/** L5R: flaga .env i katalog obrazkow. W dev (brak lokalnego .env) czyta /.env repo. */
+function vtt2L5rEnabled()
+{
+    $raw = strtolower(trim((string)(vtt2Env()['VTT_ENABLE_L5R'] ?? '')));
+    if ($raw === '' && !is_file(__DIR__ . '/.env')) {
+        $repo = vtt2ParseEnvFile(dirname(__DIR__, 2) . '/.env');
+        $raw = strtolower(trim((string)($repo['VTT_ENABLE_L5R'] ?? '')));
+    }
+    if ($raw !== 'true' && $raw !== '1') {
+        return false;
+    }
+    return is_dir(__DIR__ . '/widgets/l5r');
 }
 
 function vtt2StartSession()
@@ -87,22 +109,161 @@ function vtt2StartSession()
     session_start();
 }
 
-/** Zwraca [authenticated, isGm, name] i zamyka sesje (brak blokady przy pollingu). */
+/** Zwraca [authenticated, isGm, name, cid] i zamyka sesje (brak blokady przy pollingu). */
 function vtt2Auth()
 {
     if (vtt2IsDev()) {
         $role = $_SERVER['HTTP_X_DEV_ROLE'] ?? 'gm';
-        $name = trim($_SERVER['HTTP_X_DEV_NAME'] ?? '');
-        return ['authenticated' => true, 'gm' => $role !== 'player', 'name' => $name !== '' ? $name : 'Dev'];
+        $rawName = rawurldecode((string)($_SERVER['HTTP_X_DEV_NAME'] ?? ''));
+        $name = mb_substr(trim($rawName), 0, 40);
+        $rawCid = (string)($_SERVER['HTTP_X_VTT_CLIENT'] ?? '');
+        $cid = preg_match('/^[A-Za-z0-9_-]{4,36}$/', $rawCid)
+            ? 'dev_' . $rawCid
+            : 'dev_' . ($role !== 'player' ? 'gm' : 'player');
+        return [
+            'authenticated' => true,
+            'gm' => $role !== 'player',
+            'name' => $name !== '' ? $name : 'Dev',
+            'cid' => $cid,
+        ];
     }
     vtt2StartSession();
+    $authed = !empty($_SESSION['vtt2_auth']);
+    if ($authed && empty($_SESSION['vtt2_cid'])) {
+        $_SESSION['vtt2_cid'] = 'c_' . bin2hex(random_bytes(8));
+    }
     $auth = [
-        'authenticated' => !empty($_SESSION['vtt2_auth']),
+        'authenticated' => $authed,
         'gm' => !empty($_SESSION['vtt2_gm']),
         'name' => (string)($_SESSION['vtt2_name'] ?? ''),
+        'cid' => (string)($_SESSION['vtt2_cid'] ?? ''),
     ];
     session_write_close();
     return $auth;
+}
+
+// ---------------------------------------------------------------- obecnosc graczy (lekki plik obok state.json)
+
+function vtt2TouchPresence($auth, $force = false)
+{
+    if (empty($auth['authenticated']) || empty($auth['cid'])) {
+        return;
+    }
+    if (!is_dir(VTT2_DATA_DIR)) {
+        @mkdir(VTT2_DATA_DIR, 0775, true);
+    }
+    $lock = @fopen(VTT2_PRESENCE_LOCK, 'c');
+    if (!$lock || !flock($lock, LOCK_EX)) {
+        if ($lock) {
+            fclose($lock);
+        }
+        return;
+    }
+    try {
+        $now = time();
+        $map = [];
+        if (is_file(VTT2_PRESENCE_FILE)) {
+            $decoded = json_decode((string)@file_get_contents(VTT2_PRESENCE_FILE), true);
+            if (is_array($decoded)) {
+                $map = $decoded;
+            }
+        }
+        $pruned = false;
+        foreach ($map as $k => $entry) {
+            if (!is_array($entry) || ($now - (int)($entry['ts'] ?? 0)) > VTT2_PRESENCE_TTL) {
+                unset($map[$k]);
+                $pruned = true;
+            }
+        }
+        $cid = (string)$auth['cid'];
+        $name = mb_substr(trim((string)($auth['name'] ?? '')), 0, 40);
+        $role = !empty($auth['gm']) ? 'gm' : 'player';
+        $prev = $map[$cid] ?? null;
+        if (
+            !$force &&
+            !$pruned &&
+            is_array($prev) &&
+            ($prev['name'] ?? '') === $name &&
+            ($prev['role'] ?? '') === $role &&
+            ($now - (int)($prev['ts'] ?? 0)) < 10
+        ) {
+            return;
+        }
+        $map[$cid] = ['id' => $cid, 'name' => $name, 'role' => $role, 'ts' => $now];
+        $json = json_encode($map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json !== false) {
+            $tmp = VTT2_PRESENCE_FILE . '.tmp';
+            if (@file_put_contents($tmp, $json) !== false) {
+                @rename($tmp, VTT2_PRESENCE_FILE);
+            }
+        }
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+function vtt2RemovePresence($cid)
+{
+    $cid = (string)$cid;
+    if ($cid === '' || !is_file(VTT2_PRESENCE_FILE)) {
+        return;
+    }
+    $lock = @fopen(VTT2_PRESENCE_LOCK, 'c');
+    if (!$lock || !flock($lock, LOCK_EX)) {
+        if ($lock) {
+            fclose($lock);
+        }
+        return;
+    }
+    try {
+        $map = json_decode((string)@file_get_contents(VTT2_PRESENCE_FILE), true);
+        if (!is_array($map) || !isset($map[$cid])) {
+            return;
+        }
+        unset($map[$cid]);
+        $json = json_encode($map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($json !== false) {
+            $tmp = VTT2_PRESENCE_FILE . '.tmp';
+            if (@file_put_contents($tmp, $json) !== false) {
+                @rename($tmp, VTT2_PRESENCE_FILE);
+            }
+        }
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+function vtt2ReadPlayers()
+{
+    if (!is_file(VTT2_PRESENCE_FILE)) {
+        return [];
+    }
+    $raw = @file_get_contents(VTT2_PRESENCE_FILE);
+    $map = json_decode((string)$raw, true);
+    if (!is_array($map)) {
+        return [];
+    }
+    $now = time();
+    $out = [];
+    foreach ($map as $id => $entry) {
+        if (!is_array($entry) || ($now - (int)($entry['ts'] ?? 0)) > VTT2_PRESENCE_TTL) {
+            continue;
+        }
+        $out[] = [
+            'id' => (string)($entry['id'] ?? $id),
+            'name' => (string)($entry['name'] ?? ''),
+            'role' => (($entry['role'] ?? '') === 'gm') ? 'gm' : 'player',
+        ];
+    }
+    usort($out, function ($a, $b) {
+        if ($a['role'] !== $b['role']) {
+            return $a['role'] === 'gm' ? -1 : 1;
+        }
+        return strcasecmp($a['name'] ?: $a['id'], $b['name'] ?: $b['id']);
+    });
+    return $out;
 }
 
 // ---------------------------------------------------------------- narzedzia
@@ -151,6 +312,8 @@ function vtt2DefaultState()
         'presets' => [],
         'activePreset' => null,
         'presetSeq' => 0,
+        'banner' => null,
+        'bannerSeq' => 0,
     ];
 }
 
@@ -182,6 +345,9 @@ function vtt2ReadState()
     }
     if (!is_array($state['presets'])) {
         $state['presets'] = [];
+    }
+    if (!isset($state['banner']) || !is_array($state['banner'])) {
+        $state['banner'] = null;
     }
     return $state;
 }
@@ -221,22 +387,69 @@ function vtt2WidgetVisibleTo($w, $isGm)
     return $isGm || (!empty($w['visible']) && empty($w['shelf']));
 }
 
-/** Widok stanu dla klienta. Gracz nie dostaje ukrytych widgetow ani ich danych. */
-function vtt2View($state, $isGm)
+function vtt2KeyScope($key)
+{
+    if (strpos($key, 'gm:') === 0) {
+        return ['scope' => 'gm', 'owner' => null];
+    }
+    if (strpos($key, 'inbox:') === 0) {
+        return ['scope' => 'inbox', 'owner' => null];
+    }
+    if (strpos($key, 'priv:') === 0) {
+        $rest = substr($key, 5);
+        $colon = strpos($rest, ':');
+        $owner = $colon === false ? $rest : substr($rest, 0, $colon);
+        return ['scope' => 'priv', 'owner' => $owner];
+    }
+    return ['scope' => 'public', 'owner' => null];
+}
+
+function vtt2FilterWidgetData($data, $isGm, $cid)
+{
+    $out = [];
+    foreach ((array)$data as $k => $v) {
+        $info = vtt2KeyScope((string)$k);
+        if (($info['scope'] === 'gm' || $info['scope'] === 'inbox') && !$isGm) {
+            continue;
+        }
+        if ($info['scope'] === 'priv' && $info['owner'] !== $cid) {
+            continue;
+        }
+        $out[$k] = $v;
+    }
+    return $out === [] ? new stdClass() : $out;
+}
+
+/** Widok stanu dla klienta. Gracz nie dostaje ukrytych widgetow, sekretow MG ani cudzych kluczy priv:. */
+function vtt2View($state, $isGm, $cid = '')
 {
     $widgets = [];
     $visibleIds = [];
     foreach ($state['widgets'] as $w) {
         if (vtt2WidgetVisibleTo($w, $isGm)) {
+            $w['data'] = vtt2FilterWidgetData($w['data'], $isGm, $cid);
             $widgets[] = $w;
             $visibleIds[$w['id']] = true;
         }
     }
     $events = [];
     foreach ($state['events'] as $e) {
+        if (!$isGm && ($e['to'] ?? null) === '@gm') {
+            continue;
+        }
         if ($isGm || empty($e['scope']) || isset($visibleIds[$e['scope']])) {
             $events[] = $e;
         }
+    }
+    $banner = $state['banner'] ?? null;
+    if (is_array($banner)) {
+        $bScope = (string)($banner['scope'] ?? '');
+        $bAud = (string)($banner['audience'] ?? 'all');
+        if (!$isGm && ($bAud === 'gm' || ($bScope !== '' && !isset($visibleIds[$bScope])))) {
+            $banner = null;
+        }
+    } else {
+        $banner = null;
     }
     $view = [
         'version' => (int)$state['version'],
@@ -244,6 +457,8 @@ function vtt2View($state, $isGm)
         'widgets' => $widgets,
         'events' => $events,
         'rolls' => $state['rolls'],
+        'banner' => $banner,
+        'players' => vtt2ReadPlayers(),
     ];
     if ($isGm) {
         // uklady (gotowce) widzi tylko MG
@@ -592,31 +807,51 @@ function vtt2GridOverlaps($a, $b)
         && $a['r'] < $b['r'] + $b['h'] && $b['r'] < $a['r'] + $a['h'];
 }
 
-function vtt2FindFreeSpot($state, $w, $h)
+function vtt2SpotFree($state, $cand)
 {
-    $cols = $state['layout']['cols'];
-    $rows = $state['layout']['rows'];
-    $w = min($w, $cols);
-    $h = min($h, $rows);
-    for ($r = 1; $r + $h - 1 <= $rows; $r++) {
-        for ($c = 1; $c + $w - 1 <= $cols; $c++) {
-            $cand = ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
-            $free = true;
-            foreach ($state['widgets'] as $other) {
-                if (!empty($other['shelf'])) {
-                    continue;
-                }
-                if (vtt2GridOverlaps($cand, $other['grid'])) {
-                    $free = false;
-                    break;
-                }
-            }
-            if ($free) {
-                return $cand;
-            }
+    foreach ($state['widgets'] as $other) {
+        if (!empty($other['shelf'])) {
+            continue;
+        }
+        if (vtt2GridOverlaps($cand, $other['grid'])) {
+            return false;
         }
     }
-    return ['c' => 1, 'r' => 1, 'w' => $w, 'h' => $h];
+    return true;
+}
+
+/** Wolne miejsce. Gdy plansza jest pelna, doklada wiersze i stawia widget na dole. */
+function vtt2FindFreeSpot(&$state, $w, $h)
+{
+    $cols = $state['layout']['cols'];
+    $w = max(1, min($w, $cols));
+    $h = max(1, min($h, 24));
+    $rows = (int)$state['layout']['rows'];
+    $search = function ($limit) use ($state, $w, $h, $cols) {
+        for ($r = 1; $r + $h - 1 <= $limit; $r++) {
+            for ($c = 1; $c + $w - 1 <= $cols; $c++) {
+                $cand = ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
+                if (vtt2SpotFree($state, $cand)) {
+                    return $cand;
+                }
+            }
+        }
+        return null;
+    };
+    $found = $search($rows);
+    if ($found) {
+        return $found;
+    }
+    $grown = $rows + $h;
+    if ($grown > 24) {
+        throw new Vtt2Error('Brak miejsca');
+    }
+    $state['layout']['rows'] = $grown;
+    $found = $search($grown);
+    if (!$found) {
+        throw new Vtt2Error('Brak miejsca');
+    }
+    return $found;
 }
 
 function vtt2SlugAlias($text, $state, $ignoreId = null)
@@ -649,7 +884,24 @@ function vtt2LooseEqual($a, $b)
     return json_encode($a) === json_encode($b) || $a == $b;
 }
 
-function vtt2ApplyOp(&$state, $op, $isGm, $name)
+function vtt2RequireKeyPerm($key, $mode, $isGm, $cid)
+{
+    $info = vtt2KeyScope($key);
+    if ($info['scope'] === 'gm' && !$isGm) {
+        throw new Vtt2Error('Tylko MG', 403);
+    }
+    if ($info['scope'] === 'inbox') {
+        if ($mode !== 'push' && !$isGm) {
+            throw new Vtt2Error('Tylko MG', 403);
+        }
+    } elseif ($info['scope'] === 'priv') {
+        if (!$isGm && $info['owner'] !== $cid) {
+            throw new Vtt2Error('Brak uprawnien do klucza', 403);
+        }
+    }
+}
+
+function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
 {
     $type = $op['op'] ?? '';
     if (in_array($type, ['add', 'remove', 'update', 'layout', 'preset-save', 'preset-rename', 'preset-apply', 'preset-delete'], true) && !$isGm) {
@@ -700,7 +952,11 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name)
             if ($i < 0) {
                 throw new Vtt2Error('Brak widgetu', 404);
             }
+            $removedId = $state['widgets'][$i]['id'];
             array_splice($state['widgets'], $i, 1);
+            if (!empty($state['banner']) && ($state['banner']['scope'] ?? '') === $removedId) {
+                $state['banner'] = null;
+            }
             return null;
 
         case 'update':
@@ -861,21 +1117,50 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name)
             $data = (array)$w['data'];
             if (!empty($op['expect']) && is_array($op['expect'])) {
                 foreach ($op['expect'] as $key => $expected) {
+                    $key = vtt2CleanKey((string)$key);
+                    vtt2RequireKeyPerm($key, 'expect', $isGm, $cid);
                     $current = array_key_exists($key, $data) ? $data[$key] : null;
                     if (!vtt2LooseEqual($current, $expected)) {
                         throw new Vtt2Error('Stan widgetu sie zmienil, sprobuj ponownie', 409);
                     }
                 }
             }
-            foreach ((array)($op['unset'] ?? []) as $key) {
-                unset($data[vtt2CleanKey($key)]);
+            foreach ((array)($op['unset'] ?? []) as $rawKey) {
+                if ($isGm && is_string($rawKey) && preg_match('/^priv:\*(:[A-Za-z0-9_.:\-]{1,40})?$/', $rawKey, $wm)) {
+                    $suffix = $wm[1] ?? '';
+                    foreach (array_keys($data) as $existingKey) {
+                        if (strpos($existingKey, 'priv:') === 0 && ($suffix === '' || substr($existingKey, -strlen($suffix)) === $suffix)) {
+                            unset($data[$existingKey]);
+                        }
+                    }
+                    continue;
+                }
+                $key = vtt2CleanKey((string)$rawKey);
+                vtt2RequireKeyPerm($key, 'unset', $isGm, $cid);
+                unset($data[$key]);
             }
             foreach ((array)($op['set'] ?? []) as $key => $value) {
                 $key = vtt2CleanKey((string)$key);
+                vtt2RequireKeyPerm($key, 'set', $isGm, $cid);
                 if (is_string($value) && substr($key, -4) === 'Html') {
                     $value = vtt2SanitizeHtml($value);
                 }
                 $data[$key] = $value;
+            }
+            foreach ((array)($op['push'] ?? []) as $key => $spec) {
+                $key = vtt2CleanKey((string)$key);
+                vtt2RequireKeyPerm($key, 'push', $isGm, $cid);
+                $val = is_array($spec) && array_key_exists('value', $spec) ? $spec['value'] : $spec;
+                $limit = is_array($spec) && isset($spec['limit']) ? max(1, min(500, (int)$spec['limit'])) : 200;
+                if (is_string($val) && substr($key, -4) === 'Html') {
+                    $val = vtt2SanitizeHtml($val);
+                }
+                $arr = isset($data[$key]) && is_array($data[$key]) ? array_values($data[$key]) : [];
+                $arr[] = $val;
+                if (count($arr) > $limit) {
+                    $arr = array_slice($arr, -$limit);
+                }
+                $data[$key] = $arr;
             }
             if (strlen((string)json_encode($data)) > VTT2_MAX_WIDGET_DATA_BYTES) {
                 throw new Vtt2Error('Dane widgetu sa za duze', 413);
@@ -902,7 +1187,7 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name)
             if (strlen((string)json_encode($payload)) > 4096) {
                 throw new Vtt2Error('Zdarzenie jest za duze', 413);
             }
-            $to = isset($op['to']) && is_string($op['to']) && preg_match('/^[A-Za-z0-9_-]{1,32}$/', $op['to']) ? $op['to'] : null;
+            $to = isset($op['to']) && is_string($op['to']) && preg_match('/^(?:@gm|[A-Za-z0-9_-]{1,32})$/', $op['to']) ? $op['to'] : null;
             $state['events'][] = [
                 'id' => ++$state['eventSeq'],
                 'ts' => time(),
@@ -914,6 +1199,42 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name)
             if (count($state['events']) > 60) {
                 $state['events'] = array_slice($state['events'], -60);
             }
+            return null;
+
+        case 'banner':
+            $scope = (string)($op['scope'] ?? '');
+            $i = vtt2FindWidget($state, $scope);
+            if ($i < 0 || !vtt2WidgetVisibleTo($state['widgets'][$i], $isGm)) {
+                throw new Vtt2Error('Brak widgetu', 404);
+            }
+            $b = $op['banner'] ?? null;
+            if ($b === null) {
+                if (!$isGm && empty($state['widgets'][$i]['editable'])) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+                $state['banner'] = null;
+                return null;
+            }
+            if (!is_array($b)) {
+                throw new Vtt2Error('Nieprawidlowy baner');
+            }
+            $tone = (string)($b['tone'] ?? 'calm');
+            if (!in_array($tone, ['x', 'slow', 'ff', 'warn', 'info', 'calm'], true)) {
+                $tone = 'calm';
+            }
+            $audience = ($b['audience'] ?? 'all') === 'gm' ? 'gm' : 'all';
+            $state['bannerSeq'] = (int)($state['bannerSeq'] ?? 0) + 1;
+            $state['banner'] = [
+                'id' => 'b' . $state['bannerSeq'],
+                'ts' => time(),
+                'scope' => $scope,
+                'kind' => mb_substr(preg_replace('/[^A-Za-z0-9_.:-]/', '', (string)($b['kind'] ?? 'notice')), 0, 32),
+                'title' => mb_substr(trim((string)($b['title'] ?? '')), 0, 120),
+                'text' => mb_substr(trim((string)($b['text'] ?? '')), 0, 500),
+                'tone' => $tone,
+                'pause' => !empty($b['pause']),
+                'audience' => $audience,
+            ];
             return null;
     }
     throw new Vtt2Error('Nieznana operacja');
@@ -1083,6 +1404,7 @@ function vtt2Dispatch()
                 'authenticated' => $auth['authenticated'],
                 'isGameMaster' => $auth['authenticated'] && $auth['gm'],
                 'name' => $auth['name'],
+                'cid' => $auth['cid'],
                 'dev' => vtt2IsDev(),
             ]);
         }
@@ -1090,39 +1412,119 @@ function vtt2Dispatch()
             vtt2Fail('Brak autoryzacji', 401);
         }
         $isGm = $auth['gm'];
+        $cid = $auth['cid'];
 
         switch ($action) {
+            case 'set-name':
+                vtt2RequirePost();
+                $body = vtt2ReadBody();
+                $newName = mb_substr(trim((string)($body['name'] ?? '')), 0, 40);
+                if (!vtt2IsDev()) {
+                    vtt2StartSession();
+                    $_SESSION['vtt2_name'] = $newName;
+                    session_write_close();
+                }
+                $auth['name'] = $newName !== '' ? $newName : (vtt2IsDev() ? 'Dev' : '');
+                vtt2TouchPresence($auth, true);
+                vtt2Json(['success' => true, 'name' => $auth['name'], 'players' => vtt2ReadPlayers()]);
+
             case 'state':
                 vtt2Ensure();
-                vtt2Json(['success' => true, 'state' => vtt2View(vtt2ReadState(), $isGm)]);
+                vtt2TouchPresence($auth);
+                vtt2Json(['success' => true, 'state' => vtt2View(vtt2ReadState(), $isGm, $cid)]);
 
             case 'check':
                 $since = (int)($_GET['version'] ?? 0);
+                vtt2TouchPresence($auth);
                 $state = vtt2ReadState();
                 if ((int)$state['version'] === $since) {
-                    vtt2Json(['success' => true, 'changed' => false, 'version' => $since]);
+                    vtt2Json(['success' => true, 'changed' => false, 'version' => $since, 'players' => vtt2ReadPlayers()]);
                 }
-                vtt2Json(['success' => true, 'changed' => true, 'state' => vtt2View($state, $isGm)]);
+                vtt2Json(['success' => true, 'changed' => true, 'state' => vtt2View($state, $isGm, $cid)]);
 
             case 'patch':
                 vtt2RequirePost();
+                vtt2TouchPresence($auth);
                 $body = vtt2ReadBody();
                 $ops = $body['ops'] ?? null;
                 if (!is_array($ops) || $ops === [] || count($ops) > 20) {
                     throw new Vtt2Error('Brak operacji');
                 }
-                list($state, $results) = vtt2Mutate(function (&$state) use ($ops, $isGm, $auth) {
+                list($state, $results) = vtt2Mutate(function (&$state) use ($ops, $isGm, $auth, $cid) {
                     $results = [];
                     foreach ($ops as $op) {
-                        $results[] = vtt2ApplyOp($state, is_array($op) ? $op : [], $isGm, $auth['name']);
+                        $results[] = vtt2ApplyOp($state, is_array($op) ? $op : [], $isGm, $auth['name'], $cid);
                     }
                     return $results;
                 });
-                vtt2Json(['success' => true, 'results' => $results, 'state' => vtt2View($state, $isGm)]);
+                vtt2Json(['success' => true, 'results' => $results, 'state' => vtt2View($state, $isGm, $cid)]);
+
+            case 'roll-clear':
+                vtt2RequirePost();
+                if (!$isGm) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+                vtt2TouchPresence($auth);
+                list($state) = vtt2Mutate(function (&$state) {
+                    $state['rolls'] = [];
+                });
+                vtt2Json(['success' => true, 'state' => vtt2View($state, $isGm, $cid)]);
 
             case 'roll':
                 vtt2RequirePost();
+                vtt2TouchPresence($auth);
                 $body = vtt2ReadBody();
+                if (($body['type'] ?? '') === 'l5r') {
+                    if (!vtt2L5rEnabled()) {
+                        throw new Vtt2Error('L5R wylaczone', 403);
+                    }
+                    $dice = [];
+                    foreach (array_slice((array)($body['dice'] ?? []), 0, 20) as $die) {
+                        if (!is_array($die)) {
+                            continue;
+                        }
+                        $dieType = (($die['type'] ?? '') === 'skill') ? 'skill' : 'ring';
+                        $maxFace = $dieType === 'skill' ? 12 : 6;
+                        $faceId = (int)($die['faceId'] ?? 0);
+                        if ($faceId < 1 || $faceId > $maxFace) {
+                            throw new Vtt2Error('Nieprawidlowa scianka');
+                        }
+                        $dice[] = [
+                            'type' => $dieType,
+                            'faceId' => $faceId,
+                            'success' => max(0, min(5, (int)($die['success'] ?? 0))),
+                            'opportunity' => max(0, min(5, (int)($die['opportunity'] ?? 0))),
+                            'strife' => !empty($die['strife']),
+                            'exploded' => !empty($die['exploded']),
+                        ];
+                    }
+                    if ($dice === []) {
+                        throw new Vtt2Error('Brak kosci');
+                    }
+                    $totalsIn = is_array($body['totals'] ?? null) ? $body['totals'] : [];
+                    $totals = [
+                        'success' => max(0, (int)($totalsIn['success'] ?? 0)),
+                        'opportunity' => max(0, (int)($totalsIn['opportunity'] ?? 0)),
+                        'strife' => max(0, (int)($totalsIn['strife'] ?? 0)),
+                    ];
+                    $label = mb_substr(trim((string)($body['label'] ?? '')), 0, 80);
+                    $who = mb_substr(trim((string)($body['name'] ?? $auth['name'])), 0, 40);
+                    list($state) = vtt2Mutate(function (&$state) use ($dice, $totals, $label, $who, $isGm) {
+                        $state['rolls'][] = [
+                            'id' => ++$state['rollSeq'],
+                            'ts' => time(),
+                            'type' => 'l5r',
+                            'name' => $who !== '' ? $who : ($isGm ? 'MG' : 'Gracz'),
+                            'label' => $label,
+                            'dice' => $dice,
+                            'totals' => $totals,
+                        ];
+                        if (count($state['rolls']) > 100) {
+                            $state['rolls'] = array_slice($state['rolls'], -100);
+                        }
+                    });
+                    vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2View($state, $isGm, $cid)]);
+                }
                 $roll = vtt2RollFormula($body['formula'] ?? '');
                 $label = mb_substr(trim((string)($body['label'] ?? '')), 0, 80);
                 $who = mb_substr(trim((string)($body['name'] ?? $auth['name'])), 0, 40);
@@ -1138,6 +1540,7 @@ function vtt2Dispatch()
                         'id' => ++$state['rollSeq'],
                         'ts' => time(),
                         'name' => $who !== '' ? $who : ($isGm ? 'MG' : 'Gracz'),
+                        'type' => 'standard',
                         'label' => $label,
                         'formula' => $roll['formula'],
                         'parts' => $roll['parts'],
@@ -1150,7 +1553,7 @@ function vtt2Dispatch()
                         $state['rolls'] = array_slice($state['rolls'], -100);
                     }
                 });
-                vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2View($state, $isGm)]);
+                vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2View($state, $isGm, $cid)]);
 
             case 'widget-file':
                 $state = vtt2ReadState();

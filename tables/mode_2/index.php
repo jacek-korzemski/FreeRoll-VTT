@@ -18,7 +18,16 @@ function vtt2Theme($env)
     $default = is_array($catalog) && isset($catalog['default']) ? (string)$catalog['default'] : 'crimson';
     $id = strtolower(trim((string)($env['VTT_COLOR_TEMPLATE'] ?? '')));
     if ($id === '' || !isset($themes[$id])) {
-        $id = isset($themes[$default]) ? $default : (count($themes) ? (string)key($themes) : 'crimson');
+        $scheme = trim((string)($env['VTT_COLOR_SCHEME'] ?? ''));
+        if ($scheme === '') {
+            $repoFile = dirname(__DIR__, 2) . '/.env';
+            $scheme = is_file($repoFile) ? (vtt2ParseEnvFile($repoFile)['VTT_COLOR_SCHEME'] ?? '') : '';
+        }
+        $map = [1 => 'crimson', 2 => 'ember', 3 => 'forest', 4 => 'ocean', 5 => 'violet'];
+        $mapped = $map[(int)trim((string)$scheme)] ?? '';
+        $id = ($mapped !== '' && isset($themes[$mapped]))
+            ? $mapped
+            : (isset($themes[$default]) ? $default : (count($themes) ? (string)key($themes) : 'crimson'));
     }
     $tokens = isset($themes[$id]['tokens']) && is_array($themes[$id]['tokens']) ? $themes[$id]['tokens'] : [];
     $parts = [];
@@ -36,7 +45,8 @@ function vtt2Theme($env)
 }
 
 $theme = vtt2Theme($env);
-$themeAttrs = 'data-theme="' . htmlspecialchars($theme['id'], ENT_QUOTES) . '" style="' . htmlspecialchars($theme['style'], ENT_QUOTES) . '"';$lang = strtolower($env['VTT_LANGUAGE'] ?? 'en') === 'pl' ? 'pl' : 'en';
+$themeAttrs = 'data-theme="' . htmlspecialchars($theme['id'], ENT_QUOTES) . '" style="' . htmlspecialchars($theme['style'], ENT_QUOTES) . '"';
+$lang = strtolower($env['VTT_LANGUAGE'] ?? 'en') === 'pl' ? 'pl' : 'en';
 $L = $lang === 'pl' ? [
     'title' => 'FreeRoll VTT - widgety',
     'subtitle' => 'Podaj haslo, aby wejsc do gry',
@@ -61,6 +71,9 @@ vtt2StartSession();
 $error = '';
 
 if (isset($_GET['logout'])) {
+    if (!empty($_SESSION['vtt2_cid'])) {
+        vtt2RemovePresence($_SESSION['vtt2_cid']);
+    }
     $_SESSION = [];
     header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?'));
     exit;
@@ -74,6 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
         $_SESSION['vtt2_auth'] = true;
         $_SESSION['vtt2_gm'] = $isGm;
         $_SESSION['vtt2_name'] = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 40);
+        $_SESSION['vtt2_cid'] = 'c_' . bin2hex(random_bytes(8));
         header('Location: ' . $_SERVER['REQUEST_URI']);
         exit;
     }
@@ -177,7 +191,7 @@ button:active { transform: scale(0.98); }
 endif;
 
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
-$config = ['apiPath' => $base . 'api.php', 'language' => $lang, 'logoutUrl' => '?logout=1', 'colorTemplate' => $theme['id']];
+$config = ['apiPath' => $base . 'api.php', 'language' => $lang, 'logoutUrl' => '?logout=1', 'colorTemplate' => $theme['id'], 'enableL5r' => vtt2L5rEnabled()];
 ?>
 <!DOCTYPE html>
 <html lang="<?= $lang ?>" <?= $themeAttrs ?>>

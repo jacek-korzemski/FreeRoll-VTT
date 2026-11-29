@@ -12,49 +12,144 @@ export function inBounds(g, cols, rows) {
   return g.c >= 1 && g.r >= 1 && g.w >= 1 && g.h >= 1 && g.c + g.w - 1 <= cols && g.r + g.h - 1 <= rows
 }
 
+function fitsHorizontally(g, cols) {
+  return g.c >= 1 && g.w >= 1 && g.c + g.w - 1 <= cols
+}
+
+function blockedBy(grids, id, cand) {
+  return Object.keys(grids).some((oid) => oid !== id && overlaps(grids[oid], cand))
+}
+
 /**
- * Stawia widget `id` w miejscu `grid`. Kolidujacych sasiadow spycha w dol (rekurencyjnie).
- * items: [{ id, grid }] - tylko widgety na planszy.
- * Zwraca { ok, grids } gdzie grids to mapa id -> grid dla wszystkich elementow.
- * ok = false, gdy ktorys widget musialby wypasc poza dolna krawedz albo `grid` jest poza siatka.
+ * Stawia widget `id` w miejscu `grid`. Sąsiada spycha w wolne miejsce: najpierw w prawo,
+ * a gdy tam nie wchodzi, w dół. Brak wierszy dokłada je (do GRID_MAX).
+ * Zwraca { ok, grids, rows }.
  */
 export function placeWithPush(items, id, grid, cols, rows) {
   const grids = {}
   items.forEach((it) => { grids[it.id] = { ...it.grid } })
-  if (!inBounds(grid, cols, rows)) return { ok: false, grids }
+  let rowLimit = Math.max(rows, 1)
+  if (!fitsHorizontally(grid, cols) || grid.r < 1 || grid.h < 1) return { ok: false, grids, rows: rowLimit }
+  if (grid.r + grid.h - 1 > GRID_MAX) return { ok: false, grids, rows: rowLimit }
+  rowLimit = Math.max(rowLimit, grid.r + grid.h - 1)
   grids[id] = { ...grid }
+
   const order = items.map((it) => it.id)
   const queue = [id]
   let guard = 0
   while (queue.length) {
-    if (++guard > 5000) return { ok: false, grids }
+    if (++guard > 200) return { ok: false, grids, rows: rowLimit }
     const cur = queue.shift()
     const g = grids[cur]
-    // sasiedzi od gory do dolu, zeby spychanie bylo przewidywalne
     const hits = order
       .filter((o) => o !== cur && o !== id && overlaps(grids[o], g))
       .sort((a, b) => grids[a].r - grids[b].r || grids[a].c - grids[b].c)
     for (const o of hits) {
       if (!overlaps(grids[o], g)) continue
-      let r = g.r + g.h
-      if (overlaps({ ...grids[o], r }, grids[id])) r = grids[id].r + grids[id].h
-      grids[o] = { ...grids[o], r }
-      if (grids[o].r + grids[o].h - 1 > rows) return { ok: false, grids }
+      const ow = grids[o]
+      const right = { ...ow, c: g.c + g.w }
+      if (fitsHorizontally(right, cols) && !blockedBy(grids, o, right)) {
+        grids[o] = right
+        queue.push(o)
+        continue
+      }
+      const below = { ...ow, r: Math.max(g.r + g.h, ow.r) }
+      if (overlaps(below, grids[id])) below.r = grids[id].r + grids[id].h
+      const bottom = below.r + below.h - 1
+      if (bottom > GRID_MAX) return { ok: false, grids, rows: rowLimit }
+      grids[o] = below
+      if (bottom > rowLimit) rowLimit = bottom
       queue.push(o)
     }
   }
-  // kontrola koncowa (pomijamy pary, ktore nakladaly sie juz przed ruchem)
-  const orig = {}
-  items.forEach((it) => { orig[it.id] = it.grid })
-  const moved = (k) => k === id || !sameGrid(orig[k], grids[k])
-  for (let i = 0; i < order.length; i++) {
-    for (let j = i + 1; j < order.length; j++) {
-      const a = order[i]
-      const b = order[j]
-      if ((moved(a) || moved(b)) && overlaps(grids[a], grids[b])) return { ok: false, grids }
-    }
+  return { ok: true, grids, rows: rowLimit }
+}
+
+/** Ile kolumn widać w oknie. Widoczne kratki są prawdziwe, da się na nie upuścić widget. */
+export function paintedCols(viewWidth, cell, minCols) {
+  const inner = Math.max(0, viewWidth - GRID_PAD * 2)
+  const step = Math.max(1, cell + GRID_GAP)
+  const painted = Math.max(1, Math.floor((inner + GRID_GAP) / step))
+  return Math.min(GRID_MAX, Math.max(minCols, painted))
+}
+
+export const CELL_TARGET = 112
+export const CELL_SLACK = 15
+/** Na wąskim ekranie kratka nie spada do 97 px. Dwie kratki mają pomieścić rząd kości. */
+export const CELL_NARROW = 168
+export const GRID_GAP = 6
+export const GRID_PAD = 6
+export const GRID_MAX = 24
+export const TABLET_MIN = 768
+
+/**
+ * Szeroki ekran: kratka 112 px ± 15, żeby dojść do krawędzi.
+ * Wąski ekran: kratka zostaje duża (168 px), moduł na dwóch kratkach jest czytelny, plansza scrolluje się w bok.
+ */
+export function cellSize(viewWidth, cols) {
+  const count = Math.max(1, cols)
+  const inner = Math.max(0, viewWidth - GRID_PAD * 2)
+  const exact = (inner - (count - 1) * GRID_GAP) / count
+  const min = CELL_TARGET - CELL_SLACK
+  const max = CELL_TARGET + CELL_SLACK
+  if (exact >= min && exact <= max) return Math.round(exact)
+  if (exact > max) return max
+  return CELL_NARROW
+}
+
+export function boardSize(cols, rows, cell) {
+  return {
+    width: GRID_PAD * 2 + cols * cell + Math.max(0, cols - 1) * GRID_GAP,
+    height: GRID_PAD * 2 + rows * cell + Math.max(0, rows - 1) * GRID_GAP,
   }
-  return { ok: true, grids }
+}
+
+export function gridRect(g, cell) {
+  return {
+    left: GRID_PAD + (g.c - 1) * (cell + GRID_GAP),
+    top: GRID_PAD + (g.r - 1) * (cell + GRID_GAP),
+    width: g.w * cell + (g.w - 1) * GRID_GAP,
+    height: g.h * cell + (g.h - 1) * GRID_GAP,
+  }
+}
+
+/** Dosuwa widoczne widgety do początku siatki, zachowując rozmiar. Zwraca mapę id -> grid. */
+export function compact(items, hiddenIds, cols) {
+  const hidden = hiddenIds instanceof Set ? hiddenIds : new Set(hiddenIds)
+  const visible = items
+    .filter((it) => !hidden.has(it.id))
+    .slice()
+    .sort((a, b) => a.grid.r - b.grid.r || a.grid.c - b.grid.c)
+  const grids = {}
+  let c = 1
+  let r = 1
+  let rowH = 0
+  visible.forEach((it) => {
+    const w = Math.max(1, Math.min(cols, it.grid.w))
+    const h = Math.max(1, it.grid.h)
+    if (c > 1 && c + w - 1 > cols) {
+      r += rowH
+      c = 1
+      rowH = 0
+    }
+    grids[it.id] = { c, r, w, h }
+    rowH = Math.max(rowH, h)
+    c += w
+  })
+  items.forEach((it) => {
+    if (!grids[it.id]) grids[it.id] = { ...it.grid }
+  })
+  return grids
+}
+
+export function gridExtent(map, minCols, minRows) {
+  let cols = minCols
+  let rows = minRows
+  Object.values(map).forEach((g) => {
+    cols = Math.max(cols, g.c + g.w - 1)
+    rows = Math.max(rows, g.r + g.h - 1)
+  })
+  return { cols: Math.min(GRID_MAX, cols), rows: Math.min(GRID_MAX, rows) }
 }
 
 /** Zmienione widgety: [{ id, grid }] */

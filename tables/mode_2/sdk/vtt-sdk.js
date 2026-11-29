@@ -15,14 +15,20 @@
   var ready = false;
   var readyCbs = [];
 
-  var cfg = { me: { role: 'player', name: '' }, widget: {}, manifest: {}, assetBase: '' };
+  var cfg = { me: { role: 'player', name: '', id: '' }, widget: {}, manifest: {}, assetBase: '' };
   var data = {};
   var canEdit = false;
   var rollsCache = [];
+  var playersCache = [];
+  var bannerCache = null;
+  var widgetsCache = [];
 
   var changeCbs = [];
   var permCbs = [];
   var rollCbs = [];
+  var playerCbs = [];
+  var bannerCbs = [];
+  var widgetListCbs = [];
   var eventCbs = {};
   var watchCbs = {};
   var dropHandlers = {};
@@ -147,6 +153,42 @@
     },
     patch: function (obj) { return commitState(obj || {}, []); },
     unset: function (key) { return commitState({}, Array.isArray(key) ? key : [key]); },
+    push: function (key, value, opts) {
+      if (!canEdit) {
+        console.warn('[VTT] widget jest zablokowany - zapis pominiety');
+        return Promise.resolve(false);
+      }
+      opts = opts || {};
+      var limit = opts.limit ? Math.max(1, Math.min(500, parseInt(opts.limit, 10) || 200)) : 200;
+      var pushObj = {};
+      pushObj[key] = { value: clone(value), limit: limit };
+      if (!String(key).startsWith('inbox:')) {
+        var arr = Array.isArray(data[key]) ? clone(data[key]) : [];
+        arr.push(clone(value));
+        if (arr.length > limit) arr = arr.slice(-limit);
+        var changes = writeLocal((function () { var s = {}; s[key] = arr; return s; })(), []);
+        if (Object.keys(changes).length) fire(changeCbs, changes, data);
+      }
+      return request('state.commit', { push: pushObj });
+    },
+    commit: function (spec) {
+      if (!canEdit) {
+        return Promise.reject(new Error('Widget jest zablokowany'));
+      }
+      spec = spec || {};
+      var payload = {};
+      if (spec.set) payload.set = clone(spec.set);
+      if (spec.unset) payload.unset = Array.isArray(spec.unset) ? spec.unset.slice() : [spec.unset];
+      if (spec.expect) payload.expect = clone(spec.expect);
+      if (spec.push) payload.push = clone(spec.push);
+      return request('state.commit', payload).then(function (res) {
+        if (payload.set || payload.unset) {
+          var changes = writeLocal(payload.set || {}, payload.unset || []);
+          if (Object.keys(changes).length) fire(changeCbs, changes, data);
+        }
+        return res;
+      });
+    },
     onChange: function (fn) { changeCbs.push(fn); return function () { changeCbs = changeCbs.filter(function (f) { return f !== fn; }); }; }
   };
 
@@ -259,13 +301,31 @@
       opts = opts || {};
       return Promise.all([buildFormula(formula), opts.label ? expandText(opts.label) : Promise.resolve('')]).then(function (r) {
         if (!r[0]) return Promise.reject(new Error('Pusta formula'));
-        return request('roll', { formula: r[0], label: r[1], check: opts.check, target: opts.target });
+        return request('roll', { formula: r[0], label: r[1], check: opts.check, target: opts.target, name: opts.name || '' });
       });
     },
+    rollL5r: function (body) {
+      body = body || {};
+      return request('roll', { type: 'l5r', name: body.name || '', label: body.label || '', dice: body.dice || [], totals: body.totals || {} });
+    },
     expand: expandText,
+    features: { l5r: false },
+    lang: 'en',
+    imageBase: '',
     rolls: {
       list: function () { return clone(rollsCache); },
-      onChange: function (fn) { rollCbs.push(fn); }
+      onChange: function (fn) { rollCbs.push(fn); return function () { rollCbs = rollCbs.filter(function (f) { return f !== fn; }); }; },
+      clear: function () { return request('rolls.clear', {}); }
+    },
+    players: {
+      list: function () { return clone(playersCache); },
+      onChange: function (fn) { playerCbs.push(fn); return function () { playerCbs = playerCbs.filter(function (f) { return f !== fn; }); }; }
+    },
+    banner: {
+      get: function () { return clone(bannerCache); },
+      show: function (opts) { return request('banner.set', { banner: opts || {} }); },
+      clear: function () { return request('banner.set', { banner: null }); },
+      onChange: function (fn) { bannerCbs.push(fn); return function () { bannerCbs = bannerCbs.filter(function (f) { return f !== fn; }); }; }
     },
     assets: {
       url: function (path) { return cfg.assetBase + encodeURIComponent(path).replace(/%2F/g, '/'); },
@@ -281,8 +341,12 @@
       return function () { delete watchCbs[id]; post({ t: 'unwatch', watchId: id }); };
     },
     widgets: function () { return request('widgets', {}); },
+    onWidgets: function (fn) { widgetListCbs.push(fn); return function () { widgetListCbs = widgetListCbs.filter(function (f) { return f !== fn; }); }; },
     emit: function (topic, payload, opts) { post({ t: 'emit', topic: topic, data: payload, to: opts && opts.to }); },
-    on: function (topic, fn) { (eventCbs[topic] = eventCbs[topic] || []).push(fn); },
+    on: function (topic, fn) {
+      (eventCbs[topic] = eventCbs[topic] || []).push(fn);
+      return function () { eventCbs[topic] = (eventCbs[topic] || []).filter(function (f) { return f !== fn; }); };
+    },
     drag: drag,
     drop: drop
   };
@@ -300,9 +364,15 @@
         VTT.me = cfg.me;
         VTT.widget = cfg.widget;
         VTT.manifest = cfg.manifest;
+        VTT.features = cfg.features || { l5r: false };
+        VTT.lang = cfg.lang || 'en';
+        VTT.imageBase = cfg.imageBase || '';
         data = clone(m.data) || {};
         canEdit = !!m.canEdit;
         rollsCache = m.rolls || [];
+        playersCache = m.players || [];
+        bannerCache = m.banner || null;
+        widgetsCache = m.widgets || [];
         ready = true;
         readyCbs.splice(0).forEach(function (fn) { try { fn(); } catch (err) { console.error(err); } });
         break;
@@ -310,6 +380,26 @@
         VTT.widget = m.widget || VTT.widget;
         if (m.canEdit !== canEdit) { canEdit = !!m.canEdit; fire(permCbs, canEdit); }
         applyRemote(m.data || {});
+        break;
+      case 'meta':
+        if (m.me) {
+          cfg.me = m.me;
+          VTT.me = cfg.me;
+        }
+        if (!same(playersCache, m.players || [])) {
+          playersCache = m.players || [];
+          fire(playerCbs, clone(playersCache));
+        }
+        if (!same(bannerCache, m.banner || null)) {
+          bannerCache = m.banner || null;
+          fire(bannerCbs, clone(bannerCache));
+        }
+        break;
+      case 'widgets.changed':
+        if (!same(widgetsCache, m.widgets || [])) {
+          widgetsCache = m.widgets || [];
+          fire(widgetListCbs, clone(widgetsCache));
+        }
         break;
       case 'rolls':
         rollsCache = m.rolls || [];
@@ -354,5 +444,42 @@
   });
 
   window.VTT = VTT;
+
+  // Srodkowy przycisk myszy przesuwa plansze. Zdarzenie pada w ramce, wiec host dostaje je stad.
+  window.addEventListener('mousedown', function (e) {
+    if (e.button === 1) e.preventDefault();
+  }, true);
+  window.addEventListener('pointerdown', function (e) {
+    if (e.button !== 1) return;
+    e.preventDefault();
+    document.documentElement.style.cursor = 'grabbing';
+    // screenX/screenY: stałe względem ekranu, więc nie zmieniają się, gdy plansza jedzie pod ramką.
+    var lastX = e.screenX;
+    var lastY = e.screenY;
+    post({ t: 'pan', phase: 'start', x: lastX, y: lastY });
+    var move = function (ev) {
+      if (!(ev.buttons & 4)) { up(); return; }
+      if (ev.screenX === lastX && ev.screenY === lastY) return;
+      lastX = ev.screenX;
+      lastY = ev.screenY;
+      post({ t: 'pan', phase: 'move', x: lastX, y: lastY });
+    };
+    var up = function () {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      document.documentElement.style.cursor = '';
+      post({ t: 'pan', phase: 'end' });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  });
+
   post({ t: 'ready' });
+  // srcdoc potrafi wysłać 'ready' zanim host zdąży podpiąć okno. Powtarzaj, aż przyjdzie init.
+  var hello = setInterval(function () {
+    if (ready) { clearInterval(hello); return; }
+    post({ t: 'ready' });
+  }, 150);
 })();

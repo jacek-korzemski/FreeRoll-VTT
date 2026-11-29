@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Progress Clocks</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Zegary postępu", "size": [4, 6], "exports": ["items"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .top { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+  .top .spacer { flex: 1; }
+  .btn-accent { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .btn-accent:hover:not(:disabled) { filter: brightness(1.1); background: var(--accent); }
+  .list { flex: 1; min-height: 0; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .empty { margin: auto; text-align: center; color: var(--dim); padding: 24px 12px; font-size: 13px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; align-items: center; gap: 10px; }
+  .card.is-full { border-color: var(--ok); }
+  .card.is-expired { border-color: var(--danger); box-shadow: 0 0 0 1px rgba(239,68,68,.35); }
+  .clock-svg { width: 68px; height: 68px; flex: 0 0 68px; cursor: pointer; }
+  .clock-svg.readonly { cursor: default; }
+  .clock-wedge { transition: fill .15s, opacity .15s; stroke: var(--bg); stroke-width: 2; }
+  .clock-wedge:hover { opacity: .85; }
+  .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .head-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .title-inp { flex: 1 1 80px; width: 40px; min-width: 40px; font-weight: 700; background: transparent; border-color: transparent; padding: 2px 4px; }
+  .title-inp:focus { background: var(--bg); border-color: var(--accent); outline: none; }
+  .del-btn { background: transparent; border-color: transparent; color: var(--dim); padding: 1px 5px; }
+  .del-btn:hover:not(:disabled) { color: var(--danger); background: transparent; border-color: transparent; }
+  .ctrl-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .val-big { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 56px; text-align: center; }
+  .timer-readout { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .03em; padding: 2px 8px; border-radius: 6px; background: var(--panel2); border: 1px solid var(--border); }
+  .timer-readout.expired { color: var(--danger); border-color: var(--danger); }
+  .timer-readout.running { color: var(--ok); border-color: var(--ok); }
+  .step-btn { min-width: 30px; padding: 3px 8px; font-weight: 700; }
+  .badge { font-size: 10px; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 999px; background: var(--panel2); color: var(--dim); border: 1px solid var(--border); }
+  .badge.done { color: var(--ok); border-color: var(--ok); }
+  .badge.expired { color: var(--danger); border-color: var(--danger); }
+  .colors { display: flex; gap: 4px; align-items: center; }
+  .cdot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid transparent; padding: 0; cursor: pointer; }
+  .cdot.active { border-color: #fff; transform: scale(1.1); }
+  .creator { padding: 10px; border-bottom: 1px solid var(--border); background: var(--panel2); display: flex; flex-direction: column; gap: 8px; }
+  .creator-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .creator-row input, .creator-row select { flex: 1; min-width: 90px; }
+  .seg-presets { display: flex; gap: 4px; flex-wrap: wrap; }
+  .seg-btn { padding: 3px 8px; font-size: 12px; }
+  .seg-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app" style="display:flex;flex-direction:column;height:100%;"></div>
+<script>
+(function () {
+  var COLORS = ['#e94560', '#f59e0b', '#22c55e', '#38bdf8', '#a855f7', '#94a3b8'];
+  var STR = {
+    pl: {
+      addClock: '+ Zegar',
+      addCounter: '+ Licznik',
+      addTimer: '+ Czas',
+      empty: 'Brak zegarów. Dodaj zegar kołowy, licznik albo minutnik.',
+      titlePh: 'Nazwa (np. Alarm straży)',
+      segments: 'Segmenty',
+      maxOpt: 'Maksimum (opcjonalne)',
+      durationMin: 'Minuty',
+      create: 'Utwórz',
+      cancel: 'Anuluj',
+      wheel: 'Koło',
+      counter: 'Licznik',
+      timer: 'Czas',
+      done: 'Pełny!',
+      timesUp: 'Koniec czasu!',
+      start: 'Start',
+      pause: 'Pauza',
+      reset: 'Reset',
+      defClock: 'Zegar postępu',
+      defCounter: 'Licznik',
+      defTimer: 'Odliczanie'
+    },
+    en: {
+      addClock: '+ Clock',
+      addCounter: '+ Counter',
+      addTimer: '+ Timer',
+      empty: 'No trackers yet. Add a progress clock, counter, or countdown timer.',
+      titlePh: 'Label (e.g. Guard Alert)',
+      segments: 'Segments',
+      maxOpt: 'Max (optional)',
+      durationMin: 'Minutes',
+      create: 'Create',
+      cancel: 'Cancel',
+      wheel: 'Clock',
+      counter: 'Counter',
+      timer: 'Timer',
+      done: 'Filled!',
+      timesUp: 'Time is up!',
+      start: 'Start',
+      pause: 'Pause',
+      reset: 'Reset',
+      defClock: 'Progress clock',
+      defCounter: 'Counter',
+      defTimer: 'Countdown'
+    }
+  };
+
+  var creating = null; // null | 'wheel' | 'counter' | 'timer'
+  var draftTitle = '';
+  var draftSegs = 6;
+  var draftMax = '';
+  var draftMin = 5;
+  var draftColor = COLORS[0];
+  var ticker = null;
+
+  function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function uid() { return 'c_' + Math.random().toString(36).slice(2, 9); }
+  function items() { return Array.isArray(VTT.state.get('items')) ? VTT.state.get('items') : []; }
+  function saveItems(next) { VTT.state.set('items', next); }
+
+  function updateItem(id, patch) {
+    saveItems(items().map(function (it) { return it.id === id ? Object.assign({}, it, patch) : it; }));
+  }
+
+  function timerRemaining(it) {
+    var rem = Number(it.remainingSec) || 0;
+    if (!it.running || !it.startedAt) return Math.max(0, Math.ceil(rem));
+    var elapsed = (Date.now() - it.startedAt) / 1000;
+    return Math.max(0, Math.ceil(rem - elapsed));
+  }
+
+  function fmtSec(s) {
+    s = Math.max(0, Math.floor(s));
+    var h = Math.floor(s / 3600);
+    var m = Math.floor((s % 3600) / 60);
+    var sec = s % 60;
+    var mm = (h && m < 10 ? '0' : '') + m;
+    var ss = (sec < 10 ? '0' : '') + sec;
+    return (h ? h + ':' : '') + mm + ':' + ss;
+  }
+
+  function clockSvg(it, ed) {
+    var segs = Math.max(2, Math.min(24, parseInt(it.segments, 10) || 4));
+    var val = Math.max(0, Math.min(segs, parseInt(it.value, 10) || 0));
+    var col = it.color || COLORS[0];
+    var cx = 50, cy = 50, r = 45;
+    var wedges = '';
+    for (var i = 0; i < segs; i++) {
+      var a1 = (-Math.PI / 2) + (i * 2 * Math.PI / segs);
+      var a2 = (-Math.PI / 2) + ((i + 1) * 2 * Math.PI / segs);
+      var x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+      var x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+      var large = (a2 - a1) > Math.PI ? 1 : 0;
+      var d = 'M ' + cx + ' ' + cy + ' L ' + x1.toFixed(2) + ' ' + y1.toFixed(2) + ' A ' + r + ' ' + r + ' 0 ' + large + ' 1 ' + x2.toFixed(2) + ' ' + y2.toFixed(2) + ' Z';
+      var filled = i < val;
+      wedges += '<path class="clock-wedge" data-clock-id="' + esc(it.id) + '" data-seg="' + (i + 1) + '" d="' + d + '" fill="' + (filled ? esc(col) : 'rgba(255,255,255,0.07)') + '"></path>';
+    }
+    return '<svg class="clock-svg' + (ed ? '' : ' readonly') + '" viewBox="0 0 100 100">' + wedges +
+      '<circle cx="50" cy="50" r="45" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="2" pointer-events="none"></circle></svg>';
+  }
+
+  function renderCreator(t) {
+    if (!creating) return '';
+    var extra = '';
+    if (creating === 'wheel') {
+      extra = '<div class="creator-row"><span style="font-size:12px;color:var(--dim);">' + esc(t.segments) + ':</span>' +
+        '<div class="seg-presets">' + [4, 6, 8, 10, 12].map(function (n) {
+          return '<button type="button" class="seg-btn' + (draftSegs === n ? ' active' : '') + '" data-dseg="' + n + '">' + n + '</button>';
+        }).join('') + '</div>' +
+        '<input id="cr-segs" type="number" min="2" max="24" value="' + draftSegs + '" style="max-width:64px;"></div>';
+    } else if (creating === 'counter') {
+      extra = '<div class="creator-row"><input id="cr-max" type="number" min="1" placeholder="' + esc(t.maxOpt) + '" value="' + esc(draftMax) + '"></div>';
+    } else if (creating === 'timer') {
+      extra = '<div class="creator-row"><span style="font-size:12px;color:var(--dim);">' + esc(t.durationMin) + ':</span>' +
+        '<div class="seg-presets">' + [1, 3, 5, 10, 15].map(function (n) {
+          return '<button type="button" class="seg-btn' + (draftMin === n ? ' active' : '') + '" data-dmin="' + n + '">' + n + 'm</button>';
+        }).join('') + '</div>' +
+        '<input id="cr-min" type="number" min="1" max="180" value="' + draftMin + '" style="max-width:68px;"></div>';
+    }
+    var colorsHtml = creating === 'wheel' ? '<div class="colors">' + COLORS.map(function (c) {
+      return '<button type="button" class="cdot' + (draftColor === c ? ' active' : '') + '" data-dcol="' + c + '" style="background:' + c + ';"></button>';
+    }).join('') + '</div>' : '';
+
+    return '<div class="creator">' +
+      '<div class="creator-row"><input id="cr-title" maxlength="50" placeholder="' + esc(t.titlePh) + '" value="' + esc(draftTitle) + '">' + colorsHtml + '</div>' +
+      extra +
+      '<div class="creator-row"><button type="button" class="btn-accent" id="cr-go">' + esc(t.create) + '</button>' +
+      '<button type="button" id="cr-cancel">' + esc(t.cancel) + '</button></div></div>';
+  }
+
+  function render() {
+    var t = L();
+    var ed = VTT.canEdit;
+    var list = items();
+    var anyRunning = false;
+
+    var cardsHtml = list.length ? list.map(function (it) {
+      if (it.kind === 'wheel') {
+        var segs = Math.max(2, Math.min(24, parseInt(it.segments, 10) || 4));
+        var val = Math.max(0, Math.min(segs, parseInt(it.value, 10) || 0));
+        var full = val >= segs;
+        return '<div class="card' + (full ? ' is-full' : '') + '">' +
+          clockSvg(it, ed) +
+          '<div class="meta">' +
+            '<div class="head-row"><input class="title-inp" data-title="' + esc(it.id) + '" value="' + esc(it.title) + '"' + (ed ? '' : ' disabled') + '>' +
+            (ed ? '<button type="button" class="del-btn" data-del="' + esc(it.id) + '">&#10005;</button>' : '') + '</div>' +
+            '<div class="ctrl-row">' +
+              (ed ? '<button type="button" class="step-btn" data-step="' + esc(it.id) + '" data-d="-1">&#8722;1</button>' : '') +
+              '<span class="val-big">' + val + ' / ' + segs + '</span>' +
+              (ed ? '<button type="button" class="step-btn" data-step="' + esc(it.id) + '" data-d="1">+1</button>' : '') +
+              (ed && val > 0 ? '<button type="button" data-reset="' + esc(it.id) + '">' + esc(t.reset) + '</button>' : '') +
+              (full ? '<span class="badge done">' + esc(t.done) + '</span>' : '<span class="badge">' + esc(t.wheel) + '</span>') +
+            '</div>' +
+          '</div></div>';
+      }
+      if (it.kind === 'counter') {
+        var cval = Number(it.value) || 0;
+        var hasMax = it.max !== null && it.max !== undefined && it.max !== '';
+        var maxV = hasMax ? Number(it.max) : null;
+        var hit = hasMax && cval >= maxV;
+        return '<div class="card' + (hit ? ' is-full' : '') + '">' +
+          '<div class="meta">' +
+            '<div class="head-row"><input class="title-inp" data-title="' + esc(it.id) + '" value="' + esc(it.title) + '"' + (ed ? '' : ' disabled') + '>' +
+            '<span class="badge">' + esc(t.counter) + '</span>' +
+            (ed ? '<button type="button" class="del-btn" data-del="' + esc(it.id) + '">&#10005;</button>' : '') + '</div>' +
+            '<div class="ctrl-row">' +
+              (ed ? '<button type="button" class="step-btn" data-cstep="' + esc(it.id) + '" data-d="-5">&#8722;5</button>' : '') +
+              (ed ? '<button type="button" class="step-btn" data-cstep="' + esc(it.id) + '" data-d="-1">&#8722;1</button>' : '') +
+              '<span class="val-big">' + cval + (hasMax ? ' / ' + maxV : '') + '</span>' +
+              (ed ? '<button type="button" class="step-btn" data-cstep="' + esc(it.id) + '" data-d="1">+1</button>' : '') +
+              (ed ? '<button type="button" class="step-btn" data-cstep="' + esc(it.id) + '" data-d="5">+5</button>' : '') +
+              (ed && cval !== 0 ? '<button type="button" data-reset="' + esc(it.id) + '">0</button>' : '') +
+            '</div>' +
+          '</div></div>';
+      }
+      // timer
+      var left = timerRemaining(it);
+      var expired = left <= 0;
+      if (it.running && !expired) anyRunning = true;
+      return '<div class="card' + (expired ? ' is-expired' : '') + '">' +
+        '<div class="meta">' +
+          '<div class="head-row"><input class="title-inp" data-title="' + esc(it.id) + '" value="' + esc(it.title) + '"' + (ed ? '' : ' disabled') + '>' +
+          (expired ? '<span class="badge expired">' + esc(t.timesUp) + '</span>' : '<span class="badge">' + esc(t.timer) + '</span>') +
+          (ed ? '<button type="button" class="del-btn" data-del="' + esc(it.id) + '">&#10005;</button>' : '') + '</div>' +
+          '<div class="ctrl-row">' +
+            '<span class="timer-readout' + (expired ? ' expired' : (it.running ? ' running' : '')) + '" data-timer-id="' + esc(it.id) + '">' + fmtSec(left) + '</span>' +
+            (ed ? '<button type="button" class="' + (it.running && !expired ? '' : 'btn-accent') + '" data-toggle-timer="' + esc(it.id) + '">' + esc(it.running && !expired ? t.pause : t.start) + '</button>' : '') +
+            (ed ? '<button type="button" data-tadd="' + esc(it.id) + '" data-s="60">+1m</button>' : '') +
+            (ed ? '<button type="button" data-tadd="' + esc(it.id) + '" data-s="-60">&#8722;1m</button>' : '') +
+            (ed ? '<button type="button" data-treset="' + esc(it.id) + '">' + esc(t.reset) + '</button>' : '') +
+          '</div>' +
+        '</div></div>';
+    }).join('') : '<div class="empty">' + esc(t.empty) + '</div>';
+
+    document.getElementById('app').innerHTML =
+      '<div class="top">' +
+        (ed ? '<button type="button" class="btn-accent" data-new="wheel">' + esc(t.addClock) + '</button>' +
+          '<button type="button" data-new="counter">' + esc(t.addCounter) + '</button>' +
+          '<button type="button" data-new="timer">' + esc(t.addTimer) + '</button>' : '') +
+        '<span class="spacer"></span>' +
+      '</div>' +
+      (ed ? renderCreator(t) : '') +
+      '<div class="list">' + cardsHtml + '</div>';
+
+    bind();
+    syncTicker(anyRunning);
+  }
+
+  function syncTicker(need) {
+    if (need && !ticker) {
+      ticker = setInterval(function () {
+        var list = items();
+        var any = false;
+        list.forEach(function (it) {
+          if (it.kind !== 'timer') return;
+          var el = document.querySelector('[data-timer-id="' + it.id + '"]');
+          var left = timerRemaining(it);
+          if (it.running && left > 0) any = true;
+          if (el) {
+            el.textContent = fmtSec(left);
+            el.classList.toggle('expired', left <= 0);
+            el.classList.toggle('running', !!it.running && left > 0);
+            var card = el.closest('.card');
+            if (card) card.classList.toggle('is-expired', left <= 0);
+          }
+        });
+        if (!any) { clearInterval(ticker); ticker = null; render(); }
+      }, 250);
+    } else if (!need && ticker) {
+      clearInterval(ticker);
+      ticker = null;
+    }
+  }
+
+  function bind() {
+    var t = L();
+    Array.prototype.forEach.call(document.querySelectorAll('[data-new]'), function (b) {
+      b.addEventListener('click', function () {
+        var kind = b.getAttribute('data-new');
+        creating = creating === kind ? null : kind;
+        draftTitle = '';
+        render();
+        var inp = document.getElementById('cr-title');
+        if (inp) inp.focus();
+      });
+    });
+
+    if (creating) {
+      var ti = document.getElementById('cr-title');
+      if (ti) ti.addEventListener('input', function () { draftTitle = ti.value; });
+      var cs = document.getElementById('cr-segs');
+      if (cs) cs.addEventListener('input', function () { draftSegs = Math.max(2, Math.min(24, parseInt(cs.value, 10) || 4)); });
+      var cm = document.getElementById('cr-max');
+      if (cm) cm.addEventListener('input', function () { draftMax = cm.value; });
+      var cmin = document.getElementById('cr-min');
+      if (cmin) cmin.addEventListener('input', function () { draftMin = Math.max(1, Math.min(180, parseInt(cmin.value, 10) || 1)); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-dseg]'), function (b) {
+        b.addEventListener('click', function () { draftSegs = Number(b.getAttribute('data-dseg')); render(); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-dmin]'), function (b) {
+        b.addEventListener('click', function () { draftMin = Number(b.getAttribute('data-dmin')); render(); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-dcol]'), function (b) {
+        b.addEventListener('click', function () { draftColor = b.getAttribute('data-dcol'); render(); });
+      });
+      document.getElementById('cr-cancel').addEventListener('click', function () { creating = null; render(); });
+      document.getElementById('cr-go').addEventListener('click', function () {
+        var title = (draftTitle || '').trim();
+        var item;
+        if (creating === 'wheel') {
+          item = { id: uid(), kind: 'wheel', title: title || t.defClock, segments: draftSegs, value: 0, color: draftColor };
+        } else if (creating === 'counter') {
+          var maxN = draftMax !== '' && !isNaN(Number(draftMax)) ? Number(draftMax) : null;
+          item = { id: uid(), kind: 'counter', title: title || t.defCounter, value: 0, max: maxN };
+        } else {
+          var sec = Math.max(10, (parseInt(draftMin, 10) || 5) * 60);
+          item = { id: uid(), kind: 'timer', title: title || t.defTimer, durationSec: sec, remainingSec: sec, running: false, startedAt: null };
+        }
+        creating = null;
+        draftTitle = '';
+        draftMax = '';
+        saveItems(items().concat([item]));
+      });
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-title]'), function (inp) {
+      inp.addEventListener('change', function () {
+        updateItem(inp.getAttribute('data-title'), { title: inp.value.trim() || '—' });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-del]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-del');
+        saveItems(items().filter(function (it) { return it.id !== id; }));
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.clock-wedge'), function (w) {
+      if (!VTT.canEdit) return;
+      w.addEventListener('click', function () {
+        var id = w.getAttribute('data-clock-id');
+        var seg = Number(w.getAttribute('data-seg'));
+        var it = items().filter(function (x) { return x.id === id; })[0];
+        if (!it) return;
+        var nextVal = (it.value === seg) ? seg - 1 : seg;
+        updateItem(id, { value: nextVal });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-step]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-step');
+        var d = Number(b.getAttribute('data-d'));
+        var it = items().filter(function (x) { return x.id === id; })[0];
+        if (!it) return;
+        var segs = Math.max(2, parseInt(it.segments, 10) || 4);
+        updateItem(id, { value: Math.max(0, Math.min(segs, (it.value || 0) + d)) });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-cstep]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-cstep');
+        var d = Number(b.getAttribute('data-d'));
+        var it = items().filter(function (x) { return x.id === id; })[0];
+        if (!it) return;
+        var next = (Number(it.value) || 0) + d;
+        if (it.max !== null && it.max !== undefined && it.max !== '') next = Math.min(Number(it.max), next);
+        updateItem(id, { value: next });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-reset]'), function (b) {
+      b.addEventListener('click', function () { updateItem(b.getAttribute('data-reset'), { value: 0 }); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-toggle-timer]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-toggle-timer');
+        var it = items().filter(function (x) { return x.id === id; })[0];
+        if (!it) return;
+        var left = timerRemaining(it);
+        if (it.running && left > 0) {
+          updateItem(id, { running: false, remainingSec: left, startedAt: null });
+        } else {
+          var startFrom = left > 0 ? left : (it.durationSec || 300);
+          updateItem(id, { running: true, remainingSec: startFrom, startedAt: Date.now() });
+        }
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tadd]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-tadd');
+        var s = Number(b.getAttribute('data-s'));
+        var it = items().filter(function (x) { return x.id === id; })[0];
+        if (!it) return;
+        var left = Math.max(0, timerRemaining(it) + s);
+        updateItem(id, {
+          remainingSec: left,
+          startedAt: it.running ? Date.now() : null,
+          durationSec: Math.max(60, (it.durationSec || 300) + (left > (it.durationSec || 0) ? s : 0))
+        });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-treset]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-treset');
+        var it = items().filter(function (x) { return x.id === id; })[0];
+        if (!it) return;
+        updateItem(id, { running: false, remainingSec: it.durationSec || 300, startedAt: null });
+      });
+    });
+  }
+
+  VTT.ready(function () {
+    render();
+    VTT.state.onChange(render);
+    VTT.onPermission(render);
+  });
+})();
+</script>
+</body>
+</html>

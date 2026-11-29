@@ -300,3 +300,5 @@ npm run dev
 ```
 
 By default the frontend dev server runs on `http://localhost:5173` and talks to the backend at `http://localhost:8080/backend/api.php`. You can change those in your local `.env` / config if needed.
+
+Both tables pick the dev colour scheme from `VTT_COLOR_SCHEME` in the repo-root `.env`: 1 karmazyn (crimson), 2 żar (ember), 3 las (forest), 4 ocean, 5 fiolet (violet). An unknown number falls back to crimson. A deployed table keeps the name in its own `VTT_COLOR_TEMPLATE`.

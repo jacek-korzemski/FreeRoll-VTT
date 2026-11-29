@@ -7,16 +7,22 @@ import Toolbar from './Toolbar.jsx'
 import Desktop from './Desktop.jsx'
 import AssetBrowser from './AssetBrowser.jsx'
 import { assetUrl } from './api.js'
-import { placeWithPush, inBounds } from './layout.js'
+import { placeWithPush, inBounds, compact, GRID_MAX, TABLET_MIN } from './layout.js'
 
 const UI_KEY = 'vtt2_ui'
 
 function loadUi() {
   try {
     const raw = JSON.parse(localStorage.getItem(UI_KEY) || '{}')
-    return { min: raw.min || {}, max: raw.max || null, grid: raw.grid || {} }
+    return {
+      min: raw.min || {},
+      max: raw.max || null,
+      grid: raw.grid || {},
+      autoLayout: !!raw.autoLayout,
+      horizontal: !!raw.horizontal,
+    }
   } catch (e) {
-    return { min: {}, max: null, grid: {} }
+    return { min: {}, max: null, grid: {}, autoLayout: false, horizontal: false }
   }
 }
 
@@ -34,7 +40,7 @@ function Ghost({ drag }) {
 }
 
 export default function App() {
-  const { state, me, error, apiStatus, apiFlash, mutate, roll, setName } = useGame()
+  const { state, me, error, apiStatus, apiFlash, mutate, roll, clearRolls, setName } = useGame()
   const hubRef = useRef(null)
   if (!hubRef.current) hubRef.current = new Hub()
   const hub = hubRef.current
@@ -44,6 +50,16 @@ export default function App() {
   const [picker, setPicker] = useState(null)
   const [drag, setDrag] = useState(null)
   const [toasts, setToasts] = useState([])
+  const [bannerMinId, setBannerMinId] = useState(null)
+  const [wide, setWide] = useState(() => window.matchMedia(`(min-width: ${TABLET_MIN}px)`).matches)
+
+  useEffect(() => {
+    const mq = window.matchMedia(`(min-width: ${TABLET_MIN}px)`)
+    const apply = () => setWide(mq.matches)
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [])
 
   const toast = useCallback((text) => {
     const id = Math.random()
@@ -64,7 +80,7 @@ export default function App() {
       const gv = Object.fromEntries(state.widgets.map((w) => [w.id, w.gv || 0]))
       const grid = Object.fromEntries(Object.entries(u.grid).filter(([id, o]) => ids.has(id) && o.gv === gv[id]))
       if (Object.keys(min).length === Object.keys(u.min).length && max === u.max && Object.keys(grid).length === Object.keys(u.grid).length) return u
-      return { min, max, grid }
+      return { ...u, min, max, grid }
     })
   }, [state])
 
@@ -77,8 +93,8 @@ export default function App() {
   }, [me, toast])
 
   useEffect(() => {
-    hub.setContext({ state, me, mutate, roll, toast, t, pickAsset, onDrag: setDrag })
-  }, [hub, state, me, mutate, roll, toast, pickAsset])
+    hub.setContext({ state, me, mutate, roll, clearRolls, toast, t, pickAsset, onDrag: setDrag })
+  }, [hub, state, me, mutate, roll, clearRolls, toast, pickAsset])
 
   useEffect(() => () => hub.destroy(), [hub])
 
@@ -103,9 +119,25 @@ export default function App() {
     return out
   }, [state, me, ui.grid])
 
-  const onLayout = (changes) => {
+  const displayGrids = useMemo(() => {
+    const hidden = new Set(state ? state.widgets.filter((w) => ui.min[w.id]).map((w) => w.id) : [])
+    if (!state || !ui.autoLayout || hidden.size === 0) return grids
+    const items = state.widgets.filter((w) => !w.shelf).map((w) => ({ id: w.id, grid: grids[w.id] || w.grid }))
+    return compact(items, hidden, state.layout.cols)
+  }, [state, ui.autoLayout, ui.min, grids])
+
+  const onLayout = (changes, layoutSize) => {
     if (me.isGm) {
-      run(changes.map((c) => ({ op: 'update', id: c.id, set: { grid: c.grid } })))
+      const ops = []
+      if (layoutSize && (layoutSize.cols !== state.layout.cols || layoutSize.rows !== state.layout.rows)) {
+        ops.push({
+          op: 'layout',
+          cols: Math.min(GRID_MAX, layoutSize.cols),
+          rows: Math.min(GRID_MAX, layoutSize.rows),
+        })
+      }
+      changes.forEach((c) => ops.push({ op: 'update', id: c.id, set: { grid: c.grid } }))
+      if (ops.length) run(ops)
       return
     }
     const gvOf = Object.fromEntries(state.widgets.map((w) => [w.id, w.gv || 0]))
@@ -125,7 +157,9 @@ export default function App() {
     items.push({ id: w.id, grid: w.grid })
     const res = placeWithPush(items, w.id, w.grid, state.layout.cols, state.layout.rows)
     if (!res.ok) { toast(t('noRoom')); return }
-    const ops = [{ op: 'update', id: w.id, set: { shelf: false } }]
+    const ops = []
+    if (res.rows !== state.layout.rows) ops.push({ op: 'layout', cols: state.layout.cols, rows: res.rows })
+    ops.push({ op: 'update', id: w.id, set: { shelf: false } })
     items.forEach((it) => {
       if (it.id !== w.id && JSON.stringify(res.grids[it.id]) !== JSON.stringify(it.grid)) {
         ops.push({ op: 'update', id: it.id, set: { grid: res.grids[it.id] } })
@@ -180,6 +214,11 @@ export default function App() {
         apiFlash={apiFlash}
         hasLocal={Object.keys(ui.grid).length > 0}
         onResetLocal={onResetLocal}
+        autoLayout={ui.autoLayout}
+        onToggleAuto={() => setUi((u) => ({ ...u, autoLayout: !u.autoLayout }))}
+        showHorizontal={wide}
+        horizontal={ui.horizontal}
+        onToggleHorizontal={() => setUi((u) => ({ ...u, horizontal: !u.horizontal }))}
         onAdd={onAdd}
         onFiles={() => setFiles(true)}
         onGrid={onGrid}
@@ -199,28 +238,21 @@ export default function App() {
         hub={hub}
         ui={ui}
         grids={grids}
+        displayGrids={displayGrids}
+        allowGrowCols={me.isGm && wide && ui.horizontal}
+        autoLayout={ui.autoLayout}
         dragTargetId={drag ? drag.targetId : null}
         interacting={!!drag}
+        minimized={minimized}
+        shelved={shelved}
         onMin={onMin}
+        onRestore={onRestore}
+        onPlaceShelf={onPlaceShelf}
         onMax={onMax}
         onUpdate={onUpdate}
         onRemove={onRemove}
         onLayout={onLayout}
       />
-      {(minimized.length > 0 || shelved.length > 0) && (
-        <footer className="dock">
-          {minimized.map((w) => (
-            <button type="button" key={w.id} className="pill" onClick={() => onRestore(w.id)} title={t('restore')}>
-              {w.title}
-            </button>
-          ))}
-          {shelved.map((w) => (
-            <button type="button" key={w.id} className="pill is-shelf" onClick={() => onPlaceShelf(w.id)} title={t('placeOnBoard')}>
-              {w.title}
-            </button>
-          ))}
-        </footer>
-      )}
 
       <Ghost drag={drag} />
 
@@ -238,6 +270,59 @@ export default function App() {
       <div className="toasts">
         {toasts.map((x) => <div key={x.id} className="toast">{x.text}</div>)}
       </div>
+
+      {state.banner && (() => {
+        const b = state.banner
+        const toneClass = `tone-${b.tone || 'info'}`
+        const minimizedLocal = !b.pause || bannerMinId === b.id
+        if (minimizedLocal) {
+          return (
+            <div className={`safety-pill ${toneClass}`}>
+              <button type="button" className="ghost" style={{ padding: 0, color: 'inherit', fontWeight: 600 }} onClick={() => setBannerMinId(null)}>
+                {b.title || t('safetyExpand')}
+              </button>
+              {me.isGm && (
+                <button
+                  type="button"
+                  className="ghost"
+                  style={{ padding: '0 4px', color: 'inherit', opacity: 0.8 }}
+                  title={t('safetyResumeAll')}
+                  onClick={() => run([{ op: 'banner', scope: b.scope, banner: null }])}
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          )
+        }
+        return (
+          <div className="safety-backdrop" role="dialog" aria-modal="true" aria-label={b.title || t('safetyPaused')}>
+            <div className={`safety-card ${toneClass}`}>
+              <div className="safety-badge">{t('safetyPaused')}</div>
+              <h2 className="safety-title">{b.title || t('safetyPaused')}</h2>
+              {b.text && <p className="safety-text">{b.text}</p>}
+              <div className="safety-meta">
+                {t('safetyAnonymous')}
+                {b.audience === 'gm' ? ` • ${t('safetyGmOnly')}` : ''}
+              </div>
+              <div className="safety-actions">
+                {me.isGm && (
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => run([{ op: 'banner', scope: b.scope, banner: null }])}
+                  >
+                    {t('safetyResumeAll')}
+                  </button>
+                )}
+                <button type="button" onClick={() => setBannerMinId(b.id)}>
+                  {t('safetyMinimize')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )
+      })()}
 
       {IS_DEV && (
         <button

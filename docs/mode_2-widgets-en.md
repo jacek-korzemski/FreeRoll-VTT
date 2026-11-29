@@ -53,7 +53,7 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 2. Open **Files** (GM), create a folder `widgets` and upload `hello.html` there (`files/widgets/hello.html`).
 3. Click **+ Widget** and pick "Hello". Open the eye to show it to players and the padlock to let them click.
 
-Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `pool.html`.
+Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`.
 
 ## Anatomy of a widget
 
@@ -98,10 +98,12 @@ The manifest is stored when the widget is added. Change it later by removing and
 | Call | Meaning |
 |---|---|
 | `VTT.ready(fn)` | Runs `fn` when the table has sent the widget its data. |
-| `VTT.me` | `{ role: 'gm' \| 'player', name }` |
+| `VTT.me` | `{ role: 'gm' \| 'player', name, id }` (`id` is the client's session id for `priv:` keys). |
 | `VTT.widget` | `{ id, alias, title }` |
 | `VTT.canEdit` | `true` if this client may write the widget's data (the GM always may). |
 | `VTT.onPermission(fn)` | Called with the new `canEdit` when the GM toggles the padlock. |
+| `VTT.players.list()` / `onChange(fn)` | Active players at the table (`[{ id, name, role }]`). |
+| `VTT.banner.get()` / `show(opts)` / `clear()` / `onChange(fn)` | Anonymous banner or pause overlay (`{ title, text, tone, pause, audience: 'all' \| 'gm' }`). `show` works even when locked. |
 
 ### State (synced to everybody who sees the widget)
 
@@ -111,16 +113,24 @@ The manifest is stored when the widget is added. Change it later by removing and
 | `VTT.state.all()` | Copy of all data. |
 | `VTT.state.set(key, value)` / `set({a:1, b:2})` | Write. Returns `false` (and does nothing) if `!VTT.canEdit`. |
 | `VTT.state.unset(key)` | Delete a key. |
+| `VTT.state.push(key, item, { limit })` | Atomically appends an item to an array (returns a promise; default limit 200, max 500). |
+| `VTT.state.commit({ set, unset, expect, push })` | Atomic commit with optional `expect` (compare-and-set, returns a promise). |
 | `VTT.state.onChange(fn)` | `fn(changes, all)` for local and remote changes. `changes` maps key to new value. |
 
-Rules: keys match `[A-Za-z0-9_.:-]`, max 64 chars. Values are anything JSON. One widget's data is limited to about 400 KB. Keys that **end with `Html`** hold a string that the server sanitizes (allowed tags `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, styles `color`, `background-color`, `font-size`, `text-align`). Write often-typed text with a debounce (see `text.html`); polling runs every 2 seconds.
+Rules: keys match `[A-Za-z0-9_.:*-]`, max 64 chars. Values are anything JSON. One widget's data is limited to about 400 KB. Keys that **end with `Html`** hold a string that the server sanitizes (allowed tags `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, styles `color`, `background-color`, `font-size`, `text-align`). Write often-typed text with a debounce (see `text.html`); polling runs every 2 seconds.
+
+Server-enforced private key prefixes:
+- `gm:<name>` — readable and writable only by the GM (stripped from player JSON responses).
+- `priv:<id>:<name>` — readable only by the client with that `VTT.me.id` (and GM); GM can also unset `priv:*` or `priv:*:<suffix>`.
+- `inbox:<name>` — readable only by the GM, while players may append entries using `VTT.state.push` (e.g. player-to-GM whispers).
 
 ### Rolls
 
 | Call | Meaning |
 |---|---|
-| `VTT.roll(formula, { label, check, target })` | Rolls on the server and returns a promise with the entry. `check` is `lte`, `lt`, `gte` or `gt` against `target`. |
-| `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` | Shared history (needs `"rolls": true` in the manifest). |
+| `VTT.roll(formula, { label, check, target, name })` | Rolls on the server and returns a promise with the entry. `check` is `lte`, `lt`, `gte` or `gt` against `target`. `name` is the name stored with the roll. |
+| `VTT.rollL5r({ name, label, dice, totals })` | Stores an L5R roll (the widget rolls the faces). Works only when the table has L5R enabled. |
+| `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` / `VTT.rolls.clear()` | Shared history (needs `"rolls": true` in the manifest). `clear` is GM only. |
 | `VTT.expand(text)` | Replaces `@fields` in a text. |
 
 ### Assets
@@ -136,10 +146,11 @@ Rules: keys match `[A-Za-z0-9_.:-]`, max 64 chars. Values are anything JSON. One
 
 | Call | Meaning |
 |---|---|
-| `VTT.read(aliasOrId, key)` | Promise with a value another widget exports. |
-| `VTT.watch(alias, key, fn)` | `fn(value)` on every change; returns an `unwatch` function. |
-| `VTT.widgets()` | Promise with `[{ id, alias, title, exports }]`. |
-| `VTT.emit(topic, data, { to })` | Broadcast an event (or send to one `to` alias). |
+| `VTT.read(aliasOrId, key)` | Promise with a value another widget exports (supports `'*'` for all public exported fields). |
+| `VTT.watch(alias, key, fn)` | `fn(value)` on every change (supports `'*'`); returns an `unwatch` function. |
+| `VTT.widgets()` | Promise with `[{ id, alias, title, src, exports }]`. |
+| `VTT.onWidgets(fn)` | `fn(list)` when the visible widget list changes; returns an unsubscribe function. |
+| `VTT.emit(topic, data, { to })` | Broadcast an event (or send to one `to` alias, or `'@gm'` for GM only). |
 | `VTT.on(topic, fn)` | `fn(data, { topic, id })`. `'*'` listens to all topics. |
 | `VTT.drag.start(opts, onCommit, onCancel)` | See below. |
 | `VTT.drop.on(kind, handler)` | See below. |
@@ -237,12 +248,15 @@ Double-click the title to rename (GM).
 
 ## Layout, ready-made layouts and the shelf
 
-There is no layout edit mode: **drag a widget by its header** and **resize it with the right edge, bottom edge or bottom-right corner**, at any time. A grid and a preview of the target place appear while you drag. If you drop a widget on another one, the other widget makes room (it is pushed down). If something would be pushed below the last row the preview turns red and the move is not applied.
+There is no layout edit mode: **drag a widget by its header** and **resize it with the right edge, bottom edge or bottom-right corner**, at any time. A grid and a preview of the target place appear while you drag. If you drop a widget on another one, the other widget makes room (it is pushed down) and both animate into place. On a wide screen a cell is 112 px and may change by only 15 px so the grid meets the window edge. On a narrow screen the cell stays large (168 px), so two cells still hold a readable module and the board scrolls sideways. A board taller than the window scrolls down. A widget cannot be resized below two cells wide.
+
+When there is no free cell the grid **grows downward** (up to 24 rows) and the new widget lands at the bottom. Dragging past the bottom edge does the same. **Horizontal scroll** (from tablet width up) also lets the grid grow in columns. On a phone the button is hidden; sideways scrolling appears only when the columns at the minimum cell size do not fit the screen.
 
 - **GM**: the arrangement is shared. Players see every shown widget in the same place as you do.
 - **Players** can rearrange widgets for themselves too. This is stored only in their browser and never changes anything for others. Once the GM moves that widget or switches a layout, the GM position wins again for that widget. The **Reset my layout** button drops all of the player's own positions.
 - **Ready-made layouts (GM)**: the pills in the top bar (for example `Narration | Combat | Map`). The `+` button saves the current arrangement under a new name; a click on a pill switches everybody to it at once. A layout stores for each widget: position, eye (shown or hidden) and padlock, and the grid size. For the active layout a `*` means "changed since saved". Then the arrows button overwrites the layout with the current state; the pencil renames it and the cross deletes it. At most 20 layouts.
 - **Shelf**: switching to a layout moves the widgets that are not in it off the board. They keep their data, are not visible to players and do not take any place, so different layouts can use the same cells. The GM sees them as dashed pills at the bottom; a click puts the widget back where it was (neighbours make room). Minimize and maximize stay local to each screen and are not part of layouts.
+- **Auto-layout**: a toolbar switch, local to your screen. Minimizing a widget pulls the others toward the start of the grid. Restoring it puts them back. Dragging saves a new place only for the widget you dragged.
 
 ## Files (assets)
 
@@ -276,6 +290,8 @@ cd tables/mode_2/frontend && npm install && npm run dev   # http://localhost:517
 
 There is no login in dev (no `.env` and a localhost client). The bottom-right button switches GM and player. Dev data: `tables/mode_2/data/state.json`.
 
-Production: run `scripts\build_mode2.bat`, edit `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, optional `VTT_COLOR_TEMPLATE`: `crimson` (default), `ember`, `forest`, `ocean` or `violet`, the same themes as mode_1), upload the contents of `build/mode_2/` (PHP 7.4+). `data/` and `files/` must be writable. State, rolls and uploads stay in `data/` and `files/`.
+The dev colour scheme for both tables is `VTT_COLOR_SCHEME` in the repo-root `.env`: 1 crimson, 2 ember, 3 forest, 4 ocean, 5 violet. An unknown number means crimson. `VTT_ENABLE_L5R=true` in the same file turns on L5R dice in the dice widget.
+
+Production: run `scripts\build_mode2.bat` (it reads `VTT_ENABLE_L5R` and copies the L5R die images only when that is `true`), edit `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, optional `VTT_COLOR_TEMPLATE`: `crimson` (default), `ember`, `forest`, `ocean` or `violet`, the same themes as mode_1), upload the contents of `build/mode_2/` (PHP 7.4+). `data/` and `files/` must be writable. State, rolls and uploads stay in `data/` and `files/`.
 
 mode_2 is standalone for now: it is not part of Table Manager and does not touch `VERSION` or `current-source`.

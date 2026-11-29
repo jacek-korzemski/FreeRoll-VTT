@@ -53,7 +53,7 @@ English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
 2. Otwórz **Files** (MG), utwórz folder `widgets` i wgraj tam `hello.html` (`files/widgets/hello.html`).
 3. Kliknij **+ Widget** i wybierz „Hello”. Otwórz oczko, żeby pokazać go graczom, i kłódkę, żeby mogli klikać.
 
-Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `pool.html`.
+Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`.
 
 ## Budowa widgetu
 
@@ -98,10 +98,12 @@ Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widg
 | Wywołanie | Znaczenie |
 |---|---|
 | `VTT.ready(fn)` | Wywoła `fn`, gdy stół przekaże widgetowi dane. |
-| `VTT.me` | `{ role: 'gm' \| 'player', name }` |
+| `VTT.me` | `{ role: 'gm' \| 'player', name, id }` (`id` to identyfikator sesji klienta do prywatnych kluczy `priv:`). |
 | `VTT.widget` | `{ id, alias, title }` |
 | `VTT.canEdit` | `true`, jeśli ten klient może zapisywać dane widgetu (MG zawsze może). |
 | `VTT.onPermission(fn)` | Wywołane z nowym `canEdit`, gdy MG przełączy kłódkę. |
+| `VTT.players.list()` / `onChange(fn)` | Lista aktywnych graczy przy stole (`[{ id, name, role }]`). |
+| `VTT.banner.get()` / `show(opts)` / `clear()` / `onChange(fn)` | Anonimowy komunikat lub pauza na ekranie (`{ title, text, tone, pause, audience: 'all' \| 'gm' }`). `show` działa nawet przy zamkniętej kłódce. |
 
 ### Stan (synchronizowany ze wszystkimi, którzy widzą widget)
 
@@ -111,16 +113,24 @@ Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widg
 | `VTT.state.all()` | Kopia wszystkich danych. |
 | `VTT.state.set(klucz, wartość)` / `set({a:1, b:2})` | Zapis. Zwraca `false` (i nic nie robi), gdy `!VTT.canEdit`. |
 | `VTT.state.unset(klucz)` | Usuwa klucz. |
+| `VTT.state.push(klucz, element, { limit })` | Atomowo dopisuje element na koniec tablicy (zwraca obietnicę; domyślny limit 200, maks. 500). |
+| `VTT.state.commit({ set, unset, expect, push })` | Atomowy zapis z opcjonalnym `expect` (compare-and-set, zwraca obietnicę). |
 | `VTT.state.onChange(fn)` | `fn(zmiany, wszystko)` dla zmian lokalnych i zdalnych. `zmiany` mapuje klucz na nową wartość. |
 
-Zasady: klucze `[A-Za-z0-9_.:-]`, maks. 64 znaki. Wartość to dowolny JSON. Dane jednego widgetu to maks. ok. 400 KB. Klucze **kończące się na `Html`** trzymają tekst, który serwer sanityzuje (dozwolone tagi `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, style `color`, `background-color`, `font-size`, `text-align`). Często wpisywany tekst zapisuj z opóźnieniem (debounce, patrz `text.html`); polling działa co 2 sekundy.
+Zasady: klucze `[A-Za-z0-9_.:*-]`, maks. 64 znaki. Wartość to dowolny JSON. Dane jednego widgetu to maks. ok. 400 KB. Klucze **kończące się na `Html`** trzymają tekst, który serwer sanityzuje (dozwolone tagi `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, style `color`, `background-color`, `font-size`, `text-align`). Często wpisywany tekst zapisuj z opóźnieniem (debounce, patrz `text.html`); polling działa co 2 sekundy.
+
+Prywatne prefiksy kluczy (wymuszane przez serwer):
+- `gm:<nazwa>` — widoczne i zapisywalne tylko dla MG (nie trafia w odpowiedziach JSON do graczy).
+- `priv:<id>:<nazwa>` — widoczne tylko dla klienta o tym `VTT.me.id` (oraz MG); MG może też usuwać wzorcem `priv:*` lub `priv:*:<sufiks>`.
+- `inbox:<nazwa>` — widoczne tylko dla MG, ale gracze mogą dopisywać nowe pozycje przez `VTT.state.push` (np. szept gracza do MG).
 
 ### Rzuty
 
 | Wywołanie | Znaczenie |
 |---|---|
-| `VTT.roll(formuła, { label, check, target })` | Rzut na serwerze, zwraca obietnicę z wpisem. `check` to `lte`, `lt`, `gte` albo `gt` względem `target`. |
-| `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` | Wspólna historia (wymaga `"rolls": true` w manifeście). |
+| `VTT.roll(formuła, { label, check, target, name })` | Rzut na serwerze, zwraca obietnicę z wpisem. `check` to `lte`, `lt`, `gte` albo `gt` względem `target`. `name` to imię przy rzucie. |
+| `VTT.rollL5r({ name, label, dice, totals })` | Zapisuje rzut L5R (ścianki losuje widget). Działa tylko, gdy stół ma włączone L5R. |
+| `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` / `VTT.rolls.clear()` | Wspólna historia (wymaga `"rolls": true` w manifeście). `clear` jest tylko dla MG. |
 | `VTT.expand(tekst)` | Podstawia `@pola` w tekście. |
 
 ### Assety
@@ -136,10 +146,11 @@ Zasady: klucze `[A-Za-z0-9_.:-]`, maks. 64 znaki. Wartość to dowolny JSON. Dan
 
 | Wywołanie | Znaczenie |
 |---|---|
-| `VTT.read(alias lub id, klucz)` | Obietnica z wartością eksportowaną przez inny widget. |
-| `VTT.watch(alias, klucz, fn)` | `fn(wartość)` przy każdej zmianie; zwraca funkcję `unwatch`. |
-| `VTT.widgets()` | Obietnica z `[{ id, alias, title, exports }]`. |
-| `VTT.emit(temat, dane, { to })` | Wysyła zdarzenie do wszystkich (albo do aliasu `to`). |
+| `VTT.read(alias lub id, klucz)` | Obietnica z wartością eksportowaną przez inny widget (obsługuje też `'*'` dla wszystkich publicznych eksportów). |
+| `VTT.watch(alias, klucz, fn)` | `fn(wartość)` przy każdej zmianie (obsługuje `'*'`); zwraca funkcję `unwatch`. |
+| `VTT.widgets()` | Obietnica z `[{ id, alias, title, src, exports }]`. |
+| `VTT.onWidgets(fn)` | `fn(lista)` przy zmianie widocznej listy widgetów; zwraca funkcję wypisującą. |
+| `VTT.emit(temat, dane, { to })` | Wysyła zdarzenie do wszystkich (albo do aliasu `to`, albo `'@gm'` tylko do MG). |
 | `VTT.on(temat, fn)` | `fn(dane, { topic, id })`. `'*'` nasłuchuje wszystkiego. |
 | `VTT.drag.start(opts, onCommit, onCancel)` | Patrz niżej. |
 | `VTT.drop.on(rodzaj, handler)` | Patrz niżej. |
@@ -237,12 +248,15 @@ Dwuklik na tytule zmienia nazwę (MG).
 
 ## Układ, gotowe układy i półka
 
-Nie ma trybu edycji układu: **przeciągasz widget za nagłówek** i **zmieniasz rozmiar prawą krawędzią, dolną krawędzią albo prawym dolnym rogiem**, zawsze. W trakcie przeciągania pojawia się siatka i podgląd docelowego miejsca. Jeśli upuścisz widget na inny, tamten ustępuje (jest spychany w dół). Gdy coś musiałoby wypaść poniżej ostatniego wiersza, podgląd robi się czerwony, a ruch nie jest wykonany.
+Nie ma trybu edycji układu: **przeciągasz widget za nagłówek** i **zmieniasz rozmiar prawą krawędzią, dolną krawędzią albo prawym dolnym rogiem**, zawsze. W trakcie przeciągania pojawia się siatka i podgląd docelowego miejsca. Jeśli upuścisz widget na inny, tamten ustępuje (jest spychany w dół) i oba dojeżdżają na miejsce animacją. Na szerokim ekranie komórka ma 112 px i może się zmienić tylko o 15 px, żeby siatka doszła do krawędzi. Na wąskim ekranie komórka zostaje duża (168 px), więc dwie kratki nadal mieszczą czytelny moduł, a plansza scrolluje się w bok. Plansza wyższa niż okno scrolluje się w dół. Widgetu nie da się zwęzić poniżej dwóch kratek.
+
+Gdy nie ma wolnego miejsca, siatka **rośnie w dół** (do 24 wierszy) i nowy widget staje na dole. To samo przy przeciąganiu poza dolną krawędź. Przycisk **Przewijanie w bok** (od szerokości tabletu) pozwala rosnąć też w kolumnach i przewijać w bok. Na telefonie przycisku nie ma; poziomy scroll pojawia się tylko wtedy, gdy kolumny przy minimalnej komórce nie mieszczą się na ekranie.
 
 - **MG**: układ jest wspólny. Gracze widzą każdy pokazany widget w tym samym miejscu co Ty.
 - **Gracze** też mogą przestawiać widgety dla siebie. To zapisuje się tylko w ich przeglądarce i nikomu nie zmienia układu. Gdy MG ruszy dany widget albo przełączy układ, dla tego widgetu znów obowiązuje pozycja MG. Przycisk **Resetuj mój układ** wyrzuca wszystkie własne pozycje gracza.
 - **Gotowe układy (MG)**: pigułki w górnym pasku (np. `Narracja | Walka | Mapa`). Przycisk `+` zapisuje bieżące rozmieszczenie pod nową nazwą, a klik w pigułkę przełącza wszystkich naraz. Układ pamięta dla każdego widgetu pozycję, oko (pokazany lub ukryty) i kłódkę oraz rozmiar siatki. Przy aktywnym układzie `*` znaczy "zmieniony od zapisu". Wtedy przycisk ze strzałkami nadpisuje układ bieżącym stanem, ołówek zmienia nazwę, a krzyżyk usuwa układ. Maksymalnie 20 układów.
 - **Półka**: przełączenie na układ zdejmuje z planszy widgety, których w nim nie ma. Zachowują dane, gracze ich nie widzą i nie zajmują miejsca, więc różne układy mogą używać tych samych komórek. MG widzi je jako przerywane pigułki na dole; klik odkłada widget tam, gdzie był (sąsiedzi robią miejsce). Minimalizacja i maksymalizacja są lokalne dla ekranu i nie należą do układów.
+- **Auto-układ**: przełącznik na pasku, tylko na Twoim ekranie. Po zminimalizowaniu widgetu pozostałe dosuwają się do początku siatki. Po przywróceniu wracają na zapisane miejsca. Przeciąganie zapisuje nowe miejsce tylko tego widgetu.
 
 ## Pliki (assety)
 
@@ -276,6 +290,8 @@ cd tables/mode_2/frontend && npm install && npm run dev   # http://localhost:517
 
 W trybie dev nie ma logowania (brak `.env` i klient z localhost). Przycisk w prawym dolnym rogu przełącza MG i gracza. Dane dev: `tables/mode_2/data/state.json`.
 
-Produkcja: uruchom `scripts\build_mode2.bat`, edytuj `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, opcjonalnie `VTT_COLOR_TEMPLATE`: `crimson` (domyślny), `ember`, `forest`, `ocean` lub `violet`, te same motywy co w mode_1), wgraj zawartość `build/mode_2/` (PHP 7.4+). `data/` i `files/` muszą być zapisywalne. Stan, rzuty i wgrane pliki zostają w `data/` i `files/`.
+Schemat kolorów dev (oba stoły) to `VTT_COLOR_SCHEME` w `/.env` w korzeniu repo: 1 karmazyn, 2 żar, 3 las, 4 ocean, 5 fiolet. Nieznana cyfra oznacza karmazyn. Kości L5R w widgecie kości włącza `VTT_ENABLE_L5R=true` w tym samym pliku.
+
+Produkcja: uruchom `scripts\build_mode2.bat` (czyta `VTT_ENABLE_L5R` i przy `true` kopiuje obrazki kości L5R), edytuj `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, opcjonalnie `VTT_COLOR_TEMPLATE`: `crimson` (domyślny), `ember`, `forest`, `ocean` lub `violet`, te same motywy co w mode_1), wgraj zawartość `build/mode_2/` (PHP 7.4+). `data/` i `files/` muszą być zapisywalne. Stan, rzuty i wgrane pliki zostają w `data/` i `files/`.
 
 mode_2 jest na razie samodzielny: nie jest częścią Table Managera i nie rusza `VERSION` ani `current-source`.

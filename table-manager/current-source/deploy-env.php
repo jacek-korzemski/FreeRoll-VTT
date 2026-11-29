@@ -112,6 +112,13 @@ function loadColorThemesCatalog($rootDir) {
     ];
 }
 
+/** Dev: 1 karmazyn, 2 zar, 3 las, 4 ocean, 5 fiolet. Puste albo nieznane = ''. */
+function colorIdFromSchemeNumber($raw) {
+    $map = [1 => 'crimson', 2 => 'ember', 3 => 'forest', 4 => 'ocean', 5 => 'violet'];
+    $n = (int)trim((string)$raw);
+    return $map[$n] ?? '';
+}
+
 function resolveColorTemplate($id, array $catalog) {
     $themes = $catalog['themes'] ?? [];
     $id = is_string($id) ? strtolower(trim($id)) : '';
@@ -157,7 +164,19 @@ function getDeployConfig($rootDir) {
     $language = strtolower($env['VTT_LANGUAGE'] ?? 'en') === 'pl' ? 'pl' : 'en';
     $enableL5rRaw = strtolower($env['VTT_ENABLE_L5R'] ?? 'false');
     $catalog = loadColorThemesCatalog($rootDir);
-    $colorTemplate = resolveColorTemplate($env['VTT_COLOR_TEMPLATE'] ?? '', $catalog);
+    $colorId = trim((string)($env['VTT_COLOR_TEMPLATE'] ?? ''));
+    if ($colorId === '') {
+        $scheme = trim((string)($env['VTT_COLOR_SCHEME'] ?? ''));
+        if ($scheme === '') {
+            // Zrodlo w repo: tables/mode_1 -> korzen. Paczka na serwerze ma wlasny VTT_COLOR_TEMPLATE.
+            $scheme = loadDeployEnv(dirname(__DIR__, 2))['VTT_COLOR_SCHEME'] ?? '';
+        }
+        $fromNumber = colorIdFromSchemeNumber($scheme);
+        if ($fromNumber !== '') {
+            $colorId = $fromNumber;
+        }
+    }
+    $colorTemplate = resolveColorTemplate($colorId, $catalog);
     $tokens = $catalog['themes'][$colorTemplate]['tokens'] ?? [];
     if ($tokens === []) {
         $tokens = [

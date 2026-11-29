@@ -54,6 +54,15 @@ mkdir "!OUT!\files"
 mkdir "!OUT!\files\widgets"
 mkdir "!OUT!\files\templates"
 
+set "L5R=false"
+if exist "!ROOT!\.env" (
+    for /f "usebackq tokens=1,* delims==" %%A in (`findstr /B /C:"VTT_ENABLE_L5R=" "!ROOT!\.env"`) do set "L5R=%%B"
+)
+if not defined NO_PAUSE (
+    set /p "L5R=Enable L5R dice? true/false [!L5R!]: "
+)
+if /i "!L5R!"=="true" (set "L5R=true") else if "!L5R!"=="1" (set "L5R=true") else (set "L5R=false")
+
 echo [3/4] Copying files...
 xcopy /s /y /q "!SRC!\frontend\dist\app\*" "!OUT!\app\" >nul
 copy /y "!SRC!\api.php" "!OUT!\" >nul
@@ -67,6 +76,8 @@ if not exist "!SRC!\.env.example" (
     exit /b 1
 )
 copy /y "!SRC!\.env.example" "!OUT!\.env" >nul
+echo VTT_ENABLE_L5R=!L5R!>> "!OUT!\.env"
+if /i not "!L5R!"=="true" if exist "!OUT!\widgets\l5r" rmdir /s /q "!OUT!\widgets\l5r"
 
 echo [4/4] Writing .htaccess files...
 (

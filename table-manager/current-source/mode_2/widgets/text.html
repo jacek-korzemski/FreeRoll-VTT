@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Text</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Tekst", "size": [4, 4], "exports": ["bodyHtml"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; padding: 0; }
+  #bar { display: none; gap: 4px; padding: 6px; border-bottom: 1px solid var(--border); flex-wrap: wrap; background: var(--panel); }
+  body.can-edit #bar { display: flex; }
+  #bar button { min-width: 28px; }
+  #bar input[type=color] { width: 30px; height: 26px; padding: 0; }
+  #ed { flex: 1; overflow: auto; padding: 12px 14px; outline: none; font-size: 15px; line-height: 1.5; }
+  #ed:empty::before { content: attr(data-placeholder); color: var(--dim); }
+  #ed h1 { font-size: 1.6em; margin: .4em 0; } #ed h2 { font-size: 1.3em; margin: .4em 0; } #ed h3 { font-size: 1.1em; margin: .4em 0; }
+  #ed blockquote { margin: .5em 0; padding-left: 12px; border-left: 3px solid var(--accent); color: var(--dim); }
+  #ed hr { border: 0; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+<div id="bar">
+  <button data-cmd="bold" title="Bold"><b>B</b></button>
+  <button data-cmd="italic" title="Italic"><i>I</i></button>
+  <button data-cmd="underline" title="Underline"><u>U</u></button>
+  <button data-cmd="strikeThrough" title="Strike"><s>S</s></button>
+  <button data-cmd="formatBlock" data-arg="h1">H1</button>
+  <button data-cmd="formatBlock" data-arg="h2">H2</button>
+  <button data-cmd="formatBlock" data-arg="h3">H3</button>
+  <button data-cmd="formatBlock" data-arg="p">P</button>
+  <button data-cmd="insertUnorderedList" title="List">&bull;</button>
+  <button data-cmd="insertOrderedList" title="Numbered">1.</button>
+  <button data-cmd="formatBlock" data-arg="blockquote">&ldquo;</button>
+  <button data-cmd="insertHorizontalRule">&mdash;</button>
+  <input type="color" id="color" value="#e0b050" title="Color">
+  <button data-cmd="removeFormat" title="Clear">&#x2715;</button>
+</div>
+<div id="ed" data-placeholder="..."></div>
+
+<script>
+(function () {
+  var ed = document.getElementById('ed');
+  var timer = null;
+
+  function save() {
+    clearTimeout(timer);
+    timer = null;
+    if (VTT.canEdit) VTT.state.set('bodyHtml', ed.innerHTML);
+  }
+
+  function apply() {
+    document.body.classList.toggle('can-edit', VTT.canEdit);
+    ed.setAttribute('contenteditable', VTT.canEdit ? 'true' : 'false');
+  }
+
+  VTT.ready(function () {
+    ed.innerHTML = VTT.state.get('bodyHtml', '');
+    apply();
+
+    VTT.onPermission(apply);
+    VTT.state.onChange(function (changes) {
+      if ('bodyHtml' in changes && document.activeElement !== ed) {
+        ed.innerHTML = changes.bodyHtml || '';
+      }
+    });
+
+    ed.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(save, 600);
+    });
+    ed.addEventListener('blur', function () { if (timer) save(); });
+    ed.addEventListener('paste', function (e) {
+      e.preventDefault();
+      var text = (e.clipboardData || window.clipboardData).getData('text/plain');
+      document.execCommand('insertText', false, text);
+    });
+
+    document.getElementById('bar').addEventListener('mousedown', function (e) { e.preventDefault(); });
+    document.getElementById('bar').addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-cmd]');
+      if (!btn) return;
+      ed.focus();
+      document.execCommand(btn.getAttribute('data-cmd'), false, btn.getAttribute('data-arg') || null);
+      save();
+    });
+    document.getElementById('color').addEventListener('input', function (e) {
+      ed.focus();
+      document.execCommand('foreColor', false, e.target.value);
+      save();
+    });
+  });
+})();
+</script>
+</body>
+</html>

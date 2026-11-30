@@ -65,7 +65,7 @@ if exist "!ROOT!\tables\mode_1\frontend\.env" (
     echo VITE_BASE_PATH=/vtt/room1/
     echo VITE_API_PATH=backend/api.php
     echo VITE_LANGUAGE=en
-    echo VITE_ENABLE_L5R=!ENABLE_L5R!
+    echo VITE_ENABLE_L5R=true
 ) > "!ROOT!\tables\mode_1\frontend\.env"
 
 cd /d "!ROOT!\tables\mode_1\frontend"
@@ -186,7 +186,8 @@ echo     Haslo MG:         %GM_PASSWORD%
 echo     Sciezka bazowa:   %BASE_PATH%
     echo     Jezyk:            %LANGUAGE%
     echo     Szablon kolorow:  %COLOR_TEMPLATE%
-    echo     L5R wlaczone:     %ENABLE_L5R%
+    echo     L5R w .env:       %ENABLE_L5R%
+    echo     L5R w paczce JS:  true
 echo.
 echo   Kolejne kroki:
 echo   1. Wgraj zawartosc folderu 'build\mode_1' na serwer

@@ -70,7 +70,7 @@ if exist "!ROOT!\tables\mode_1\frontend\.env" (
     echo VITE_BASE_PATH=/vtt/room1/
     echo VITE_API_PATH=backend/api.php
     echo VITE_LANGUAGE=en
-    echo VITE_ENABLE_L5R=!ENABLE_L5R!
+    echo VITE_ENABLE_L5R=true
 ) > "!ROOT!\tables\mode_1\frontend\.env"
 
 cd /d "!ROOT!\tables\mode_1\frontend"
@@ -191,7 +191,8 @@ echo     GM password:     %GM_PASSWORD%
 echo     Base path:       %BASE_PATH%
     echo     Language:        %LANGUAGE%
     echo     Color template:  %COLOR_TEMPLATE%
-    echo     L5R enabled:     %ENABLE_L5R%
+    echo     L5R runtime .env: %ENABLE_L5R%
+    echo     L5R in JS bundle: true
 echo.
 echo   Next steps:
 echo   1. Upload contents of 'build\mode_1' folder to server

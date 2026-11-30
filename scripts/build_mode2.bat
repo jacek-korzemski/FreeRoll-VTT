@@ -1,5 +1,5 @@
 @echo off
-REM FreeRoll mode_2 - build (tables\mode_2 -> build\mode_2). Bez Table Managera i bez VERSION.
+REM FreeRoll mode_2 - build (tables\mode_2 -> build\mode_2, potem current-source\mode_2).
 setlocal enabledelayedexpansion
 chcp 65001 >nul 2>nul
 
@@ -54,12 +54,16 @@ mkdir "!OUT!\files"
 mkdir "!OUT!\files\widgets"
 mkdir "!OUT!\files\templates"
 
-set "L5R=false"
-if exist "!ROOT!\.env" (
-    for /f "usebackq tokens=1,* delims==" %%A in (`findstr /B /C:"VTT_ENABLE_L5R=" "!ROOT!\.env"`) do set "L5R=%%B"
-)
-if not defined NO_PAUSE (
-    set /p "L5R=Enable L5R dice? true/false [!L5R!]: "
+if defined BUILD_ENABLE_L5R (
+    set "L5R=!BUILD_ENABLE_L5R!"
+) else (
+    set "L5R=false"
+    if exist "!ROOT!\.env" (
+        for /f "usebackq tokens=1,* delims==" %%A in (`findstr /B /C:"VTT_ENABLE_L5R=" "!ROOT!\.env"`) do set "L5R=%%B"
+    )
+    if not defined NO_PAUSE (
+        set /p "L5R=Enable L5R dice? true/false [!L5R!]: "
+    )
 )
 if /i "!L5R!"=="true" (set "L5R=true") else if "!L5R!"=="1" (set "L5R=true") else (set "L5R=false")
 
@@ -111,7 +115,14 @@ echo   Package: build\mode_2
 echo   1. Edit build\mode_2\.env (passwords, language)
 echo   2. Upload the CONTENTS of build\mode_2 to your server (PHP 7.4+)
 echo   3. data\ and files\ must be writable by the web server
+echo   Table Manager package: current-source\mode_2 always keeps widgets\l5r
 echo.
+
+call "%~dp0sync-current-source-mode2.inc.bat"
+if !errorlevel! neq 0 (
+    call :maybe_pause
+    exit /b 1
+)
 
 call :maybe_pause
 exit /b 0

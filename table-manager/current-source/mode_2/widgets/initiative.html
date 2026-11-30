@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Initiative</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Inicjatywa", "size": [3, 5], "exports": ["items", "round"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .top { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+  .round-pill { font-weight: 700; font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); white-space: nowrap; }
+  .top .spacer { flex: 1; }
+  .btn-primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.1); background: var(--accent); }
+  .bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border); background: rgba(255,255,255,.02); flex-wrap: wrap; }
+  .bar button { font-size: 12px; padding: 3px 8px; }
+  .sort-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+  .list { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 5px; position: relative; }
+  .empty { margin: auto; text-align: center; color: var(--dim); padding: 24px 12px; font-size: 13px; }
+  .row {
+    display: flex; align-items: center; gap: 6px; padding: 6px 8px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    transition: transform .12s, border-color .12s, background .12s;
+    user-select: none;
+  }
+  .row.is-active { border-color: var(--accent); background: rgba(233, 69, 96, 0.14); box-shadow: inset 3px 0 0 var(--accent); }
+  .row.is-dragging { opacity: 0.45; }
+  .row.drop-before { box-shadow: inset 0 3px 0 var(--accent); }
+  .row.drop-after { box-shadow: inset 0 -3px 0 var(--accent); }
+  .drag-handle { cursor: grab; color: var(--dim); padding: 2px 4px; font-size: 14px; line-height: 1; touch-action: none; }
+  .drag-handle:active { cursor: grabbing; }
+  .turn-badge { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); padding: 1px 5px; border: 1px solid var(--accent); border-radius: 4px; flex: 0 0 auto; }
+  .row-name { flex: 1 1 80px; width: 60px; min-width: 50px; font-weight: 600; background: transparent; border-color: transparent; padding: 2px 4px; text-overflow: ellipsis; }
+  .row-name:focus { background: var(--bg); border-color: var(--accent); outline: none; }
+  .row-val { width: 54px; text-align: center; font-weight: 800; font-size: 14px; padding: 2px 4px; background: var(--panel2); }
+  .row-val:focus { border-color: var(--accent); outline: none; }
+  .row-del { background: transparent; border-color: transparent; color: var(--dim); padding: 2px 6px; font-size: 13px; }
+  .row-del:hover:not(:disabled) { color: var(--danger); background: transparent; border-color: transparent; }
+  .add-form { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); background: var(--panel); }
+  .add-form input[name="name"] { flex: 1; min-width: 0; }
+  .add-form input[name="val"] { width: 64px; text-align: center; }
+  .foot { display: flex; gap: 6px; padding: 8px 10px; border-top: 1px solid var(--border); background: var(--panel); }
+  .foot .next-btn { flex: 1; padding: 7px 12px; font-size: 13px; }
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: grid; place-items: center; padding: 12px; z-index: 50; }
+  .modal { width: 100%; max-width: 340px; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.6); }
+  .modal h3 { margin: 0; font-size: 15px; display: flex; align-items: center; justify-content: space-between; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+  .die-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+  .die-btn { flex: 1 0 42px; font-size: 12px; font-weight: 700; padding: 5px 4px; }
+  .die-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .mod-row { display: flex; gap: 4px; align-items: center; }
+  .mod-row button { width: 32px; padding: 4px; }
+  .mod-row input { flex: 1; text-align: center; font-weight: 700; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-size: 11px; padding: 2px 7px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); cursor: pointer; }
+  .chip:hover { border-color: var(--accent); }
+  .modal-actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .err { color: var(--danger); font-size: 12px; }
+  .readonly-note { font-size: 11px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div id="app" style="display:flex;flex-direction:column;height:100%;"></div>
+<script>
+(function () {
+  var DICE = ['1d4', '1d6', '1d8', '1d10', '1d12', '1d20', '1d100', '2d6'];
+  var STR = {
+    pl: {
+      round: 'Runda',
+      rollInit: 'Rzuć na inicjatywę',
+      nextTurn: 'Następna tura',
+      prevTurn: 'Cofnij',
+      sortDesc: '↓ Malejąco',
+      sortAsc: '↑ Rosnąco',
+      clear: 'Wyczyść',
+      empty: 'Brak uczestników. Rzuć na inicjatywę lub dodaj ręcznie.',
+      active: 'Tura',
+      addName: 'Postać / NPC',
+      addVal: 'Wartość',
+      addBtn: '+ Dodaj',
+      modalTitle: 'Rzut na inicjatywę',
+      charName: 'Nazwa postaci / gracza',
+      fromSheets: 'Z kart postaci',
+      dieLabel: 'Kość / formuła',
+      customFormula: 'Własna formuła (np. 2d6)',
+      modLabel: 'Modyfikator',
+      rollGo: 'Rzuć',
+      rolling: 'Rzucam...',
+      cancel: 'Anuluj',
+      unnamed: 'Bez nazwy',
+      resetConfirm: 'Wyczyścić całą listę inicjatywy?',
+      locked: 'Widok zablokowany przez MG',
+      initLabel: 'Inicjatywa'
+    },
+    en: {
+      round: 'Round',
+      rollInit: 'Roll initiative',
+      nextTurn: 'Next turn',
+      prevTurn: 'Back',
+      sortDesc: '↓ High–Low',
+      sortAsc: '↑ Low–High',
+      clear: 'Clear',
+      empty: 'No combatants yet. Roll initiative or add manually.',
+      active: 'Turn',
+      addName: 'Character / NPC',
+      addVal: 'Value',
+      addBtn: '+ Add',
+      modalTitle: 'Initiative roll',
+      charName: 'Character / player name',
+      fromSheets: 'From character sheets',
+      dieLabel: 'Die / formula',
+      customFormula: 'Custom formula (e.g. 2d6)',
+      modLabel: 'Modifier',
+      rollGo: 'Roll',
+      rolling: 'Rolling...',
+      cancel: 'Cancel',
+      unnamed: 'Unnamed',
+      resetConfirm: 'Clear the entire initiative tracker?',
+      locked: 'Locked by GM',
+      initLabel: 'Initiative'
+    }
+  };
+
+  var modalOpen = false;
+  var modalName = '';
+  var modalDie = '1d20';
+  var modalCustom = '';
+  var modalMod = 0;
+  var modalBusy = false;
+  var modalErr = '';
+  var sheetChars = [];
+  var dragState = null;
+
+  function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function uid() { return 'i_' + Math.random().toString(36).slice(2, 9); }
+  function items() { return Array.isArray(VTT.state.get('items')) ? VTT.state.get('items') : []; }
+  function round() { return Math.max(1, parseInt(VTT.state.get('round', 1), 10) || 1); }
+  function turnOffset() { return Math.max(0, parseInt(VTT.state.get('turnOffset', 0), 10) || 0); }
+  function sortDir() { return VTT.state.get('sortDir', 'desc'); }
+
+  function loadSheetChars() {
+    return VTT.widgets().then(function (list) {
+      var sheets = (list || []).filter(function (w) { return w.src && w.src.indexOf('sheet.html') >= 0 && w.exports && w.exports.length; });
+      return Promise.all(sheets.map(function (w) {
+        return VTT.read(w.alias || w.id, '*').then(function (d) {
+          if (!d || typeof d !== 'object') return null;
+          var name = d.name || d.character_name || w.title || '';
+          if (!name) return null;
+          var mod = 0;
+          if (d.initiative !== undefined && d.initiative !== '') mod = parseInt(d.initiative, 10) || 0;
+          else if (d.dex_mod !== undefined && d.dex_mod !== '') mod = parseInt(d.dex_mod, 10) || 0;
+          else if (d.agi !== undefined && d.agi !== '') mod = parseInt(d.agi, 10) || 0;
+          return { name: String(name), mod: mod };
+        }).catch(function () { return null; });
+      }));
+    }).then(function (arr) {
+      sheetChars = (arr || []).filter(Boolean);
+    }).catch(function () { sheetChars = []; });
+  }
+
+  function sortList(list, dir) {
+    var arr = list.slice();
+    arr.sort(function (a, b) {
+      var diff = (Number(b.val) || 0) - (Number(a.val) || 0);
+      return dir === 'asc' ? -diff : diff;
+    });
+    return arr;
+  }
+
+  function insertEntry(entry) {
+    var cur = items();
+    var dir = sortDir();
+    var next = cur.concat([entry]);
+    if (dir === 'desc' || dir === 'asc') next = sortList(next, dir);
+    VTT.state.set({ items: next });
+  }
+
+  function nextTurn() {
+    var cur = items();
+    if (!cur.length) return;
+    var rotated = cur.slice(1).concat([cur[0]]);
+    var off = turnOffset() + 1;
+    var rnd = round();
+    if (off >= cur.length) {
+      off = 0;
+      rnd += 1;
+    }
+    VTT.state.set({ items: rotated, turnOffset: off, round: rnd });
+  }
+
+  function prevTurn() {
+    var cur = items();
+    if (!cur.length) return;
+    var rotated = [cur[cur.length - 1]].concat(cur.slice(0, -1));
+    var off = turnOffset() - 1;
+    var rnd = round();
+    if (off < 0) {
+      off = cur.length - 1;
+      if (rnd > 1) rnd -= 1;
+    }
+    VTT.state.set({ items: rotated, turnOffset: off, round: rnd });
+  }
+
+  function render() {
+    var t = L();
+    var cur = items();
+    var rnd = round();
+    var dir = sortDir();
+    var ed = VTT.canEdit;
+
+    var listHtml = cur.length ? cur.map(function (it, idx) {
+      var isActive = idx === 0;
+      return '<div class="row' + (isActive ? ' is-active' : '') + '" data-idx="' + idx + '" data-id="' + esc(it.id) + '">' +
+        (ed ? '<span class="drag-handle" title="Drag">&#8942;&#8942;</span>' : '') +
+        (isActive ? '<span class="turn-badge">' + esc(t.active) + '</span>' : '') +
+        '<input type="text" class="row-name" data-edit-name="' + esc(it.id) + '" value="' + esc(it.name) + '"' + (ed ? '' : ' disabled') + '>' +
+        '<input type="number" class="row-val" data-edit-val="' + esc(it.id) + '" value="' + esc(it.val) + '"' + (ed ? '' : ' disabled') + '>' +
+        (ed ? '<button type="button" class="row-del" data-del="' + esc(it.id) + '" title="Delete">&#10005;</button>' : '') +
+        '</div>';
+    }).join('') : '<div class="empty">' + esc(t.empty) + '</div>';
+
+    var modalHtml = '';
+    if (modalOpen) {
+      var chipsHtml = sheetChars.length ? '<div class="field"><label>' + esc(t.fromSheets) + '</label><div class="chips">' +
+        sheetChars.map(function (c, i) {
+          return '<button type="button" class="chip" data-pick-char="' + i + '">' + esc(c.name) + (c.mod ? ' (' + (c.mod > 0 ? '+' : '') + c.mod + ')' : '') + '</button>';
+        }).join('') + '</div></div>' : '';
+      modalHtml = '<div class="modal-bg" id="modal-bg"><div class="modal" role="dialog" aria-modal="true">' +
+        '<h3><span>&#9876; ' + esc(t.modalTitle) + '</span><button type="button" id="m-close">&#10005;</button></h3>' +
+        chipsHtml +
+        '<div class="field"><label>' + esc(t.charName) + '</label><input id="m-name" maxlength="40" value="' + esc(modalName) + '" placeholder="' + esc(t.addName) + '"></div>' +
+        '<div class="field"><label>' + esc(t.dieLabel) + '</label><div class="die-grid">' +
+        DICE.map(function (d) {
+          return '<button type="button" class="die-btn' + (!modalCustom && modalDie === d ? ' active' : '') + '" data-die="' + d + '">' + d + '</button>';
+        }).join('') + '</div><input id="m-custom" placeholder="' + esc(t.customFormula) + '" value="' + esc(modalCustom) + '"></div>' +
+        '<div class="field"><label>' + esc(t.modLabel) + '</label><div class="mod-row">' +
+        '<button type="button" data-mmod="-1">&#8722;</button>' +
+        '<input id="m-mod" type="number" value="' + modalMod + '">' +
+        '<button type="button" data-mmod="1">+</button></div></div>' +
+        (modalErr ? '<div class="err">' + esc(modalErr) + '</div>' : '') +
+        '<div class="modal-actions">' +
+        '<button type="button" id="m-cancel">' + esc(t.cancel) + '</button>' +
+        '<button type="button" class="btn-primary" id="m-go"' + (modalBusy ? ' disabled' : '') + '>' + esc(modalBusy ? t.rolling : '&#127922; ' + t.rollGo) + '</button>' +
+        '</div></div></div>';
+    }
+
+    document.getElementById('app').innerHTML =
+      '<div class="top">' +
+        '<span class="round-pill">' + esc(t.round) + ' ' + rnd + '</span>' +
+        '<span class="spacer"></span>' +
+        '<button type="button" class="btn-primary" id="btn-roll"' + (ed ? '' : ' disabled') + '>&#127922; ' + esc(t.rollInit) + '</button>' +
+      '</div>' +
+      '<div class="bar">' +
+        '<button type="button" class="sort-btn' + (dir === 'desc' ? ' active' : '') + '" id="sort-desc"' + (ed && cur.length > 1 ? '' : ' disabled') + '>' + esc(t.sortDesc) + '</button>' +
+        '<button type="button" class="sort-btn' + (dir === 'asc' ? ' active' : '') + '" id="sort-asc"' + (ed && cur.length > 1 ? '' : ' disabled') + '>' + esc(t.sortAsc) + '</button>' +
+        '<span class="spacer"></span>' +
+        (ed ? '<button type="button" id="btn-clear"' + (cur.length ? '' : ' disabled') + '>' + esc(t.clear) + '</button>' : '<span class="readonly-note">' + esc(t.locked) + '</span>') +
+      '</div>' +
+      '<div class="list" id="init-list">' + listHtml + '</div>' +
+      (ed ? '<form class="add-form" id="add-form"><input name="name" maxlength="40" placeholder="' + esc(t.addName) + '"><input name="val" type="number" step="any" placeholder="0" value="0"><button type="submit">' + esc(t.addBtn) + '</button></form>' : '') +
+      '<div class="foot">' +
+        '<button type="button" id="btn-prev"' + (ed && cur.length > 1 ? '' : ' disabled') + '>&#8634; ' + esc(t.prevTurn) + '</button>' +
+        '<button type="button" class="btn-primary next-btn" id="btn-next"' + (ed && cur.length ? '' : ' disabled') + '>' + esc(t.nextTurn) + ' &#9654;</button>' +
+      '</div>' +
+      modalHtml;
+
+    bind();
+  }
+
+  function bind() {
+    var t = L();
+    var btnRoll = document.getElementById('btn-roll');
+    if (btnRoll) btnRoll.addEventListener('click', function () {
+      modalOpen = true;
+      modalErr = '';
+      if (!modalName) modalName = (VTT.me && VTT.me.name) || '';
+      loadSheetChars().then(render);
+      render();
+    });
+    var sortDesc = document.getElementById('sort-desc');
+    if (sortDesc) sortDesc.addEventListener('click', function () {
+      VTT.state.set({ items: sortList(items(), 'desc'), sortDir: 'desc', turnOffset: 0 });
+    });
+    var sortAsc = document.getElementById('sort-asc');
+    if (sortAsc) sortAsc.addEventListener('click', function () {
+      VTT.state.set({ items: sortList(items(), 'asc'), sortDir: 'asc', turnOffset: 0 });
+    });
+    var btnClear = document.getElementById('btn-clear');
+    if (btnClear) btnClear.addEventListener('click', function () {
+      if (confirm(t.resetConfirm)) VTT.state.set({ items: [], round: 1, turnOffset: 0 });
+    });
+    var btnNext = document.getElementById('btn-next');
+    if (btnNext) btnNext.addEventListener('click', nextTurn);
+    var btnPrev = document.getElementById('btn-prev');
+    if (btnPrev) btnPrev.addEventListener('click', prevTurn);
+
+    var addForm = document.getElementById('add-form');
+    if (addForm) addForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var name = addForm.name.value.trim() || t.unnamed;
+      var val = Number(addForm.val.value) || 0;
+      insertEntry({ id: uid(), name: name, val: val });
+      addForm.name.value = '';
+      addForm.name.focus();
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-edit-name]'), function (inp) {
+      inp.addEventListener('change', function () {
+        var id = inp.getAttribute('data-edit-name');
+        var v = inp.value.trim() || t.unnamed;
+        VTT.state.set('items', items().map(function (it) { return it.id === id ? Object.assign({}, it, { name: v }) : it; }));
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-edit-val]'), function (inp) {
+      inp.addEventListener('change', function () {
+        var id = inp.getAttribute('data-edit-val');
+        var v = Number(inp.value) || 0;
+        VTT.state.set('items', items().map(function (it) { return it.id === id ? Object.assign({}, it, { val: v }) : it; }));
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-del]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.getAttribute('data-del');
+        var next = items().filter(function (it) { return it.id !== id; });
+        var off = next.length ? Math.min(turnOffset(), next.length - 1) : 0;
+        VTT.state.set({ items: next, turnOffset: off });
+      });
+    });
+
+    // Drag & drop reorder via pointer events
+    Array.prototype.forEach.call(document.querySelectorAll('.drag-handle'), function (handle) {
+      handle.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        var row = handle.closest('.row');
+        if (!row) return;
+        var fromIdx = Number(row.getAttribute('data-idx'));
+        row.classList.add('is-dragging');
+        dragState = { fromIdx: fromIdx, toIdx: fromIdx, before: true };
+        var listEl = document.getElementById('init-list');
+
+        function clearMarks() {
+          Array.prototype.forEach.call(listEl.querySelectorAll('.row'), function (r) {
+            r.classList.remove('drop-before', 'drop-after');
+          });
+        }
+        function onMove(ev) {
+          clearMarks();
+          var rows = Array.prototype.slice.call(listEl.querySelectorAll('.row'));
+          var targetIdx = fromIdx;
+          var before = true;
+          for (var i = 0; i < rows.length; i++) {
+            var rect = rows[i].getBoundingClientRect();
+            if (ev.clientY < rect.top + rect.height / 2) {
+              targetIdx = i;
+              before = true;
+              break;
+            }
+            targetIdx = i;
+            before = false;
+          }
+          dragState.toIdx = targetIdx;
+          dragState.before = before;
+          if (rows[targetIdx]) rows[targetIdx].classList.add(before ? 'drop-before' : 'drop-after');
+        }
+        function onUp() {
+          window.removeEventListener('pointermove', onMove, true);
+          window.removeEventListener('pointerup', onUp, true);
+          window.removeEventListener('pointercancel', onUp, true);
+          row.classList.remove('is-dragging');
+          clearMarks();
+          var st = dragState;
+          dragState = null;
+          if (!st) return;
+          var arr = items().slice();
+          var insertAt = st.before ? st.toIdx : st.toIdx + 1;
+          if (insertAt === st.fromIdx || insertAt === st.fromIdx + 1) return;
+          var moved = arr.splice(st.fromIdx, 1)[0];
+          if (insertAt > st.fromIdx) insertAt -= 1;
+          arr.splice(insertAt, 0, moved);
+          VTT.state.set({ items: arr, sortDir: 'manual' });
+        }
+        window.addEventListener('pointermove', onMove, true);
+        window.addEventListener('pointerup', onUp, true);
+        window.addEventListener('pointercancel', onUp, true);
+      });
+    });
+
+    if (modalOpen) {
+      var close = function () { if (!modalBusy) { modalOpen = false; render(); } };
+      document.getElementById('m-close').addEventListener('click', close);
+      document.getElementById('m-cancel').addEventListener('click', close);
+      document.getElementById('modal-bg').addEventListener('click', function (e) { if (e.target.id === 'modal-bg') close(); });
+      var mn = document.getElementById('m-name');
+      mn.addEventListener('input', function () { modalName = mn.value; });
+      var mc = document.getElementById('m-custom');
+      mc.addEventListener('input', function () {
+        modalCustom = mc.value.trim();
+        Array.prototype.forEach.call(document.querySelectorAll('.die-btn'), function (b) { b.classList.remove('active'); });
+      });
+      var mm = document.getElementById('m-mod');
+      mm.addEventListener('input', function () { modalMod = parseInt(mm.value, 10) || 0; });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-mmod]'), function (b) {
+        b.addEventListener('click', function () {
+          modalMod += Number(b.getAttribute('data-mmod'));
+          mm.value = modalMod;
+        });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.die-btn'), function (b) {
+        b.addEventListener('click', function () {
+          modalDie = b.getAttribute('data-die');
+          modalCustom = '';
+          mc.value = '';
+          Array.prototype.forEach.call(document.querySelectorAll('.die-btn'), function (x) { x.classList.toggle('active', x === b); });
+        });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-pick-char]'), function (b) {
+        b.addEventListener('click', function () {
+          var c = sheetChars[Number(b.getAttribute('data-pick-char'))];
+          if (!c) return;
+          modalName = c.name;
+          modalMod = c.mod || 0;
+          mn.value = modalName;
+          mm.value = modalMod;
+        });
+      });
+      document.getElementById('m-go').addEventListener('click', function () {
+        if (modalBusy) return;
+        var base = (modalCustom || modalDie || '1d20').replace(/\s+/g, '');
+        var mod = parseInt(mm.value, 10) || 0;
+        var formula = base + (mod ? (mod > 0 ? '+' : '') + mod : '');
+        var who = (mn.value || '').trim() || (VTT.me && VTT.me.name) || t.unnamed;
+        modalBusy = true;
+        modalErr = '';
+        render();
+        VTT.roll(formula, { name: who, label: t.initLabel }).then(function (res) {
+          modalBusy = false;
+          modalOpen = false;
+          var total = res && res.total != null ? Number(res.total) : 0;
+          VTT.emit('initiative:roll', { name: who, formula: formula, total: total });
+          insertEntry({ id: uid(), name: who, val: total });
+          render();
+        }).catch(function (err) {
+          modalBusy = false;
+          modalErr = err && err.message ? err.message : 'Roll failed';
+          render();
+        });
+      });
+    }
+  }
+
+  VTT.ready(function () {
+    render();
+    VTT.state.onChange(function () { if (!dragState) render(); });
+    VTT.onPermission(render);
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Party Monitor</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Podgląd drużyny", "size": [4, 2], "singleton": true }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .strip-wrap {
+    flex: 1; min-height: 0; min-width: 0;
+    display: flex; flex-wrap: wrap; align-items: stretch; align-content: flex-start;
+    gap: 6px; padding: 5px 8px; overflow-x: hidden; overflow-y: auto;
+  }
+  .empty { margin: auto; color: var(--dim); font-size: 13px; text-align: center; padding: 0 16px; }
+  .member {
+    flex: 1 1 168px; min-width: min(168px, 100%); max-width: 100%; box-sizing: border-box;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 7px;
+    padding: 5px 9px; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+  }
+  .member.is-down { border-color: var(--danger); background: rgba(239,68,68,.1); }
+  .m-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+  .m-nick { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-pp { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); color: var(--dim); white-space: nowrap; flex: 0 0 auto; }
+  .m-pp b { color: var(--text); }
+  .m-hp-row { display: flex; align-items: center; gap: 6px; }
+  .hp-bar { flex: 1; height: 7px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .hp-fill { height: 100%; border-radius: 999px; transition: width .2s, background .2s; }
+  .hp-txt { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .m-status { font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .m-status.has { color: #fbbf24; font-weight: 600; }
+  .cfg-btn { flex: 0 0 auto; align-self: flex-start; padding: 5px 7px; font-size: 13px; background: var(--panel); }
+  .drawer { position: fixed; inset: 0; background: var(--bg); z-index: 30; display: flex; flex-direction: column; overflow: hidden; }
+  .d-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--panel); font-weight: 700; }
+  .d-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+  .d-row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; flex-wrap: wrap; }
+  .d-row input[type="text"], .d-row input[type="number"] { padding: 2px 5px; font-size: 12px; }
+  .btn-accent { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app" style="display:flex;flex-direction:column;height:100%;"></div>
+<script>
+(function () {
+  var STR = {
+    pl: {
+      empty: 'Dodaj karty postaci na pulpit — podgląd drużyny zsynchronizuje się automatycznie.',
+      pp: 'PP',
+      ppTitle: 'Pasywna Percepcja',
+      okStatus: 'Sprawny',
+      downStatus: 'Nieprzytomny / 0 PŻ',
+      cfgTitle: 'Konfiguracja podglądu drużyny',
+      close: 'Zamknij',
+      sheets: 'Wykryte karty postaci',
+      manual: 'Ręczne wpisy (poza kartami)',
+      addManual: '+ Dodaj gracza ręcznie',
+      nickPh: 'Nick / Postać',
+      hpCur: 'PŻ',
+      hpMax: 'Maks PŻ',
+      ppPh: 'PP',
+      statPh: 'Stan',
+      showChk: 'Pokaż',
+      infected: 'Zakażony',
+      starving: 'Wygłodzony',
+      dizzy: 'Oszołomiony',
+      deprived: 'Wyczerpany',
+      exhaustion: 'Wyczerpanie'
+    },
+    en: {
+      empty: 'Place character sheets on the desktop — party stats sync automatically.',
+      pp: 'PP',
+      ppTitle: 'Passive Perception',
+      okStatus: 'Healthy',
+      downStatus: 'Down / 0 HP',
+      cfgTitle: 'Party Monitor Settings',
+      close: 'Close',
+      sheets: 'Detected character sheets',
+      manual: 'Manual entries (non-sheet)',
+      addManual: '+ Add manual entry',
+      nickPh: 'Nick / Name',
+      hpCur: 'HP',
+      hpMax: 'Max HP',
+      ppPh: 'PP',
+      statPh: 'Status',
+      showChk: 'Show',
+      infected: 'Infected',
+      starving: 'Starving',
+      dizzy: 'Dizzy',
+      deprived: 'Deprived',
+      exhaustion: 'Exhaustion'
+    }
+  };
+
+  var sheetsList = [];
+  var sheetData = {}; // widgetId -> object
+  var unwatchers = {};
+  var cfgOpen = false;
+
+  function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
+  function isGm() { return VTT.me && VTT.me.role === 'gm'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function uid() { return 'm_' + Math.random().toString(36).slice(2, 8); }
+  function hiddenMap() { var m = VTT.state.get('hidden'); return m && typeof m === 'object' ? m : {}; }
+  function overridesMap() { var m = VTT.state.get('overrides'); return m && typeof m === 'object' ? m : {}; }
+  function manualList() { var a = VTT.state.get('manual'); return Array.isArray(a) ? a : []; }
+  function truthy(v) { return v === true || v === 'on' || v === 'true' || v === 1 || v === '1'; }
+  function num(v) {
+    if (v === '' || v === null || v === undefined) return null;
+    var n = Number(String(v).replace(',', '.'));
+    return isNaN(n) ? null : n;
+  }
+
+  function extractFromSheet(w, d, ov) {
+    d = d || {};
+    ov = ov || {};
+    var t = L();
+    var nick = ov.nick || d.name || d.character_name || d.player_name || w.title || w.alias || 'Postać';
+
+    // HP detection across templates (D&D 5e, Mork Borg, Cairn, Shadowdark, L5R)
+    var cur = num(d.hp_current);
+    var max = num(d.hp_max);
+    var temp = num(d.hp_temp);
+    if (cur === null) cur = num(d.hp_cur);
+    if (cur === null && num(d.hp) !== null) { cur = num(d.hp); if (max === null) max = cur; }
+    if (cur === null && num(d.endurance_max) !== null) {
+      max = num(d.endurance_max);
+      var fat = num(d.fatigue) || 0;
+      cur = Math.max(0, max - fat);
+    } else if (cur === null && num(d.endurance) !== null) {
+      cur = num(d.endurance);
+      if (max === null) max = cur;
+    }
+
+    // Passive Perception detection
+    var pp = ov.pp !== undefined && ov.pp !== '' ? ov.pp : null;
+    if (pp === null && num(d.passive_perception) !== null) pp = num(d.passive_perception);
+    if (pp === null && num(d.skill_perception) !== null) {
+      pp = 10 + num(d.skill_perception);
+    } else if (pp === null && num(d.wis_mod) !== null) {
+      var prof = truthy(d.skill_perception_prof) ? (num(d.prof) || 0) : 0;
+      pp = 10 + num(d.wis_mod) + prof;
+    } else if (pp === null && num(d.vigilance) !== null) {
+      pp = num(d.vigilance);
+    } else if (pp === null && num(d.pre) !== null) {
+      pp = 10 + num(d.pre);
+    }
+
+    // Status / Conditions detection
+    var flags = [];
+    if (d.conditions && String(d.conditions).trim()) flags.push(String(d.conditions).trim());
+    if (d.status && String(d.status).trim()) flags.push(String(d.status).trim());
+    if (truthy(d.infected)) flags.push(t.infected);
+    if (truthy(d.starving)) flags.push(t.starving);
+    if (truthy(d.dizzy)) flags.push(t.dizzy);
+    if (truthy(d.deprived)) flags.push(t.deprived);
+    var exLvl = 0;
+    for (var i = 1; i <= 6; i++) { if (truthy(d['exhaustion_' + i])) exLvl = i; }
+    if (exLvl > 0) flags.push(t.exhaustion + ' ' + exLvl);
+    if (ov.status && String(ov.status).trim()) flags.unshift(String(ov.status).trim());
+
+    return {
+      id: w.id,
+      nick: String(nick),
+      cur: cur,
+      max: max,
+      temp: temp,
+      pp: pp,
+      status: flags.join(', '),
+      isSheet: true
+    };
+  }
+
+  function syncWatchers(widgets) {
+    var sheets = (widgets || []).filter(function (w) {
+      if (VTT.widget && w.id === VTT.widget.id) return false;
+      var hasWildcard = w.exports && w.exports.indexOf('*') >= 0;
+      var isSheetSrc = w.src && w.src.indexOf('sheet.html') >= 0;
+      return isSheetSrc || (hasWildcard && !w.src);
+    });
+    sheetsList = sheets;
+    var activeIds = {};
+    sheets.forEach(function (w) {
+      activeIds[w.id] = true;
+      if (!unwatchers[w.id]) {
+        unwatchers[w.id] = VTT.watch(w.id, '*', function (val) {
+          sheetData[w.id] = val || {};
+          render();
+        });
+      }
+    });
+    Object.keys(unwatchers).forEach(function (id) {
+      if (!activeIds[id]) {
+        try { unwatchers[id](); } catch (e) {}
+        delete unwatchers[id];
+        delete sheetData[id];
+      }
+    });
+    render();
+  }
+
+  function hpColor(pct) {
+    if (pct <= 0) return 'var(--danger)';
+    if (pct <= 25) return '#ef4444';
+    if (pct <= 55) return '#f59e0b';
+    return 'var(--ok)';
+  }
+
+  function renderMember(m, t) {
+    var hasHp = m.cur !== null;
+    var maxV = m.max !== null && m.max > 0 ? m.max : (m.cur !== null && m.cur > 0 ? m.cur : 1);
+    var pct = hasHp ? Math.max(0, Math.min(100, Math.round((m.cur / maxV) * 100))) : 0;
+    var down = hasHp && m.cur <= 0;
+    var hpText = hasHp ? (m.cur + (m.max !== null ? ' / ' + m.max : '') + (m.temp ? ' (+' + m.temp + ')' : '')) : '—';
+    var statusTxt = m.status || (down ? t.downStatus : t.okStatus);
+    var hasCustomStatus = !!(m.status || down);
+
+    return '<div class="member' + (down ? ' is-down' : '') + '">' +
+      '<div class="m-head">' +
+        '<span class="m-nick" title="' + esc(m.nick) + '">' + esc(m.nick) + '</span>' +
+        '<span class="m-pp" title="' + esc(t.ppTitle) + '">' + esc(t.pp) + ': <b>' + (m.pp !== null && m.pp !== '' ? esc(m.pp) : '—') + '</b></span>' +
+      '</div>' +
+      '<div class="m-hp-row">' +
+        '<div class="hp-bar"><div class="hp-fill" style="width:' + (hasHp ? pct : 0) + '%;background:' + hpColor(pct) + ';"></div></div>' +
+        '<span class="hp-txt">' + esc(hpText) + '</span>' +
+      '</div>' +
+      '<div class="m-status' + (hasCustomStatus ? ' has' : '') + '" title="' + esc(statusTxt) + '">' + esc(statusTxt) + '</div>' +
+    '</div>';
+  }
+
+  function renderCfg(t) {
+    if (!cfgOpen || !VTT.canEdit) return '';
+    var hid = hiddenMap();
+    var ovs = overridesMap();
+    var man = manualList();
+
+    var sRows = sheetsList.map(function (w) {
+      var d = sheetData[w.id] || {};
+      var ov = ovs[w.id] || {};
+      var label = d.name || d.character_name || w.title || w.alias;
+      return '<div class="d-row">' +
+        '<label><input type="checkbox" data-sh-vis="' + esc(w.id) + '"' + (!hid[w.id] ? ' checked' : '') + '> ' + esc(t.showChk) + '</label>' +
+        '<strong style="min-width:90px;">' + esc(label) + '</strong>' +
+        '<input type="text" style="flex:1;min-width:90px;" data-ov-nick="' + esc(w.id) + '" placeholder="' + esc(t.nickPh) + '" value="' + esc(ov.nick || '') + '">' +
+        '<input type="text" style="width:52px;" data-ov-pp="' + esc(w.id) + '" placeholder="' + esc(t.ppPh) + '" value="' + esc(ov.pp || '') + '">' +
+        '<input type="text" style="flex:1;min-width:90px;" data-ov-stat="' + esc(w.id) + '" placeholder="' + esc(t.statPh) + '" value="' + esc(ov.status || '') + '">' +
+      '</div>';
+    }).join('');
+
+    var mRows = man.map(function (m) {
+      return '<div class="d-row">' +
+        '<input type="text" style="flex:1;min-width:90px;" data-m-nick="' + esc(m.id) + '" placeholder="' + esc(t.nickPh) + '" value="' + esc(m.nick || '') + '">' +
+        '<input type="number" style="width:56px;" data-m-cur="' + esc(m.id) + '" placeholder="' + esc(t.hpCur) + '" value="' + (m.cur != null ? m.cur : '') + '">' +
+        '<input type="number" style="width:56px;" data-m-max="' + esc(m.id) + '" placeholder="' + esc(t.hpMax) + '" value="' + (m.max != null ? m.max : '') + '">' +
+        '<input type="text" style="width:52px;" data-m-pp="' + esc(m.id) + '" placeholder="' + esc(t.ppPh) + '" value="' + esc(m.pp != null ? m.pp : '') + '">' +
+        '<input type="text" style="flex:1;min-width:90px;" data-m-stat="' + esc(m.id) + '" placeholder="' + esc(t.statPh) + '" value="' + esc(m.status || '') + '">' +
+        '<button type="button" style="color:var(--danger);" data-m-del="' + esc(m.id) + '">✕</button>' +
+      '</div>';
+    }).join('');
+
+    return '<div class="drawer">' +
+      '<div class="d-top"><span>⚙ ' + esc(t.cfgTitle) + '</span><button type="button" id="cfg-close">' + esc(t.close) + '</button></div>' +
+      '<div class="d-body">' +
+        (sheetsList.length ? '<div style="font-size:11px;color:var(--dim);text-transform:uppercase;">' + esc(t.sheets) + '</div>' + sRows : '') +
+        '<div style="font-size:11px;color:var(--dim);text-transform:uppercase;margin-top:4px;">' + esc(t.manual) + '</div>' +
+        mRows +
+        '<div><button type="button" class="btn-accent" id="btn-add-man">' + esc(t.addManual) + '</button></div>' +
+      '</div></div>';
+  }
+
+  function render() {
+    var t = L();
+    var hid = hiddenMap();
+    var ovs = overridesMap();
+    var members = [];
+    sheetsList.forEach(function (w) {
+      if (hid[w.id]) return;
+      members.push(extractFromSheet(w, sheetData[w.id], ovs[w.id]));
+    });
+    manualList().forEach(function (m) {
+      members.push({
+        id: m.id,
+        nick: m.nick || t.nickPh,
+        cur: num(m.cur),
+        max: num(m.max),
+        temp: null,
+        pp: m.pp,
+        status: m.status || '',
+        isSheet: false
+      });
+    });
+
+    document.getElementById('app').innerHTML =
+      '<div class="strip-wrap">' +
+        (members.length ? members.map(function (m) { return renderMember(m, t); }).join('') : '<div class="empty">' + esc(t.empty) + '</div>') +
+        (VTT.canEdit ? '<button type="button" class="cfg-btn" id="btn-cfg" title="' + esc(t.cfgTitle) + '">⚙</button>' : '') +
+      '</div>' +
+      renderCfg(t);
+
+    bind();
+  }
+
+  function bind() {
+    var cfgBtn = document.getElementById('btn-cfg');
+    if (cfgBtn) cfgBtn.addEventListener('click', function () { cfgOpen = true; render(); });
+    if (!cfgOpen) return;
+
+    document.getElementById('cfg-close').addEventListener('click', function () { cfgOpen = false; render(); });
+    document.getElementById('btn-add-man').addEventListener('click', function () {
+      var next = manualList().concat([{ id: uid(), nick: L().nickPh, cur: 10, max: 10, pp: 10, status: '' }]);
+      VTT.state.set('manual', next);
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-sh-vis]'), function (chk) {
+      chk.addEventListener('change', function () {
+        var id = chk.getAttribute('data-sh-vis');
+        var hid = hiddenMap();
+        if (chk.checked) delete hid[id]; else hid[id] = true;
+        VTT.state.set('hidden', hid);
+      });
+    });
+    function bindOv(attr, field) {
+      Array.prototype.forEach.call(document.querySelectorAll('[' + attr + ']'), function (inp) {
+        inp.addEventListener('change', function () {
+          var id = inp.getAttribute(attr);
+          var ovs = overridesMap();
+          ovs[id] = Object.assign({}, ovs[id] || {});
+          ovs[id][field] = inp.value.trim();
+          VTT.state.set('overrides', ovs);
+        });
+      });
+    }
+    bindOv('data-ov-nick', 'nick');
+    bindOv('data-ov-pp', 'pp');
+    bindOv('data-ov-stat', 'status');
+
+    function bindMan(attr, field, numeric) {
+      Array.prototype.forEach.call(document.querySelectorAll('[' + attr + ']'), function (inp) {
+        inp.addEventListener('change', function () {
+          var id = inp.getAttribute(attr);
+          var next = manualList().map(function (m) {
+            if (m.id !== id) return m;
+            var patch = {};
+            patch[field] = numeric ? (inp.value === '' ? null : Number(inp.value)) : inp.value;
+            return Object.assign({}, m, patch);
+          });
+          VTT.state.set('manual', next);
+        });
+      });
+    }
+    bindMan('data-m-nick', 'nick', false);
+    bindMan('data-m-cur', 'cur', true);
+    bindMan('data-m-max', 'max', true);
+    bindMan('data-m-pp', 'pp', false);
+    bindMan('data-m-stat', 'status', false);
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-m-del]'), function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-m-del');
+        VTT.state.set('manual', manualList().filter(function (m) { return m.id !== id; }));
+      });
+    });
+  }
+
+  VTT.ready(function () {
+    VTT.widgets().then(syncWatchers);
+    VTT.onWidgets(syncWatchers);
+    VTT.state.onChange(render);
+    VTT.onPermission(render);
+  });
+})();
+</script>
+</body>
+</html>

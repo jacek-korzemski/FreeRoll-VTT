@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Safety Tools</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Karty bezpieczeństwa", "size": [3, 3], "singleton": true }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .wrap { flex: 1; min-height: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .sub { font-size: 11px; color: var(--dim); text-align: center; line-height: 1.35; }
+  .cards { display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: center; }
+  .sbtn {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
+    border: 2px solid var(--border); background: var(--panel); text-align: left; width: 100%;
+    transition: transform .1s, border-color .15s, background .15s;
+  }
+  .sbtn:active { transform: scale(.985); }
+  .sbtn .ico { width: 38px; height: 38px; border-radius: 8px; display: grid; place-items: center; font-size: 20px; font-weight: 900; flex: 0 0 38px; }
+  .sbtn .txt { flex: 1; min-width: 0; }
+  .sbtn .txt strong { display: block; font-size: 15px; }
+  .sbtn .txt small { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .sbtn.tone-x { border-color: rgba(239,68,68,.55); }
+  .sbtn.tone-x .ico { background: rgba(239,68,68,.2); color: var(--danger); }
+  .sbtn.tone-x:hover:not(:disabled) { border-color: var(--danger); background: rgba(239,68,68,.12); }
+  .sbtn.tone-slow { border-color: rgba(230,162,60,.55); }
+  .sbtn.tone-slow .ico { background: rgba(230,162,60,.2); color: #e6a23c; }
+  .sbtn.tone-slow:hover:not(:disabled) { border-color: #e6a23c; background: rgba(230,162,60,.12); }
+  .sbtn.tone-ff { border-color: rgba(56,189,248,.55); }
+  .sbtn.tone-ff .ico { background: rgba(56,189,248,.2); color: #38bdf8; }
+  .sbtn.tone-ff:hover:not(:disabled) { border-color: #38bdf8; background: rgba(56,189,248,.12); }
+  .note-row input { width: 100%; font-size: 12px; padding: 5px 8px; }
+  .gm-bar { border-top: 1px solid var(--border); padding: 8px 10px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .gm-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .gm-row select { flex: 1; font-size: 12px; }
+  .active-box { border: 1px solid var(--accent); background: rgba(233,69,96,.12); border-radius: 8px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .btn-resume { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="app" style="display:flex;flex-direction:column;height:100%;"></div>
+<script>
+(function () {
+  var STR = {
+    pl: {
+      anonNote: 'Kliknięcie jest w pełni anonimowe i delikatnie wstrzymuje akcję.',
+      xTitle: 'Karta X',
+      xDesc: 'Zatrzymajmy i zmieńmy lub pomińmy ten wątek — bez tłumaczeń.',
+      xMsg: 'Poproszono o pominięcie lub zmianę bieżącego wątku. Zróbmy krótką pauzę i przejdźmy dalej.',
+      slowTitle: 'Zwolnij',
+      slowDesc: 'Zwolnijmy tempo tej sceny lub zróbmy chwilę oddechu.',
+      slowMsg: 'Poproszono o zwolnienie tempa obecnej sceny i chwilę oddechu.',
+      ffTitle: 'Przewiń do przodu',
+      ffDesc: 'Przeskoczmy od razu do kolejnej sceny lub zakończenia.',
+      ffMsg: 'Poproszono o przewinięcie bieżącej sceny do przodu.',
+      optNote: 'Opcjonalna anonimowa notatka przed kliknięciem...',
+      audienceLbl: 'Komunikat dla:',
+      audAll: 'Wszyscy przy stole',
+      audGm: 'Tylko Mistrz Gry',
+      activePause: 'Aktywna pauza:',
+      resume: 'Wznów sesję',
+      sentOk: 'Wysłano anonimowo.'
+    },
+    en: {
+      anonNote: 'Clicking is completely anonymous and gently pauses the scene.',
+      xTitle: 'X-Card',
+      xDesc: 'Let’s pause and skip or change this content — no explanation needed.',
+      xMsg: 'Someone asked to pause and change or skip the current topic. Let’s take a breath and move on.',
+      slowTitle: 'Slow Down',
+      slowDesc: 'Let’s ease the pace or intensity of this scene.',
+      slowMsg: 'Someone asked to slow down the pace of the current scene.',
+      ffTitle: 'Fast Forward',
+      ffDesc: 'Let’s skip ahead past this scene.',
+      ffMsg: 'Someone asked to fast-forward past the current scene.',
+      optNote: 'Optional anonymous note before clicking...',
+      audienceLbl: 'Notify:',
+      audAll: 'Everyone at the table',
+      audGm: 'Game Master only',
+      activePause: 'Pause active:',
+      resume: 'Resume session',
+      sentOk: 'Sent anonymously.'
+    }
+  };
+
+  var customNote = '';
+  var flashMsg = '';
+  var busy = false;
+
+  function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
+  function isGm() { return VTT.me && VTT.me.role === 'gm'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function audience() { return VTT.state.get('audience', 'all') === 'gm' ? 'gm' : 'all'; }
+
+  function trigger(kind, tone, title, defaultMsg) {
+    if (busy) return;
+    busy = true;
+    var note = customNote.trim();
+    var text = note ? (defaultMsg + ' — "' + note + '"') : defaultMsg;
+    render();
+    VTT.banner.show({
+      kind: kind,
+      tone: tone,
+      title: title,
+      text: text,
+      pause: true,
+      audience: audience()
+    }).then(function () {
+      busy = false;
+      customNote = '';
+      flashMsg = L().sentOk;
+      render();
+      setTimeout(function () { flashMsg = ''; render(); }, 2500);
+    }).catch(function () {
+      busy = false;
+      render();
+    });
+  }
+
+  function render() {
+    var t = L();
+    var b = VTT.banner.get();
+    var aud = audience();
+    var activeBox = b ? '<div class="active-box"><span>⏸ <strong>' + esc(t.activePause) + '</strong> ' + esc(b.title) + '</span>' +
+      (isGm() ? '<button type="button" class="btn-resume" id="btn-resume">' + esc(t.resume) + '</button>' : '') +
+      '</div>' : '';
+
+    var gmHtml = isGm() ? '<div class="gm-bar"><div class="gm-row">' +
+      '<span>' + esc(t.audienceLbl) + '</span>' +
+      '<select id="sel-aud">' +
+        '<option value="all"' + (aud === 'all' ? ' selected' : '') + '>' + esc(t.audAll) + '</option>' +
+        '<option value="gm"' + (aud === 'gm' ? ' selected' : '') + '>' + esc(t.audGm) + '</option>' +
+      '</select>' +
+      '</div></div>' : '';
+
+    document.getElementById('app').innerHTML =
+      '<div class="wrap">' +
+        '<div class="sub">' + esc(flashMsg || t.anonNote) + '</div>' +
+        activeBox +
+        '<div class="cards">' +
+          '<button type="button" class="sbtn tone-x" id="btn-x"' + (busy ? ' disabled' : '') + '>' +
+            '<div class="ico">✕</div>' +
+            '<div class="txt"><strong>' + esc(t.xTitle) + '</strong><small>' + esc(t.xDesc) + '</small></div>' +
+          '</button>' +
+          '<button type="button" class="sbtn tone-slow" id="btn-slow"' + (busy ? ' disabled' : '') + '>' +
+            '<div class="ico">⏸</div>' +
+            '<div class="txt"><strong>' + esc(t.slowTitle) + '</strong><small>' + esc(t.slowDesc) + '</small></div>' +
+          '</button>' +
+          '<button type="button" class="sbtn tone-ff" id="btn-ff"' + (busy ? ' disabled' : '') + '>' +
+            '<div class="ico">⏩</div>' +
+            '<div class="txt"><strong>' + esc(t.ffTitle) + '</strong><small>' + esc(t.ffDesc) + '</small></div>' +
+          '</button>' +
+        '</div>' +
+        '<div class="note-row"><input id="opt-note" maxlength="160" placeholder="' + esc(t.optNote) + '" value="' + esc(customNote) + '"></div>' +
+      '</div>' +
+      gmHtml;
+
+    bind();
+  }
+
+  function bind() {
+    var t = L();
+    var noteInp = document.getElementById('opt-note');
+    if (noteInp) noteInp.addEventListener('input', function () { customNote = noteInp.value; });
+    document.getElementById('btn-x').addEventListener('click', function () { trigger('x', 'x', t.xTitle, t.xMsg); });
+    document.getElementById('btn-slow').addEventListener('click', function () { trigger('slow', 'slow', t.slowTitle, t.slowMsg); });
+    document.getElementById('btn-ff').addEventListener('click', function () { trigger('ff', 'ff', t.ffTitle, t.ffMsg); });
+    var res = document.getElementById('btn-resume');
+    if (res) res.addEventListener('click', function () { VTT.banner.clear(); });
+    var sel = document.getElementById('sel-aud');
+    if (sel) sel.addEventListener('change', function () { VTT.state.set('audience', sel.value); });
+  }
+
+  VTT.ready(function () {
+    render();
+    VTT.state.onChange(render);
+    VTT.banner.onChange(render);
+    VTT.onPermission(render);
+  });
+})();
+</script>
+</body>
+</html>

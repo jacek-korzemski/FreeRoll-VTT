@@ -160,6 +160,18 @@ function vtt2IsGlobalRel($path)
     return $path === 'global' || strpos($path, 'global/') === 0;
 }
 
+/** Jak mode_1: ukośniki w jedną stronę, na Windowsie bez znaczenia wielkości liter. */
+function vtt2PathsInside($root, $path)
+{
+    $root = rtrim(str_replace('\\', '/', (string)$root), '/');
+    $path = rtrim(str_replace('\\', '/', (string)$path), '/');
+    if (DIRECTORY_SEPARATOR === '\\') {
+        $root = strtolower($root);
+        $path = strtolower($path);
+    }
+    return $path === $root || strpos($path, $root . '/') === 0;
+}
+
 /**
  * @param array<string, string>|null $env
  * @return string|null Absolutna ścieżka pliku obrazka albo null.
@@ -196,8 +208,7 @@ function vtt2ResolveGlobalFile($relative, $env = null)
     if ($real === false || !is_file($real)) {
         return null;
     }
-    $prefix = rtrim($root, '/\\') . DIRECTORY_SEPARATOR;
-    if (strpos($real, $prefix) !== 0) {
+    if (!vtt2PathsInside($root, $real)) {
         return null;
     }
     return $real;
@@ -523,7 +534,35 @@ function vtt2ReadState()
     if (!isset($state['banner']) || !is_array($state['banner'])) {
         $state['banner'] = null;
     }
+    vtt2RefreshManifests($state);
     return $state;
+}
+
+/** Manifest z pliku widgetu, żeby stary zapis dostał nowe accepts i exports. */
+function vtt2RefreshManifests(&$state)
+{
+    if (!isset($state['widgets']) || !is_array($state['widgets'])) {
+        return;
+    }
+    static $cache = [];
+    foreach ($state['widgets'] as $i => $w) {
+        try {
+            $path = vtt2ResolveWidgetSrc((string)($w['src'] ?? ''));
+        } catch (Vtt2Error $e) {
+            continue;
+        }
+        if (!is_file($path)) {
+            continue;
+        }
+        $mtime = @filemtime($path);
+        $cacheKey = $path . '|' . $mtime;
+        if (!isset($cache[$cacheKey])) {
+            $html = (string)file_get_contents($path);
+            $fallback = pathinfo($path, PATHINFO_FILENAME);
+            $cache[$cacheKey] = vtt2NormalizeManifest(vtt2ParseManifest($html), $fallback);
+        }
+        $state['widgets'][$i]['manifest'] = $cache[$cacheKey];
+    }
 }
 
 /** Wykonuje $fn(&$state) pod blokada. Jesli rzuci wyjatek, nic nie jest zapisane. */
@@ -994,14 +1033,23 @@ function vtt2SpotFree($state, $cand)
     return true;
 }
 
-/** Wolne miejsce. Gdy plansza jest pelna, doklada wiersze i stawia widget na dole. */
-function vtt2FindFreeSpot(&$state, $w, $h)
+/**
+ * Wolne miejsce: najpierw w prawo (także w kolumnach widocznych na ekranie),
+ * wiersze dopiero gdy w tej szerokości nie ma prostokąta.
+ *
+ * @param int|null $maxCols Ile kolumn wolno użyć (widok MG). Null = tylko zapisane layout.cols.
+ */
+function vtt2FindFreeSpot(&$state, $w, $h, $maxCols = null)
 {
-    $cols = $state['layout']['cols'];
-    $w = max(1, min($w, $cols));
+    $layoutCols = (int)$state['layout']['cols'];
+    $cap = $layoutCols;
+    if ($maxCols !== null) {
+        $cap = max($layoutCols, min(24, (int)$maxCols));
+    }
+    $w = max(1, min($w, $cap));
     $h = max(1, min($h, 24));
     $rows = (int)$state['layout']['rows'];
-    $search = function ($limit) use ($state, $w, $h, $cols) {
+    $search = function ($limit, $cols) use ($state, $w, $h) {
         for ($r = 1; $r + $h - 1 <= $limit; $r++) {
             for ($c = 1; $c + $w - 1 <= $cols; $c++) {
                 $cand = ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
@@ -1012,18 +1060,21 @@ function vtt2FindFreeSpot(&$state, $w, $h)
         }
         return null;
     };
-    $found = $search($rows);
-    if ($found) {
-        return $found;
-    }
-    $grown = $rows + $h;
-    if ($grown > 24) {
-        throw new Vtt2Error('Brak miejsca');
-    }
-    $state['layout']['rows'] = $grown;
-    $found = $search($grown);
+    $found = $search($rows, $cap);
     if (!$found) {
-        throw new Vtt2Error('Brak miejsca');
+        $grown = $rows + $h;
+        if ($grown > 24) {
+            throw new Vtt2Error('Brak miejsca');
+        }
+        $state['layout']['rows'] = $grown;
+        $found = $search($grown, $cap);
+        if (!$found) {
+            throw new Vtt2Error('Brak miejsca');
+        }
+    }
+    $needCols = $found['c'] + $found['w'] - 1;
+    if ($needCols > (int)$state['layout']['cols']) {
+        $state['layout']['cols'] = min(24, $needCols);
     }
     return $found;
 }
@@ -1098,9 +1149,10 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             if (count($state['widgets']) >= 60) {
                 throw new Vtt2Error('Za duzo widgetow');
             }
+            $maxCols = isset($op['maxCols']) ? max(1, min(24, (int)$op['maxCols'])) : null;
             $grid = isset($op['grid'])
                 ? vtt2ValidateGrid($op['grid'], $state['layout'])
-                : vtt2FindFreeSpot($state, $manifest['size'][0], $manifest['size'][1]);
+                : vtt2FindFreeSpot($state, $manifest['size'][0], $manifest['size'][1], $maxCols);
             $title = isset($op['title']) && is_string($op['title']) && trim($op['title']) !== ''
                 ? mb_substr(trim($op['title']), 0, 60) : $manifest['name'];
             $alias = isset($op['alias']) && is_string($op['alias']) && preg_match('/^[a-z0-9_-]{1,32}$/', $op['alias'])
@@ -1567,6 +1619,47 @@ function vtt2ListWidgetCatalog()
     return $out;
 }
 
+/** Sekret stołu w data/, nie w state.json. Z niego wynika klucz obrazków dla ramek. */
+function vtt2AssetSecret()
+{
+    vtt2Ensure();
+    $path = VTT2_DATA_DIR . '/asset-secret';
+    $fh = fopen($path, 'c+');
+    if (!$fh) {
+        throw new Vtt2Error('Brak klucza assetow', 500);
+    }
+    try {
+        if (!flock($fh, LOCK_EX)) {
+            throw new Vtt2Error('Brak klucza assetow', 500);
+        }
+        $raw = trim((string)stream_get_contents($fh));
+        if (strlen($raw) < 32) {
+            $raw = bin2hex(random_bytes(32));
+            ftruncate($fh, 0);
+            rewind($fh);
+            fwrite($fh, $raw);
+            fflush($fh);
+        }
+        return $raw;
+    } finally {
+        flock($fh, LOCK_UN);
+        fclose($fh);
+    }
+}
+
+function vtt2AssetKey()
+{
+    return hash_hmac('sha256', 'asset-file', vtt2AssetSecret());
+}
+
+function vtt2AssetKeyOk($given)
+{
+    if (!is_string($given) || strlen($given) !== 64 || !ctype_xdigit($given)) {
+        return false;
+    }
+    return hash_equals(vtt2AssetKey(), $given);
+}
+
 function vtt2Dispatch()
 {
     $action = (string)($_GET['action'] ?? '');
@@ -1580,10 +1673,14 @@ function vtt2Dispatch()
                 'name' => $auth['name'],
                 'cid' => $auth['cid'],
                 'dev' => vtt2IsDev(),
+                'assetKey' => $auth['authenticated'] ? vtt2AssetKey() : '',
             ]);
         }
         if (!$auth['authenticated']) {
-            vtt2Fail('Brak autoryzacji', 401);
+            $keyOk = $action === 'asset-file' && vtt2AssetKeyOk((string)($_GET['k'] ?? ''));
+            if (!$keyOk) {
+                vtt2Fail('Brak autoryzacji', 401);
+            }
         }
         $isGm = $auth['gm'];
         $cid = $auth['cid'];

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Assets</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Assety", "size": [4, 6], "exports": ["tool", "selected", "rev"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; padding: 6px; gap: 6px; overflow: hidden; }
+  #tools, #src { display: flex; flex-wrap: wrap; gap: 4px; }
+  #tools button, #src button { font-size: 12px; }
+  #tools button.on, #src button.on { border-color: var(--accent); background: var(--panel2); }
+  #crumbs { display: flex; flex-wrap: wrap; gap: 2px; font-size: 12px; }
+  #crumbs button { padding: 1px 4px; }
+  #list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
+  .row { display: flex; gap: 8px; align-items: center; padding: 4px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+  .row:hover { background: var(--panel2); }
+  .row.sel { border-color: var(--accent); }
+  .row img { width: 40px; height: 40px; object-fit: contain; background: #000; border-radius: 4px; pointer-events: none; }
+  .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .muted { color: var(--dim); font-size: 12px; padding: 8px 2px; }
+</style>
+</head>
+<body>
+<div id="tools"></div>
+<div id="src"></div>
+<div id="crumbs"></div>
+<div id="list"></div>
+<div id="status" class="muted"></div>
+<script>
+(function () {
+  var STR = {
+    pl: {
+      map: 'Mapa', token: 'Token', eraseTokens: 'Gumka tokenów', eraseElements: 'Gumka elementów',
+      edit: 'Edycja elementów', ping: 'Ping', table: 'Stół', global: 'Globalne',
+      onlyGm: 'Tylko MG przegląda assety.', empty: 'Brak obrazków.', fail: 'Nie udało się wczytać listy.',
+      up: 'W górę'
+    },
+    en: {
+      map: 'Map', token: 'Token', eraseTokens: 'Erase tokens', eraseElements: 'Erase map elements',
+      edit: 'Edit map elements', ping: 'Ping', table: 'Table', global: 'Global',
+      onlyGm: 'Only the GM can browse assets.', empty: 'No images.', fail: 'Could not load the list.',
+      up: 'Up'
+    }
+  };
+  var TOOLS = [
+    { id: 'map', key: 'map' },
+    { id: 'token', key: 'token' },
+    { id: 'erase-tokens', key: 'eraseTokens' },
+    { id: 'erase-elements', key: 'eraseElements' },
+    { id: 'edit-elements', key: 'edit' },
+    { id: 'ping', key: 'ping' }
+  ];
+  var IMAGE = { jpg: 1, jpeg: 1, png: 1, gif: 1, webp: 1 };
+  var entries = [];
+  var source = 'global';
+  var browse = 'map';
+  var dir = 'global/map';
+  var error = '';
+  var gm = false;
+
+  function tr(key) {
+    var pack = VTT.lang === 'pl' ? STR.pl : STR.en;
+    return pack[key] || STR.en[key] || key;
+  }
+  function parentOf(path) {
+    var i = String(path).lastIndexOf('/');
+    return i < 0 ? '' : String(path).slice(0, i);
+  }
+  function isGlobal(path) { return path === 'global' || String(path || '').indexOf('global/') === 0; }
+  function rootDir() {
+    if (source !== 'global') return '';
+    return browse === 'token' ? 'global/tokens' : 'global/map';
+  }
+  function tool() { return VTT.state.get('tool', 'map') || 'map'; }
+  function selected() { return VTT.state.get('selected', null); }
+
+  function publish(partial) {
+    var next = {
+      tool: tool(),
+      selected: selected(),
+      rev: (parseInt(VTT.state.get('rev', 0), 10) || 0) + 1
+    };
+    Object.keys(partial || {}).forEach(function (k) { next[k] = partial[k]; });
+    VTT.state.set(next);
+  }
+
+  function setBrowse(next) {
+    browse = next === 'token' ? 'token' : 'map';
+    if (source === 'global') dir = rootDir();
+    else if (isGlobal(dir)) dir = '';
+  }
+
+  function chooseTool(id) {
+    if (id === 'token' || id === 'erase-tokens') setBrowse('token');
+    else if (id === 'map' || id === 'erase-elements' || id === 'edit-elements') setBrowse('map');
+    publish({ tool: id });
+    render();
+  }
+
+  function chooseFile(entry) {
+    var type = browse === 'token' ? 'token' : 'map';
+    publish({
+      tool: type,
+      selected: { type: type, src: entry.path, name: entry.name }
+    });
+    render();
+  }
+
+  function render() {
+    var tools = document.getElementById('tools');
+    var srcBar = document.getElementById('src');
+    var crumbs = document.getElementById('crumbs');
+    var list = document.getElementById('list');
+    var status = document.getElementById('status');
+    tools.innerHTML = '';
+    srcBar.innerHTML = '';
+    crumbs.innerHTML = '';
+    list.innerHTML = '';
+    var current = tool();
+    var sel = selected();
+    TOOLS.forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = tr(item.key);
+      if (current === item.id) b.className = 'on';
+      b.addEventListener('click', function () { chooseTool(item.id); });
+      tools.appendChild(b);
+    });
+    [{ id: 'table', key: 'table' }, { id: 'global', key: 'global' }].forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = tr(item.key);
+      if (source === item.id) b.className = 'on';
+      b.addEventListener('click', function () {
+        source = item.id;
+        dir = rootDir();
+        render();
+      });
+      srcBar.appendChild(b);
+    });
+    if (!gm) {
+      status.textContent = tr('onlyGm');
+      return;
+    }
+    status.textContent = error || '';
+    var root = rootDir();
+    var trail = [];
+    if (dir && dir !== root) {
+      var acc = root;
+      dir.slice(root.length).split('/').filter(Boolean).forEach(function (part) {
+        acc = acc ? acc + '/' + part : part;
+        trail.push({ name: part, path: acc });
+      });
+    }
+    var home = document.createElement('button');
+    home.type = 'button';
+    home.textContent = source === 'global' ? (browse === 'token' ? 'tokens' : 'map') : 'files';
+    home.addEventListener('click', function () { dir = root; render(); });
+    crumbs.appendChild(home);
+    trail.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = '/ ' + c.name;
+      b.addEventListener('click', function () { dir = c.path; render(); });
+      crumbs.appendChild(b);
+    });
+    if (dir && dir !== root) {
+      var up = document.createElement('div');
+      up.className = 'row';
+      up.textContent = '\u2191 ' + tr('up');
+      up.addEventListener('click', function () { dir = parentOf(dir) || root; render(); });
+      list.appendChild(up);
+    }
+    var rows = entries.filter(function (e) {
+      if (source === 'global') {
+        if (!isGlobal(e.path)) return false;
+      } else if (isGlobal(e.path)) {
+        return false;
+      }
+      return parentOf(e.path) === dir;
+    });
+    var shown = 0;
+    rows.forEach(function (e) {
+      if (e.type === 'dir') {
+        var d = document.createElement('div');
+        d.className = 'row';
+        d.textContent = '\uD83D\uDCC1 ' + e.name;
+        d.addEventListener('click', function () { dir = e.path; render(); });
+        list.appendChild(d);
+        shown++;
+        return;
+      }
+      if (e.type !== 'file' || !IMAGE[e.ext]) return;
+      var row = document.createElement('div');
+      row.className = 'row' + (sel && sel.src === e.path ? ' sel' : '');
+      var img = document.createElement('img');
+      img.alt = '';
+      img.draggable = false;
+      img.src = VTT.assets.url(e.path);
+      var name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = e.name;
+      row.appendChild(img);
+      row.appendChild(name);
+      bindRow(row, e);
+      list.appendChild(row);
+      shown++;
+    });
+    if (!shown && !error) status.textContent = tr('empty');
+  }
+
+  function bindRow(row, entry) {
+    var start = null;
+    var moved = false;
+    row.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      start = { x: e.clientX, y: e.clientY };
+      moved = false;
+      function move(ev) {
+        if (!start || moved) return;
+        if (Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 5) return;
+        moved = true;
+        cleanup();
+        var type = browse === 'token' ? 'token' : 'map';
+        VTT.drag.start({
+          kind: 'map-asset',
+          payload: { type: type, src: entry.path, name: entry.name },
+          ghost: entry.path,
+          x: ev.clientX,
+          y: ev.clientY
+        });
+      }
+      function up() {
+        cleanup();
+        if (!moved) chooseFile(entry);
+      }
+      function cleanup() {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+      }
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+  }
+
+  VTT.ready(function () {
+    gm = !!(VTT.me && VTT.me.role === 'gm');
+    if (!VTT.state.get('tool')) publish({ tool: 'map' });
+    var saved = tool();
+    if (saved === 'token' || saved === 'erase-tokens') browse = 'token';
+    dir = rootDir();
+    render();
+    VTT.state.onChange(function () { render(); });
+    if (!gm) return;
+    VTT.assets.list().then(function (list) {
+      entries = Array.isArray(list) ? list : [];
+      error = '';
+      render();
+    }).catch(function () {
+      error = tr('fail');
+      render();
+    });
+    VTT.onPermission(render);
+  });
+})();
+</script>
+</body>
+</html>

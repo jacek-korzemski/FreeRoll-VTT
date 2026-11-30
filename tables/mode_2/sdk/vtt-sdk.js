@@ -32,6 +32,7 @@
   var eventCbs = {};
   var watchCbs = {};
   var dropHandlers = {};
+  var hoverHandlers = {};
   var dragSessions = {};
   var txn = null;
 
@@ -284,8 +285,10 @@
   };
 
   var drop = {
-    /** handler(payload, info) -> false odrzuca. Zapisy VTT.state.* w handlerze ida do transakcji. */
-    on: function (kind, handler) { dropHandlers[kind] = handler; }
+    /** handler(payload, info) -> false odrzuca. info: { from, x, y } w pikselach ramki. Zapisy VTT.state.* ida do transakcji. */
+    on: function (kind, handler) { dropHandlers[kind] = handler; },
+    /** fn(payload|null, info). info.active === false konczy podglad. x,y w pikselach ramki. */
+    hover: function (kind, handler) { hoverHandlers[kind] = handler; }
   };
 
   var VTT = {
@@ -420,10 +423,17 @@
           try { fn(m.data, { topic: m.topic, id: m.eventId }); } catch (err) { console.error(err); }
         });
         break;
+      case 'drag.hover':
+        var hoverFn = hoverHandlers[m.kind];
+        if (hoverFn) {
+          try { hoverFn(m.active ? clone(m.payload) : null, { x: m.x, y: m.y, active: !!m.active }); }
+          catch (err) { console.error(err); }
+        }
+        break;
       case 'drop':
         var handler = dropHandlers[m.kind];
         if (!handler) { post({ t: 'drop.result', reqId: m.reqId, ok: false }); break; }
-        runInTxn(function () { return handler(clone(m.payload), { from: m.from }); }).then(function (r) {
+        runInTxn(function () { return handler(clone(m.payload), { from: m.from, x: m.x, y: m.y }); }).then(function (r) {
           post({ t: 'drop.result', reqId: m.reqId, ok: r.ok, patch: r.patch });
         });
         break;

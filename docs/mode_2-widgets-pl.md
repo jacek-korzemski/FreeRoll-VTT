@@ -53,7 +53,9 @@ English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
 2. Otwórz **Files** (MG), utwórz folder `widgets` i wgraj tam `hello.html` (`files/widgets/hello.html`).
 3. Kliknij **+ Widget** i wybierz „Hello”. Otwórz oczko, żeby pokazać go graczom, i kłódkę, żeby mogli klikać.
 
-Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`.
+Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`.
+
+`assets.html` („Assety”) i `map.html` („Mapa”) składają scenę taktyczną. Assety przeglądają obrazki stołu i `global/map|tokens`, a przełącznik wybiera stawianie elementu mapy, stawianie tokena, gumkę tokenów, gumkę elementów, edycję elementów albo ping. Klik albo przeciągnięcie (`map-asset`) stawia obiekt na mapie. Mapa trzyma `tokens`, `elements` i `ping`. Notatka MG przy tokenie leży w `gm:notes` i nie idzie do graczy.
 
 ## Budowa widgetu
 
@@ -153,7 +155,8 @@ Prywatne prefiksy kluczy (wymuszane przez serwer):
 | `VTT.emit(temat, dane, { to })` | Wysyła zdarzenie do wszystkich (albo do aliasu `to`, albo `'@gm'` tylko do MG). |
 | `VTT.on(temat, fn)` | `fn(dane, { topic, id })`. `'*'` nasłuchuje wszystkiego. |
 | `VTT.drag.start(opts, onCommit, onCancel)` | Patrz niżej. |
-| `VTT.drop.on(rodzaj, handler)` | Patrz niżej. |
+| `VTT.drop.on(rodzaj, handler)` | Patrz niżej. `info.x` i `info.y` to piksele ramki celu. |
+| `VTT.drop.hover(rodzaj, fn)` | Podgląd w trakcie przeciągania: `fn(payload, { x, y, active })`. `active === false` kończy podgląd. |
 
 ## Rzuty i `@pola`
 
@@ -216,6 +219,7 @@ Szczegóły:
 - Zapisy `VTT.state.*` wykonane w `onCommit` i w handlerze celu nie idą osobno. Stół je zbiera, dokłada zabezpieczenie compare-and-set na poprzednich wartościach i wysyła jedno żądanie. Jeśli ktoś w międzyczasie zmienił te wartości, serwer odpowie „stan się zmienił” i transfer się cofnie (widgety się zsynchronizują).
 - Cel musi być widoczny i edytowalny dla osoby, która upuszcza (MG zawsze może). Serwer sprawdza uprawnienia do obu widgetów.
 - Handler może zwrócić obietnicę.
+- `info.x` i `info.y` (także w `VTT.drop.hover`) są liczone od lewego górnego rogu ramki celu, nie od strony stołu. `VTT.drop.hover(rodzaj, fn)` woła `fn(payload, { x, y, active: true })` nad celem i `fn(null, { active: false })`, gdy kursor z niego schodzi.
 
 ### 3. Zdarzenia
 
@@ -250,7 +254,7 @@ Dwuklik na tytule zmienia nazwę (MG).
 
 Nie ma trybu edycji układu: **przeciągasz widget za nagłówek** i **zmieniasz rozmiar prawą krawędzią, dolną krawędzią albo prawym dolnym rogiem**, zawsze. W trakcie przeciągania pojawia się siatka i podgląd docelowego miejsca. Jeśli upuścisz widget na inny, tamten ustępuje (jest spychany w dół) i oba dojeżdżają na miejsce animacją. Na szerokim ekranie komórka ma 112 px i może się zmienić tylko o 15 px, żeby siatka doszła do krawędzi. Na wąskim ekranie komórka zostaje duża (168 px), więc dwie kratki nadal mieszczą czytelny moduł, a plansza scrolluje się w bok. Plansza wyższa niż okno scrolluje się w dół. Widgetu nie da się zwęzić poniżej dwóch kratek.
 
-Gdy nie ma wolnego miejsca, siatka **rośnie w dół** (do 24 wierszy) i nowy widget staje na dole. To samo przy przeciąganiu poza dolną krawędź. Przycisk **Przewijanie w bok** (od szerokości tabletu) pozwala rosnąć też w kolumnach i przewijać w bok. Na telefonie przycisku nie ma; poziomy scroll pojawia się tylko wtedy, gdy kolumny przy minimalnej komórce nie mieszczą się na ekranie.
+Nowy widget staje najpierw **w prawo**, także w kolumnach, które już widać na ekranie (do 24). **W dół** spada dopiero, gdy w tej szerokości nie ma miejsca; wtedy siatka dokłada wiersze (do 24). Przeciąganie poza dolną krawędź nadal dokłada wiersze. Przycisk **Przewijanie w bok** (od szerokości tabletu) pozwala przy przeciąganiu rosnąć też w kolumnach poza ekranem. Na telefonie przycisku nie ma; poziomy scroll pojawia się tylko wtedy, gdy kolumny przy minimalnej komórce nie mieszczą się na ekranie.
 
 - **MG**: układ jest wspólny. Gracze widzą każdy pokazany widget w tym samym miejscu co Ty.
 - **Gracze** też mogą przestawiać widgety dla siebie. To zapisuje się tylko w ich przeglądarce i nikomu nie zmienia układu. Gdy MG ruszy dany widget albo przełączy układ, dla tego widgetu znów obowiązuje pozycja MG. Przycisk **Resetuj mój układ** wyrzuca wszystkie własne pozycje gracza.

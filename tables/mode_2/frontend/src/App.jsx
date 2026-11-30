@@ -7,7 +7,7 @@ import Toolbar from './Toolbar.jsx'
 import Desktop from './Desktop.jsx'
 import AssetBrowser from './AssetBrowser.jsx'
 import { assetUrl } from './api.js'
-import { placeWithPush, inBounds, compact, GRID_MAX, TABLET_MIN } from './layout.js'
+import { placeWithPush, inBounds, compact, paintedCols, cellSize, CELL_TARGET, GRID_MAX, TABLET_MIN } from './layout.js'
 
 const UI_KEY = 'vtt2_ui'
 
@@ -31,7 +31,7 @@ function Ghost({ drag }) {
   const g = drag.ghost || ''
   let content = <span>{g || '\u25CF'}</span>
   if (/^(data:image|https?:)/i.test(g)) content = <img src={g} alt="" />
-  else if (/\.(png|jpe?g|gif|webp)$/i.test(g) && !/\s/.test(g)) content = <img src={assetUrl(g)} alt="" />
+  else if (/\.(png|jpe?g|gif|webp)$/i.test(g)) content = <img src={assetUrl(g)} alt="" />
   return (
     <div className="drag-overlay">
       <div className="drag-ghost" style={{ left: drag.x, top: drag.y }}>{content}</div>
@@ -103,7 +103,14 @@ export default function App() {
   const onMax = (id) => setUi((u) => ({ ...u, max: u.max === id ? null : id }))
 
   const run = (ops) => mutate(ops).catch((e) => toast(e.message))
-  const onAdd = (src) => run([{ op: 'add', src }])
+  const onAdd = (src) => {
+    const cols = state && state.layout ? state.layout.cols : 12
+    const scroller = document.querySelector('.desktop-scroll')
+    const viewW = scroller ? scroller.clientWidth : 0
+    const cell = cellSize(viewW || (CELL_TARGET * cols), cols)
+    const maxCols = paintedCols(viewW || (CELL_TARGET * cols), cell, cols)
+    run([{ op: 'add', src, maxCols }])
+  }
   const onUpdate = (id, set) => run([{ op: 'update', id, set }])
   const onRemove = (id) => run([{ op: 'remove', id }])
 

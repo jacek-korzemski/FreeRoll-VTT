@@ -53,7 +53,9 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 2. Open **Files** (GM), create a folder `widgets` and upload `hello.html` there (`files/widgets/hello.html`).
 3. Click **+ Widget** and pick "Hello". Open the eye to show it to players and the padlock to let them click.
 
-Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`.
+Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`.
+
+`assets.html` ("Assety") and `map.html` ("Mapa") are the tactical scene. Assets browses table images and `global/map|tokens`, and the switch chooses place map element, place token, erase tokens, erase map elements, edit map elements, or ping. A click or a drag (`map-asset`) puts the object on the map. The map stores `tokens`, `elements` and `ping`. A GM note on a token lives in `gm:notes` and is not sent to players.
 
 ## Anatomy of a widget
 
@@ -153,7 +155,8 @@ Server-enforced private key prefixes:
 | `VTT.emit(topic, data, { to })` | Broadcast an event (or send to one `to` alias, or `'@gm'` for GM only). |
 | `VTT.on(topic, fn)` | `fn(data, { topic, id })`. `'*'` listens to all topics. |
 | `VTT.drag.start(opts, onCommit, onCancel)` | See below. |
-| `VTT.drop.on(kind, handler)` | See below. |
+| `VTT.drop.on(kind, handler)` | See below. `info.x` and `info.y` are pixels inside the target frame. |
+| `VTT.drop.hover(kind, fn)` | Preview while dragging: `fn(payload, { x, y, active })`. `active === false` ends the preview. |
 
 ## Rolls and `@fields`
 
@@ -216,6 +219,7 @@ Details:
 - Writes made with `VTT.state.*` inside `onCommit` / the drop handler are not sent separately. The table bundles them, adds a compare-and-set guard on the previous values, and sends one request. If someone changed those values in the meantime the server answers "state changed" and the transfer is rolled back (the widgets resync).
 - The target must be visible and editable for the person who drops (the GM always can). The server checks the permission on both widgets.
 - The handler may return a promise.
+- `info.x` and `info.y` (also in `VTT.drop.hover`) are measured from the top-left of the target frame, not from the table page. `VTT.drop.hover(kind, fn)` calls `fn(payload, { x, y, active: true })` while the pointer is over the target and `fn(null, { active: false })` when it leaves.
 
 ### 3. Events
 
@@ -250,7 +254,7 @@ Double-click the title to rename (GM).
 
 There is no layout edit mode: **drag a widget by its header** and **resize it with the right edge, bottom edge or bottom-right corner**, at any time. A grid and a preview of the target place appear while you drag. If you drop a widget on another one, the other widget makes room (it is pushed down) and both animate into place. On a wide screen a cell is 112 px and may change by only 15 px so the grid meets the window edge. On a narrow screen the cell stays large (168 px), so two cells still hold a readable module and the board scrolls sideways. A board taller than the window scrolls down. A widget cannot be resized below two cells wide.
 
-When there is no free cell the grid **grows downward** (up to 24 rows) and the new widget lands at the bottom. Dragging past the bottom edge does the same. **Horizontal scroll** (from tablet width up) also lets the grid grow in columns. On a phone the button is hidden; sideways scrolling appears only when the columns at the minimum cell size do not fit the screen.
+A new widget is placed **to the right** first, including columns that are already visible on screen (up to 24). It drops **down** only when that width has no room; the grid then grows rows (up to 24). Dragging past the bottom edge still adds rows. **Horizontal scroll** (from tablet width up) lets a drag grow columns past the screen as well. On a phone the button is hidden; sideways scrolling appears only when the columns at the minimum cell size do not fit the screen.
 
 - **GM**: the arrangement is shared. Players see every shown widget in the same place as you do.
 - **Players** can rearrange widgets for themselves too. This is stored only in their browser and never changes anything for others. Once the GM moves that widget or switches a layout, the GM position wins again for that widget. The **Reset my layout** button drops all of the player's own positions.

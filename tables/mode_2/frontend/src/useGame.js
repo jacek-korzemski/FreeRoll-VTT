@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { apiGet, apiPost } from './api.js'
+import { apiGet, apiPost, setAssetKey } from './api.js'
 
 const POLL_MS = 2000
 
@@ -82,6 +82,7 @@ export function useGame() {
         const auth = await apiGet('auth')
         if (!alive) return
         if (!auth.authenticated) { setError('auth'); return }
+        setAssetKey(auth.assetKey || '')
         const savedName = localStorage.getItem('vtt2_name')
         const effectiveName = savedName !== null && savedName !== '' ? savedName : (auth.name || '')
         setMe({ isGm: !!auth.isGameMaster, name: effectiveName, id: auth.cid || '' })

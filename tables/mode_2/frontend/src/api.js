@@ -68,18 +68,30 @@ export async function apiUpload(file, dir) {
   return handle(await fetch(url, { method: 'POST', credentials: 'include', headers: headers(), body: form }))
 }
 
+/** Klucz z auth. Ramka widgetu nie wysyła ciasteczka, więc obrazki niosą go w adresie. */
+let assetKey = ''
+export function setAssetKey(key) {
+  assetKey = key || ''
+}
+
+function applyAssetKey(url) {
+  if (assetKey) url.searchParams.set('k', assetKey)
+  return url
+}
+
 /** Absolutny adres pliku z files/ (obrazki, pdf). Uzywany w widgetach i podgladzie. */
 export function assetUrl(path) {
   const url = new URL(API, location.href)
   url.searchParams.set('action', 'asset-file')
   url.searchParams.set('path', path)
-  return url.href
+  return applyAssetKey(url).href
 }
 
 /** Prefiks do SDK: VTT.assets.url(path) = base + path. */
 export function assetBase() {
   const url = new URL(API, location.href)
   url.searchParams.set('action', 'asset-file')
+  applyAssetKey(url)
   return url.href + '&path='
 }
 

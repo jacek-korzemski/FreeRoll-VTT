@@ -399,10 +399,21 @@ export class Hub {
     return { x: rect.left + (x || 0), y: rect.top + (y || 0) }
   }
 
+  toFrame(widgetId, x, y) {
+    const f = this.frames.get(widgetId)
+    const rect = f && f.el ? f.el.getBoundingClientRect() : { left: 0, top: 0 }
+    return { x: x - rect.left, y: y - rect.top }
+  }
+
+  clearHover(widgetId, kind) {
+    if (!widgetId) return
+    this.send(widgetId, { t: 'drag.hover', kind, active: false })
+  }
+
   startDrag(sourceId, m) {
     if (this.drag) this.finishDrag(true)
     const p = this.toHost(sourceId, m.x, m.y)
-    this.drag = { id: m.dragId, sourceId, kind: m.kind, payload: m.payload, ghost: m.ghost || '', x: p.x, y: p.y, targetId: null }
+    this.drag = { id: m.dragId, sourceId, kind: m.kind, payload: m.payload, ghost: m.ghost || '', x: p.x, y: p.y, targetId: null, hoverSig: '' }
     window.addEventListener('pointermove', this.onHostMove, true)
     window.addEventListener('pointerup', this.onHostUp, true)
     window.addEventListener('pointercancel', this.onHostUp, true)
@@ -437,7 +448,26 @@ export class Hub {
     if (!this.drag) return
     this.drag.x = x
     this.drag.y = y
+    const prev = this.drag.targetId
     this.drag.targetId = this.hitTarget(x, y)
+    if (prev && prev !== this.drag.targetId) this.clearHover(prev, this.drag.kind)
+    if (this.drag.targetId) {
+      const local = this.toFrame(this.drag.targetId, x, y)
+      const sig = this.drag.targetId + ':' + Math.round(local.x) + ':' + Math.round(local.y)
+      if (sig !== this.drag.hoverSig) {
+        this.drag.hoverSig = sig
+        this.send(this.drag.targetId, {
+          t: 'drag.hover',
+          kind: this.drag.kind,
+          payload: this.drag.payload,
+          active: true,
+          x: local.x,
+          y: local.y,
+        })
+      }
+    } else {
+      this.drag.hoverSig = ''
+    }
     this.publishDrag()
   }
 
@@ -467,13 +497,17 @@ export class Hub {
 
     const source = this.widgetById(d.sourceId)
     if (cancelled || !d.targetId || !source) {
+      this.clearHover(d.targetId, d.kind)
       this.send(d.sourceId, { t: 'drag.cancel', dragId: d.id })
       return
     }
     const target = this.widgetById(d.targetId)
+    const local = this.toFrame(d.targetId, d.x, d.y)
     const dropRes = await this.ask(d.targetId, {
       t: 'drop', kind: d.kind, payload: d.payload, from: { id: source.id, alias: source.alias },
+      x: local.x, y: local.y,
     })
+    this.clearHover(d.targetId, d.kind)
     if (!dropRes.ok) {
       this.resendState(d.targetId)
       this.send(d.sourceId, { t: 'drag.cancel', dragId: d.id })

@@ -108,7 +108,7 @@ W katalogu głównym projektu uruchom **jeden** z poniższych skryptów:
 - `scripts/build.bat` – interaktywne budowanie (komunikaty po angielsku, domyślny język UI: **en**)
 - `scripts/build_pl.bat` – interaktywne budowanie (komunikaty po polsku, domyślny język UI: **pl**)
 
-Skrypt zbiera ustawienia wdrożenia (hasła, ścieżka, język, L5R, CORS), uruchamia `npm run build`, `composer install --no-dev` w backendzie, składa katalog `build/mode_1/` i kopiuje paczkę do `table-manager/current-source/mode_1/`. Paczka JS zawsze zawiera moduł L5R. Odpowiedź o L5R zapisuje tylko `VTT_ENABLE_L5R` w samodzielnym `build/mode_1/.env`. `scripts/build_mode2.bat` składa tak samo stół z widgetami do `current-source/mode_2/`.
+Skrypt zbiera ustawienia wdrożenia (hasła, ścieżka, język, L5R, CORS), uruchamia `npm run build`, `composer install --no-dev` w backendzie, składa katalog `build/mode_1/` i kopiuje paczkę do `table-manager/current-source/mode_1/`. Paczka JS zawsze zawiera moduł L5R. Odpowiedź o L5R zapisuje tylko `VTT_ENABLE_L5R` w samodzielnym `build/mode_1/.env`. `scripts/build_mode2.bat` składa stół z widgetami do `build/mode_2/` i `current-source/mode_2/`. Kości Losu i kości L5R są w tej paczce zawsze.
 
 Wszystkie ustawienia wdrożenia trafiają do **`build/mode_1/.env`** (patrz [`deploy.env.example`](../tables/mode_1/deploy.env.example)). Paczka frontendu jest niezależna od ścieżki i języka – `index.php` czyta `.env` w runtime.
 

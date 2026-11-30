@@ -79,20 +79,6 @@ function vtt2IsDev()
     return !is_file(__DIR__ . '/.env') && vtt2IsLoopback();
 }
 
-/** L5R: flaga .env i katalog obrazkow. W dev (brak lokalnego .env) czyta /.env repo. */
-function vtt2L5rEnabled()
-{
-    $raw = strtolower(trim((string)(vtt2Env()['VTT_ENABLE_L5R'] ?? '')));
-    if ($raw === '' && !is_file(__DIR__ . '/.env')) {
-        $repo = vtt2ParseEnvFile(dirname(__DIR__, 2) . '/.env');
-        $raw = strtolower(trim((string)($repo['VTT_ENABLE_L5R'] ?? '')));
-    }
-    if ($raw !== 'true' && $raw !== '1') {
-        return false;
-    }
-    return is_dir(__DIR__ . '/widgets/l5r');
-}
-
 function vtt2GlobalAssetTypes()
 {
     return ['map', 'tokens', 'backgrounds'];
@@ -109,7 +95,7 @@ function vtt2GlobalAssetsEnabled(array $env)
     return $raw === '1' || $raw === 'true' || $raw === 'yes';
 }
 
-/** Env stołu. W dev (brak lokalnego .env) czyta /.env repo, tak jak L5R. */
+/** Env stołu. W dev (brak lokalnego .env) czyta /.env repo. */
 function vtt2GlobalEnv()
 {
     $env = vtt2Env();
@@ -1746,9 +1732,6 @@ function vtt2Dispatch()
                 vtt2TouchPresence($auth);
                 $body = vtt2ReadBody();
                 if (($body['type'] ?? '') === 'l5r') {
-                    if (!vtt2L5rEnabled()) {
-                        throw new Vtt2Error('L5R wylaczone', 403);
-                    }
                     $dice = [];
                     foreach (array_slice((array)($body['dice'] ?? []), 0, 20) as $die) {
                         if (!is_array($die)) {
@@ -1789,6 +1772,47 @@ function vtt2Dispatch()
                             'label' => $label,
                             'dice' => $dice,
                             'totals' => $totals,
+                        ];
+                        if (count($state['rolls']) > 100) {
+                            $state['rolls'] = array_slice($state['rolls'], -100);
+                        }
+                    });
+                    vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2View($state, $isGm, $cid)]);
+                }
+                if (($body['type'] ?? '') === 'fate') {
+                    $count = (int)($body['count'] ?? 4);
+                    if ($count < 1) {
+                        $count = 1;
+                    }
+                    if ($count > 10) {
+                        $count = 10;
+                    }
+                    $modifier = (int)($body['modifier'] ?? 0);
+                    if ($modifier > 99) {
+                        $modifier = 99;
+                    }
+                    if ($modifier < -99) {
+                        $modifier = -99;
+                    }
+                    $faces = [1, 1, 0, 0, -1, -1];
+                    $dice = [];
+                    $sum = 0;
+                    for ($i = 0; $i < $count; $i++) {
+                        $value = $faces[random_int(0, 5)];
+                        $dice[] = ['value' => $value];
+                        $sum += $value;
+                    }
+                    $who = mb_substr(trim((string)($body['name'] ?? $auth['name'])), 0, 40);
+                    $total = $sum + $modifier;
+                    list($state) = vtt2Mutate(function (&$state) use ($dice, $modifier, $total, $who, $isGm) {
+                        $state['rolls'][] = [
+                            'id' => ++$state['rollSeq'],
+                            'ts' => time(),
+                            'type' => 'fate',
+                            'name' => $who !== '' ? $who : ($isGm ? 'MG' : 'Gracz'),
+                            'dice' => $dice,
+                            'modifier' => $modifier,
+                            'total' => $total,
                         ];
                         if (count($state['rolls']) > 100) {
                             $state['rolls'] = array_slice($state['rolls'], -100);

@@ -3,6 +3,7 @@ import { t } from '../../lang'
 import { ENABLE_L5R } from '../../../config'
 import { formatRoll, formatRollOutcome, formatTotal } from '../../utils/diceFormat'
 import { l5rRollHasDiceFaces } from '../../utils/l5rDiceDisplay'
+import FateRollDice from './FateRollDice'
 
 const L5R_BUILD = import.meta.env.VITE_ENABLE_L5R === 'true'
 const L5RRollDice = L5R_BUILD ? lazy(() => import('./L5RRollDice')) : null
@@ -30,6 +31,7 @@ function RollSnackbar({ roll, onClose }) {
   }, [])
 
   const isL5R = roll.type === 'l5r'
+  const isFate = roll.type === 'fate'
   const showL5RDice = ENABLE_L5R && isL5R && l5rRollHasDiceFaces(roll) && L5RRollDice
   const formula = formatRoll(roll)
   const total = formatTotal(roll)
@@ -37,7 +39,7 @@ function RollSnackbar({ roll, onClose }) {
 
   return (
     <div
-      className={`roll-snackbar ${isL5R ? 'l5r' : ''} ${isPaused ? 'paused' : ''}`}
+      className={`roll-snackbar ${isL5R ? 'l5r' : ''} ${isFate ? 'fate' : ''} ${isPaused ? 'paused' : ''}`}
       role="status"
       aria-live="polite"
     >
@@ -45,8 +47,14 @@ function RollSnackbar({ roll, onClose }) {
         <div className="roll-snackbar-header">
           <span className="roll-snackbar-player">{roll.player || 'Anonymous'}</span>
           {isL5R && <span className="roll-snackbar-badge">L5R</span>}
+          {isFate && <span className="roll-snackbar-badge fate">{t('dice.fateMode')}</span>}
         </div>
         {formula && <div className="roll-snackbar-formula">{formula}</div>}
+        {isFate && (
+          <div className="roll-snackbar-dice">
+            <FateRollDice dice={roll.dice} />
+          </div>
+        )}
         {showL5RDice ? (
           <div className="roll-snackbar-dice">
             <Suspense fallback={total ? <div className="roll-snackbar-total">{total}</div> : null}>

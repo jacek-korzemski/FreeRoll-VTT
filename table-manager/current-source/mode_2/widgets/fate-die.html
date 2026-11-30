@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Fate dice</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Kości Losu", "size": [3, 5], "singleton": true, "rolls": true }
+</script>
+<style>
+  html, body { height: 100%; }
+  body {
+    display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden;
+    background: radial-gradient(circle at 50% 0%, var(--panel2), var(--bg) 62%);
+  }
+  #app { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .who { padding: 10px 14px 0; }
+  .who input {
+    width: 100%; padding: 0.4rem 0.65rem; border: 1px solid transparent; border-radius: 999px;
+    background: rgba(255,255,255,.05); color: inherit;
+  }
+  .who input:focus { outline: none; border-color: var(--accent); }
+  .stage { padding: 12px 14px 4px; text-align: center; }
+  .faces { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; min-height: 72px; }
+  .die {
+    width: 64px; height: 64px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+    font-size: 32px; font-weight: 800; line-height: 1;
+    background: rgba(255,255,255,.06); border: 1px solid var(--border); color: var(--dim);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 8px 18px rgba(0,0,0,.25);
+  }
+  .die.plus { color: var(--ok); border-color: var(--ok); }
+  .die.minus { color: var(--danger); border-color: var(--danger); }
+  .die.ghost { opacity: .45; box-shadow: none; }
+  .stage.rolling .die { animation: fatePulse .45s ease-in-out infinite; }
+  @keyframes fatePulse { 50% { transform: translateY(-3px); } }
+  .sum { margin: 10px 0 0; font-size: 42px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+  .sum.plus { color: var(--ok); }
+  .sum.minus { color: var(--danger); }
+  .sum.zero { color: var(--text); }
+  .formula { margin: 4px 0 0; color: var(--dim); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; }
+  .step { display: flex; align-items: center; gap: 4px; }
+  .step span.label { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
+  .step button { width: 28px; height: 28px; padding: 0; border-radius: 8px; }
+  .step strong { min-width: 1.4rem; text-align: center; }
+  .step input { width: 52px; text-align: center; }
+  .go {
+    margin-left: auto; background: var(--accent); color: var(--accent-text); border-color: var(--accent);
+    font-weight: 700; padding: 8px 16px; border-radius: 999px;
+  }
+  .log { display: flex; flex-direction: column; min-height: 0; flex: 1; border-top: 1px solid var(--border); }
+  .log-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 14px; }
+  .log-head h3 { margin: 0; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .log-list { overflow: auto; flex: 1; }
+  .row { padding: 8px 14px; border-bottom: 1px solid var(--border); }
+  .row-head { display: flex; gap: 6px; align-items: baseline; }
+  .name { color: var(--accent); font-weight: 700; font-size: 13px; }
+  .time { margin-left: auto; color: var(--dim); font-size: 11px; }
+  .mini { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .pip {
+    width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; border: 1px solid var(--border); color: var(--dim);
+  }
+  .pip.plus { color: var(--ok); border-color: var(--ok); }
+  .pip.minus { color: var(--danger); border-color: var(--danger); }
+  .total { font-weight: 800; }
+  .other { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .empty { color: var(--dim); font-size: 12px; text-align: center; font-style: italic; margin: 10px 0; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+  var STR = {
+    pl: { name: 'Twoje imię', dice: 'Kości', mod: 'Modyfikator', roll: 'Rzuć', rolling: 'Rzuca…', history: 'Historia', empty: 'Brak rzutów', clear: 'Wyczyść', other: 'Inny rzut' },
+    en: { name: 'Your name', dice: 'Dice', mod: 'Modifier', roll: 'Roll', rolling: 'Rolling…', history: 'History', empty: 'No rolls yet', clear: 'Clear', other: 'Other roll' }
+  };
+  var count = 4;
+  var modifier = 0;
+  var rolling = false;
+  var whoName = '';
+
+  function lang() { return (VTT.lang === 'pl') ? STR.pl : STR.en; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function kind(value) {
+    var n = Number(value) || 0;
+    return n > 0 ? 'plus' : (n < 0 ? 'minus' : 'blank');
+  }
+  function glyph(value) {
+    var n = Number(value) || 0;
+    return n > 0 ? '+' : (n < 0 ? '\u2212' : '');
+  }
+  function signed(n) {
+    n = Number(n) || 0;
+    return n > 0 ? '+' + n : String(n);
+  }
+  function tone(n) {
+    n = Number(n) || 0;
+    return n > 0 ? 'plus' : (n < 0 ? 'minus' : 'zero');
+  }
+  function ago(ts) {
+    var s = Math.floor(Date.now() / 1000 - (ts || 0));
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + 'm';
+    return Math.floor(m / 60) + 'h';
+  }
+  function latestFate() {
+    var list = VTT.rolls.list();
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (list[i].type === 'fate') return list[i];
+    }
+    return null;
+  }
+  function formula(roll) {
+    var n = roll ? (roll.dice || []).length : count;
+    var mod = roll ? roll.modifier : modifier;
+    var text = n + 'dF';
+    if (mod) text += (mod > 0 ? ' + ' : ' \u2212 ') + Math.abs(mod);
+    return text;
+  }
+  function otherLine(r) {
+    if (r.type === 'l5r') {
+      var t = r.totals || {};
+      return 'L5R ' + (t.success || 0) + ' / ' + (t.opportunity || 0) + ' / ' + (t.strife || 0);
+    }
+    return (r.formula || '') + (r.total != null ? ' = ' + r.total : '');
+  }
+
+  function render() {
+    var L = lang();
+    var shown = latestFate();
+    var faces;
+    if (shown) {
+      faces = (shown.dice || []).map(function (d) {
+        return '<span class="die ' + kind(d.value) + '">' + glyph(d.value) + '</span>';
+      }).join('');
+    } else {
+      faces = '';
+      for (var i = 0; i < count; i++) faces += '<span class="die ghost"></span>';
+    }
+    var sum = shown ? signed(shown.total) : '\u2014';
+    var sumTone = shown ? tone(shown.total) : 'zero';
+    var list = VTT.rolls.list().slice().reverse();
+    var rows = list.length ? list.map(function (r) {
+      var head = '<div class="row-head"><span class="name">' + esc(r.name || '') + '</span><span class="time">' + ago(r.ts) + '</span></div>';
+      if (r.type === 'fate') {
+        var pips = (r.dice || []).map(function (d) {
+          return '<span class="pip ' + kind(d.value) + '">' + glyph(d.value) + '</span>';
+        }).join('');
+        return '<div class="row">' + head + '<div class="mini">' + pips + '</div><div class="total ' + tone(r.total) + '">' + esc(signed(r.total)) + '</div></div>';
+      }
+      return '<div class="row">' + head + '<div class="other">' + esc(otherLine(r)) + '</div></div>';
+    }).join('') : '<p class="empty">' + L.empty + '</p>';
+
+    document.getElementById('app').innerHTML =
+      '<div class="who"><input id="who" maxlength="20" placeholder="' + L.name + '" value="' + esc(whoName) + '"></div>' +
+      '<div class="stage' + (rolling ? ' rolling' : '') + '"><div class="faces">' + faces + '</div>' +
+      '<div class="sum ' + sumTone + '">' + esc(sum) + '</div>' +
+      '<div class="formula">' + esc(shown ? formula(shown) : formula(null)) + '</div></div>' +
+      '<div class="controls"><div class="step"><span class="label">' + L.dice + '</span>' +
+      '<button type="button" data-count="-1">\u2212</button><strong>' + count + '</strong><button type="button" data-count="1">+</button></div>' +
+      '<div class="step"><span class="label">' + L.mod + '</span>' +
+      '<button type="button" data-mod="-1">\u2212</button><input id="mod" type="number" value="' + modifier + '"><button type="button" data-mod="1">+</button></div>' +
+      '<button type="button" class="go" id="go"' + (rolling ? ' disabled' : '') + '>' + (rolling ? L.rolling : L.roll) + '</button></div>' +
+      '<div class="log"><div class="log-head"><h3>' + L.history + '</h3>' +
+      (VTT.me && VTT.me.role === 'gm' ? '<button type="button" id="clear">' + L.clear + '</button>' : '') +
+      '</div><div class="log-list">' + rows + '</div></div>';
+    bind();
+  }
+
+  function bind() {
+    var who = document.getElementById('who');
+    if (who) who.addEventListener('input', function () { whoName = who.value.slice(0, 20); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-count]'), function (b) {
+      b.addEventListener('click', function () {
+        count = Math.max(1, Math.min(10, count + Number(b.getAttribute('data-count'))));
+        render();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mod]'), function (b) {
+      b.addEventListener('click', function () { modifier += Number(b.getAttribute('data-mod')); render(); });
+    });
+    var mod = document.getElementById('mod');
+    if (mod) mod.addEventListener('change', function () { modifier = parseInt(mod.value, 10) || 0; });
+    var go = document.getElementById('go');
+    if (go) go.addEventListener('click', function () {
+      if (rolling) return;
+      if (mod) modifier = parseInt(mod.value, 10) || 0;
+      rolling = true;
+      render();
+      VTT.rollFate({ name: whoName, count: count, modifier: modifier }).catch(function (e) { alert(e.message); }).then(function () {
+        rolling = false;
+        render();
+      });
+    });
+    var clear = document.getElementById('clear');
+    if (clear) clear.addEventListener('click', function () { VTT.rolls.clear && VTT.rolls.clear(); });
+  }
+
+  VTT.ready(function () {
+    whoName = (VTT.me && VTT.me.name) || '';
+    try {
+      VTT.rolls.onChange(function () { if (!rolling) render(); });
+      render();
+    } catch (err) {
+      document.getElementById('app').textContent = err.message;
+    }
+  });
+})();
+</script>
+</body>
+</html>

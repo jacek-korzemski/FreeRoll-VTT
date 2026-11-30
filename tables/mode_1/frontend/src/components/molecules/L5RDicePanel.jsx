@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react'
+import React, { useState, useCallback, useEffect, useRef } from 'react'
 import { t } from '../../lang'
 import { 
   RING_DICE_IMAGES, 
@@ -47,6 +47,17 @@ function L5RDicePanel({ playerName, onRoll, prefill, onPrefillConsumed }) {
   const [selectedForKeep, setSelectedForKeep] = useState(new Set())
   const [selectedForExplode, setSelectedForExplode] = useState(new Set())
   const [rollLabel, setRollLabel] = useState('')
+  const [helpOpen, setHelpOpen] = useState(false)
+  const helpRef = useRef(null)
+
+  useEffect(() => {
+    if (!helpOpen) return undefined
+    const close = (event) => {
+      if (helpRef.current && !helpRef.current.contains(event.target)) setHelpOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [helpOpen])
 
   // A roll request coming from a character sheet pre-fills the dice counts.
   useEffect(() => {
@@ -205,7 +216,7 @@ function L5RDicePanel({ playerName, onRoll, prefill, onPrefillConsumed }) {
     setSelectedForExplode(new Set())
   }, [])
 
-  const DieDisplay = ({ die, selected, onClick, disabled }) => {
+  const DieDisplay = ({ die, selected, onClick, disabled, hint }) => {
     const imageSrc = getDieImage(die)
     
     const tooltipParts = []
@@ -217,7 +228,7 @@ function L5RDicePanel({ playerName, onRoll, prefill, onPrefillConsumed }) {
     
     return (
       <div 
-        className={`l5r-die ${die.type} ${selected ? 'selected' : ''} ${disabled ? 'disabled' : ''} ${die.explosive && !die.exploded ? 'can-explode' : ''}`}
+        className={`l5r-die ${die.type} ${selected ? 'selected' : ''} ${disabled ? 'disabled' : ''} ${die.explosive && !die.exploded ? 'can-explode' : ''} ${hint ? 'l5r-hint' : ''}`}
         onClick={() => !disabled && onClick?.(die.id)}
         title={tooltipParts.join(' | ') || t('l5r.blank')}
       >
@@ -242,6 +253,25 @@ function L5RDicePanel({ playerName, onRoll, prefill, onPrefillConsumed }) {
 
   return (
     <div className="l5r-dice-panel">
+      <div className="l5r-help" ref={helpRef}>
+        <button
+          type="button"
+          className="l5r-help-btn"
+          aria-expanded={helpOpen}
+          aria-label={t('l5r.helpTitle')}
+          onClick={() => setHelpOpen(open => !open)}
+        >
+          i
+        </button>
+        {helpOpen && (
+          <ol className="l5r-help-pop">
+            <li>{t('l5r.help1')}</li>
+            <li>{t('l5r.help2')}</li>
+            <li>{t('l5r.help3')}</li>
+            <li>{t('l5r.help4')}</li>
+          </ol>
+        )}
+      </div>
       {phase === 'setup' && (
         <div className="l5r-setup">
           {rollLabel && <div className="l5r-roll-label">{rollLabel}</div>}
@@ -303,6 +333,7 @@ function L5RDicePanel({ playerName, onRoll, prefill, onPrefillConsumed }) {
                   key={die.id} 
                   die={die}
                   selected={selectedForKeep.has(die.id)}
+                  hint={selectedForKeep.size === 0}
                   onClick={toggleKeepSelection}
                 />
               ))}
@@ -311,7 +342,7 @@ function L5RDicePanel({ playerName, onRoll, prefill, onPrefillConsumed }) {
           
           <div className="l5r-actions">
             <button 
-              className="l5r-keep-btn"
+              className={`l5r-keep-btn${selectedForKeep.size > 0 ? ' l5r-hint' : ''}`}
               onClick={handleKeepDice}
               disabled={selectedForKeep.size === 0}
             >
@@ -346,6 +377,7 @@ function L5RDicePanel({ playerName, onRoll, prefill, onPrefillConsumed }) {
                   key={die.id} 
                   die={die}
                   selected={die.explosive && !die.exploded && selectedForExplode.has(die.id)}
+                  hint={die.explosive && !die.exploded}
                   onClick={die.explosive && !die.exploded ? toggleExplodeSelection : undefined}
                   disabled={!die.explosive || die.exploded}
                 />
@@ -355,7 +387,7 @@ function L5RDicePanel({ playerName, onRoll, prefill, onPrefillConsumed }) {
           
           <div className="l5r-actions">
             <button 
-              className="l5r-explode-btn"
+              className={`l5r-explode-btn${selectedForExplode.size > 0 ? ' l5r-hint' : ''}`}
               onClick={handleExplode}
               disabled={selectedForExplode.size === 0}
             >
@@ -394,7 +426,7 @@ function L5RDicePanel({ playerName, onRoll, prefill, onPrefillConsumed }) {
           </div>
           
           <div className="l5r-actions">
-            <button className="l5r-finish-btn" onClick={handleFinish}>
+            <button className="l5r-finish-btn l5r-hint" onClick={handleFinish}>
               ✓ {t('l5r.saveResult')}
             </button>
             <button className="l5r-reset-btn" onClick={handleReset}>

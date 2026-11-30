@@ -4,9 +4,6 @@ export const IS_DEV = !cfg.apiPath
 export const API = cfg.apiPath || '/api.php'
 export const LANG = cfg.language || (navigator.language && navigator.language.startsWith('pl') ? 'pl' : 'en')
 export const LOGOUT_URL = cfg.logoutUrl || ''
-export const ENABLE_L5R = import.meta.env.DEV
-  ? import.meta.env.VITE_ENABLE_L5R === 'true'
-  : !!(cfg && cfg.enableL5r)
 
 function clientId() {
   let cid = sessionStorage.getItem('vtt2_cid')

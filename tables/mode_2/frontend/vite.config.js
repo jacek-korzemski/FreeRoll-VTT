@@ -13,16 +13,14 @@ function colorFromScheme(env) {
 
 // Dev: Vite (5173) + `php -S localhost:8080` uruchomiony w tables/mode_2.
 // /api.php jest proxowane, wiec ciasteczka i naglowki dzialaja bez CORS.
-// Schemat kolorow i flaga L5R w dev pochodza z /.env w korzeniu repo.
+// Schemat kolorow w dev pochodzi z /.env w korzeniu repo.
 export default defineConfig(({ mode }) => {
   const dev = mode === 'development'
   const env = loadEnv(mode, dev ? repoRoot : process.cwd(), '')
-  const l5r = env.VTT_ENABLE_L5R === 'true' || env.VTT_ENABLE_L5R === '1'
   return {
   envDir: dev ? repoRoot : process.cwd(),
   define: dev ? {
     'import.meta.env.VITE_COLOR_TEMPLATE': JSON.stringify(colorFromScheme(env)),
-    'import.meta.env.VITE_ENABLE_L5R': JSON.stringify(l5r ? 'true' : 'false'),
   } : {},
   plugins: [react()],
   base: mode === 'production' ? './' : '/',

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>L5R dice</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Kości L5R", "size": [3, 5], "singleton": true, "rolls": true }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
+  #app { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  .dice-player-name { padding: 8px 10px 0; }
+  .dice-player-name input { width: 100%; padding: 0.45rem 0.6rem; border: 2px solid transparent; background: rgba(255,255,255,.05); }
+  .dice-player-name input:focus { outline: none; border-color: var(--accent); }
+  .l5r-setup, .l5r-rolled, .l5r-explode, .l5r-summary { padding: 8px 10px; }
+  .l5r-selector-row, .l5r-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+  .l5r-selector-label { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; }
+  .l5r-counter { display: flex; align-items: center; gap: 4px; }
+  .l5r-counter button { width: 28px; height: 28px; padding: 0; }
+  .l5r-counter span { min-width: 1.2rem; text-align: center; font-weight: 700; }
+  .selector-die-icon, .l5r-die img { width: 36px; height: 36px; object-fit: contain; }
+  .l5r-roll-btn, .l5r-keep-btn, .l5r-finish-btn, .l5r-explode-btn {
+    flex: 1; background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; padding: 8px;
+  }
+  .l5r-setup .l5r-roll-btn { width: 100%; }
+  .l5r-reset-btn, .l5r-skip-btn { background: transparent; color: var(--dim); }
+  .l5r-dice-pool { display: flex; flex-wrap: wrap; gap: 6px; }
+  .l5r-die { width: 48px; height: 48px; border: 2px solid transparent; border-radius: 6px; background: rgba(0,0,0,.25); position: relative; cursor: pointer; }
+  .l5r-die.ring { border-color: #4a4a6a; } .l5r-die.skill { border-color: #2a5a8c; }
+  .l5r-die.selected { border-color: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .l5r-die.disabled { cursor: default; opacity: .75; }
+  .l5r-die img { width: 100%; height: 100%; pointer-events: none; }
+  .l5r-instruction, .l5r-kept-section h4, .l5r-available-section h4 { color: var(--dim); font-size: 12px; margin: 6px 0; }
+  .l5r-totals { display: flex; gap: 6px; }
+  .l5r-total { flex: 1; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 6px; text-align: center; }
+  .l5r-total .total-label { display: block; color: var(--dim); font-size: 10px; text-transform: uppercase; }
+  .l5r-total .total-value { font-size: 18px; font-weight: 800; }
+  .dice-history { display: flex; flex-direction: column; min-height: 0; flex: 1; border-top: 1px solid var(--border); }
+  .dice-history-header { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; }
+  .dice-history-header h3 { margin: 0; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .history-list { overflow: auto; flex: 1; }
+  .history-item { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .history-header { display: flex; gap: 6px; align-items: baseline; }
+  .history-player { color: var(--accent); font-weight: 700; font-size: 13px; }
+  .history-time, .history-badge { margin-left: auto; color: var(--dim); font-size: 11px; }
+  .history-badge { margin-left: 6px; border: 1px solid var(--border); border-radius: 8px; padding: 0 5px; }
+  .history-formula { color: var(--dim); font-size: 12px; margin-top: 2px; }
+  .history-total { font-size: 16px; font-weight: 800; }
+  .history-dice { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .history-dice img { width: 28px; height: 28px; }
+  .dice-placeholder { color: var(--dim); font-size: 12px; text-align: center; font-style: italic; margin: 8px 0; }
+  .fate-faces { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .fate-face {
+    width: 22px; height: 22px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 800; border: 1px solid var(--border); color: var(--dim);
+  }
+  .fate-face.plus { color: var(--ok); border-color: var(--ok); }
+  .fate-face.minus { color: var(--danger); border-color: var(--danger); }
+  .l5r-help { position: relative; display: flex; justify-content: flex-end; padding: 0 10px 4px; }
+  .l5r-help-btn {
+    width: 26px; height: 26px; padding: 0; border-radius: 50%;
+    border: 1px solid var(--border); background: rgba(255,255,255,.06);
+    color: var(--dim); font-family: Georgia, serif; font-style: italic; font-weight: 700;
+  }
+  .l5r-help-pop {
+    position: absolute; z-index: 5; top: 30px; right: 10px; left: 10px;
+    margin: 0; padding: 8px 8px 8px 22px; text-align: left;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    font-size: 12px; line-height: 1.4; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  }
+  .l5r-help-pop li { margin: 4px 0; }
+  @keyframes l5rHint {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 244, 214, 0); }
+    50% { box-shadow: 0 0 10px 2px rgba(255, 244, 214, 0.55); }
+  }
+  .l5r-hint { animation: l5rHint 1.25s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce) {
+    .l5r-hint { animation: none; box-shadow: 0 0 0 1px rgba(255, 244, 214, 0.5); }
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+(function () {
+  var RING = [
+    { faceId: 1, success: 0, opportunity: 0, strife: false, explosive: false },
+    { faceId: 2, success: 0, opportunity: 1, strife: true, explosive: false },
+    { faceId: 3, success: 0, opportunity: 1, strife: false, explosive: false },
+    { faceId: 4, success: 1, opportunity: 0, strife: true, explosive: false },
+    { faceId: 5, success: 1, opportunity: 0, strife: false, explosive: false },
+    { faceId: 6, success: 1, opportunity: 0, strife: true, explosive: true }
+  ];
+  var SKILL = [
+    { faceId: 1, success: 0, opportunity: 0, strife: false, explosive: false },
+    { faceId: 2, success: 0, opportunity: 0, strife: false, explosive: false },
+    { faceId: 3, success: 0, opportunity: 1, strife: false, explosive: false },
+    { faceId: 4, success: 0, opportunity: 1, strife: false, explosive: false },
+    { faceId: 5, success: 0, opportunity: 1, strife: false, explosive: false },
+    { faceId: 6, success: 1, opportunity: 0, strife: true, explosive: false },
+    { faceId: 7, success: 1, opportunity: 0, strife: true, explosive: false },
+    { faceId: 8, success: 1, opportunity: 0, strife: false, explosive: false },
+    { faceId: 9, success: 1, opportunity: 0, strife: false, explosive: false },
+    { faceId: 10, success: 1, opportunity: 1, strife: false, explosive: false },
+    { faceId: 11, success: 1, opportunity: 0, strife: true, explosive: true },
+    { faceId: 12, success: 1, opportunity: 0, strife: false, explosive: true }
+  ];
+  var STR = {
+    pl: { name: 'Twoje imię', roll: 'Rzut', ring: 'Kość pierścienia', skill: 'Kość umiejętności', keep: 'Zostaw zaznaczone', kept: 'Zostawione', available: 'Do wyboru', finish: 'Zakończ wybór', explode: 'Wybuch', skip: 'Pomiń wybuch', result: 'Wynik', success: 'Sukces', opportunity: 'Szansa', strife: 'Napięcie', save: 'Zapisz wynik', again: 'Od nowa', reset: 'Reset', history: 'Historia', empty: 'Brak rzutów', clear: 'Wyczyść', fate: 'Los', h1: 'Ustaw kości i rzuć.', h2: 'Zaznacz te, które zostawiasz, i kliknij Zatrzymaj.', h3: 'Jeśli jest wybuch, zaznacz te kości i kliknij Wybuch. Możesz pominąć. Nowe kości znów wybierasz do zatrzymania.', h4: 'Na końcu Zapisz wynik.' },
+    en: { name: 'Your name', roll: 'Roll', ring: 'Ring die', skill: 'Skill die', keep: 'Keep selected', kept: 'Kept', available: 'Available', finish: 'Finish keeping', explode: 'Explode', skip: 'Skip explode', result: 'Result', success: 'Success', opportunity: 'Opportunity', strife: 'Strife', save: 'Save result', again: 'Roll again', reset: 'Reset', history: 'History', empty: 'No rolls yet', clear: 'Clear', fate: 'Fate', h1: 'Set the dice and roll.', h2: 'Select the ones you keep, then click Keep.', h3: 'If a die can explode, select it and click Explode. You can skip. New dice are chosen for keeping again.', h4: 'Finally, save the result.' }
+  };
+
+  var seq = 1;
+  var phase = 'setup';
+  var helpOpen = false;
+  var ringCount = 2;
+  var skillCount = 2;
+  var rolled = [];
+  var kept = [];
+  var selKeep = {};
+  var selExplode = {};
+  var whoName = '';
+
+  function lang() { return (VTT.lang === 'pl') ? STR.pl : STR.en; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function face(type, id) { return (VTT.imageBase || '') + (type === 'ring' ? 'd6-' : 'd12-') + id + '.png'; }
+  function rollFace(table) { return table[Math.floor(Math.random() * table.length)]; }
+  function ago(ts) {
+    var s = Math.floor(Date.now() / 1000 - (ts || 0));
+    if (s < 60) return s + 's';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + 'm';
+    return Math.floor(m / 60) + 'h';
+  }
+  function fateKind(value) {
+    var n = Number(value) || 0;
+    return n > 0 ? 'plus' : (n < 0 ? 'minus' : 'blank');
+  }
+  function fateGlyph(value) {
+    var n = Number(value) || 0;
+    return n > 0 ? '+' : (n < 0 ? '\u2212' : '');
+  }
+  function dieHtml(die, opts) {
+    opts = opts || {};
+    var src = face(die.type, die.faceId);
+    var cls = 'l5r-die ' + die.type + (opts.selected ? ' selected' : '') + (opts.disabled ? ' disabled' : '') + (opts.hint ? ' l5r-hint' : '');
+    return '<div class="' + cls + '" data-die="' + esc(die.id) + '"><img src="' + esc(src) + '" alt=""></div>';
+  }
+  function renderHistory() {
+    var L = lang();
+    var list = VTT.rolls.list().filter(function (r) { return r.type !== 'fate'; }).slice().reverse();
+    if (!list.length) return '<p class="dice-placeholder">' + L.empty + '</p>';
+    return list.map(function (r) {
+      var badge = r.type === 'l5r' ? '<span class="history-badge">L5R</span>' : (r.type === 'fate' ? '<span class="history-badge">' + esc(L.fate) + '</span>' : '');
+      var head = '<div class="history-header"><span class="history-player">' + esc(r.name || '') + '</span>' + badge +
+        '<span class="history-time">' + ago(r.ts) + '</span></div>';
+      if (r.type === 'l5r') {
+        var imgs = (r.dice || []).map(function (d) { return '<img src="' + esc(face(d.type, d.faceId)) + '" alt="">'; }).join('');
+        var t = r.totals || {};
+        return '<div class="history-item">' + head + '<div class="history-dice">' + imgs + '</div>' +
+          '<div class="history-total">' + (t.success || 0) + ' / ' + (t.opportunity || 0) + ' / ' + (t.strife || 0) + '</div></div>';
+      }
+      if (r.type === 'fate') {
+        var faces = (r.dice || []).map(function (d) {
+          return '<span class="fate-face ' + fateKind(d.value) + '">' + fateGlyph(d.value) + '</span>';
+        }).join('');
+        var n = Number(r.total) || 0;
+        return '<div class="history-item">' + head + '<div class="fate-faces">' + faces + '</div><div class="history-total">' + (n > 0 ? '+' + n : n) + '</div></div>';
+      }
+      return '<div class="history-item">' + head + '<div class="history-formula">' + esc(r.formula || '') + '</div>' +
+        '<div class="history-total">' + (r.total != null ? r.total : '') + '</div></div>';
+    }).join('');
+  }
+  function helpHtml(L) {
+    return '<div class="l5r-help"><button type="button" class="l5r-help-btn" id="l5r-help" aria-expanded="' + (helpOpen ? 'true' : 'false') + '">i</button>' +
+      (helpOpen ? '<ol class="l5r-help-pop"><li>' + esc(L.h1) + '</li><li>' + esc(L.h2) + '</li><li>' + esc(L.h3) + '</li><li>' + esc(L.h4) + '</li></ol>' : '') +
+      '</div>';
+  }
+
+  function renderL5r(L) {
+    if (phase === 'setup') {
+      return '<div class="l5r-setup"><div class="l5r-selector-row"><div class="l5r-selector-label"><img class="selector-die-icon" src="' + esc(face('ring', 5)) + '" alt=""><span>' + L.ring + '</span></div>' +
+        '<div class="l5r-counter"><button type="button" data-ring="-1">\u2212</button><span>' + ringCount + '</span><button type="button" data-ring="1">+</button></div></div>' +
+        '<div class="l5r-selector-row"><div class="l5r-selector-label"><img class="selector-die-icon" src="' + esc(face('skill', 8)) + '" alt=""><span>' + L.skill + '</span></div>' +
+        '<div class="l5r-counter"><button type="button" data-skill="-1">\u2212</button><span>' + skillCount + '</span><button type="button" data-skill="1">+</button></div></div>' +
+        '<button type="button" class="l5r-roll-btn" id="l5r-go"' + (ringCount + skillCount ? '' : ' disabled') + '>&#127922; ' + L.roll + '</button></div>';
+    }
+    if (phase === 'rolled') {
+      return '<div class="l5r-rolled"><p class="l5r-instruction">' + L.keep + '</p>' +
+        (kept.length ? '<div class="l5r-kept-section"><h4>' + L.kept + '</h4><div class="l5r-dice-pool kept">' + kept.map(function (d) { return dieHtml(d, { disabled: true }); }).join('') + '</div></div>' : '') +
+        '<div class="l5r-available-section"><h4>' + L.available + '</h4><div class="l5r-dice-pool">' + rolled.map(function (d) { return dieHtml(d, { selected: selKeep[d.id], hint: !Object.keys(selKeep).length }); }).join('') + '</div></div>' +
+        '<div class="l5r-actions"><button type="button" class="l5r-keep-btn' + (Object.keys(selKeep).length ? ' l5r-hint' : '') + '" id="keep"' + (Object.keys(selKeep).length ? '' : ' disabled') + '>&#10003; ' + L.keep + '</button>' +
+        (kept.length ? '<button type="button" class="l5r-skip-btn" id="finish-keep">' + L.finish + '</button>' : '') +
+        '<button type="button" class="l5r-reset-btn" id="l5r-reset">' + L.reset + '</button></div></div>';
+    }
+    if (phase === 'explode') {
+      return '<div class="l5r-explode"><p class="l5r-instruction">' + L.explode + '</p><div class="l5r-dice-pool">' +
+        kept.map(function (d) { return dieHtml(d, { selected: selExplode[d.id], disabled: !d.explosive || d.exploded, hint: !!(d.explosive && !d.exploded) }); }).join('') + '</div>' +
+        '<div class="l5r-actions"><button type="button" class="l5r-explode-btn' + (Object.keys(selExplode).length ? ' l5r-hint' : '') + '" id="boom"' + (Object.keys(selExplode).length ? '' : ' disabled') + '>&#128165; ' + L.explode + '</button>' +
+        '<button type="button" class="l5r-skip-btn" id="skip">' + L.skip + '</button></div></div>';
+    }
+    var succ = 0, opp = 0, strife = 0;
+    kept.forEach(function (d) { succ += d.success; opp += d.opportunity; if (d.strife) strife++; });
+    return '<div class="l5r-summary"><h4 class="l5r-instruction">' + L.result + '</h4><div class="l5r-dice-pool">' +
+      kept.map(function (d) { return dieHtml(d, { disabled: true }); }).join('') + '</div>' +
+      '<div class="l5r-totals"><div class="l5r-total"><span class="total-label">' + L.success + '</span><span class="total-value">' + succ + '</span></div>' +
+      '<div class="l5r-total"><span class="total-label">' + L.opportunity + '</span><span class="total-value">' + opp + '</span></div>' +
+      '<div class="l5r-total"><span class="total-label">' + L.strife + '</span><span class="total-value">' + strife + '</span></div></div>' +
+      '<div class="l5r-actions"><button type="button" class="l5r-finish-btn l5r-hint" id="save">' + L.save + '</button>' +
+      '<button type="button" class="l5r-reset-btn" id="l5r-reset">' + L.again + '</button></div></div>';
+  }
+  function render() {
+    var L = lang();
+    document.getElementById('app').innerHTML =
+      '<div class="dice-player-name"><input id="who" maxlength="20" placeholder="' + L.name + '" value="' + esc(whoName) + '"></div>' +
+      helpHtml(L) + renderL5r(L) +
+      '<div class="dice-history"><div class="dice-history-header"><h3>' + L.history + '</h3>' +
+      (VTT.me && VTT.me.role === 'gm' ? '<button type="button" id="clear-hist">' + L.clear + '</button>' : '') +
+      '</div><div class="history-list">' + renderHistory() + '</div></div>';
+    bind();
+  }
+  function bind() {
+    var help = document.getElementById('l5r-help');
+    if (help) help.addEventListener('click', function (e) {
+      e.stopPropagation();
+      helpOpen = !helpOpen;
+      render();
+    });
+    var who = document.getElementById('who');
+    if (who) who.addEventListener('input', function () { whoName = who.value.slice(0, 20); });
+    var clear = document.getElementById('clear-hist');
+    if (clear) clear.addEventListener('click', function () { VTT.rolls.clear && VTT.rolls.clear(); });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ring]'), function (b) {
+      b.addEventListener('click', function () { ringCount = Math.max(0, Math.min(10, ringCount + Number(b.getAttribute('data-ring')))); render(); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-skill]'), function (b) {
+      b.addEventListener('click', function () { skillCount = Math.max(0, Math.min(10, skillCount + Number(b.getAttribute('data-skill')))); render(); });
+    });
+    var go = document.getElementById('l5r-go');
+    if (go) go.addEventListener('click', function () {
+      rolled = [];
+      kept = [];
+      selKeep = {};
+      selExplode = {};
+      for (var i = 0; i < ringCount; i++) rolled.push(Object.assign({ id: 'r' + (seq++), type: 'ring' }, rollFace(RING)));
+      for (var j = 0; j < skillCount; j++) rolled.push(Object.assign({ id: 's' + (seq++), type: 'skill' }, rollFace(SKILL)));
+      phase = 'rolled';
+      render();
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#app .l5r-die[data-die]'), function (el) {
+      el.addEventListener('click', function () {
+        if (el.classList.contains('disabled')) return;
+        var id = el.getAttribute('data-die');
+        var bag = phase === 'explode' ? selExplode : selKeep;
+        if (bag[id]) delete bag[id]; else bag[id] = true;
+        render();
+      });
+    });
+    var keep = document.getElementById('keep');
+    if (keep) keep.addEventListener('click', function () {
+      var take = rolled.filter(function (d) { return selKeep[d.id]; });
+      rolled = rolled.filter(function (d) { return !selKeep[d.id]; });
+      kept = kept.concat(take);
+      selKeep = {};
+      phase = take.some(function (d) { return d.explosive && !d.exploded; }) ? 'explode' : (rolled.length ? 'rolled' : 'kept');
+      render();
+    });
+    var finish = document.getElementById('finish-keep');
+    if (finish) finish.addEventListener('click', function () { phase = 'kept'; render(); });
+    var boom = document.getElementById('boom');
+    if (boom) boom.addEventListener('click', function () {
+      var extra = [];
+      kept.forEach(function (d) {
+        if (selExplode[d.id] && d.explosive && !d.exploded) {
+          d.exploded = true;
+          extra.push(Object.assign({ id: 'e' + (seq++), type: d.type, fromExplosion: true }, rollFace(d.type === 'ring' ? RING : SKILL)));
+        }
+      });
+      selExplode = {};
+      rolled = extra;
+      phase = 'rolled';
+      render();
+    });
+    var skip = document.getElementById('skip');
+    if (skip) skip.addEventListener('click', function () { selExplode = {}; phase = rolled.length ? 'rolled' : 'kept'; render(); });
+    var reset = document.getElementById('l5r-reset');
+    if (reset) reset.addEventListener('click', function () { phase = 'setup'; rolled = []; kept = []; selKeep = {}; selExplode = {}; render(); });
+    var save = document.getElementById('save');
+    if (save) save.addEventListener('click', function () {
+      var totals = { success: 0, opportunity: 0, strife: 0 };
+      var dice = kept.map(function (d) {
+        totals.success += d.success;
+        totals.opportunity += d.opportunity;
+        if (d.strife) totals.strife++;
+        return { type: d.type, faceId: d.faceId, success: d.success, opportunity: d.opportunity, strife: !!d.strife, exploded: !!d.exploded };
+      });
+      VTT.rollL5r({ name: whoName, dice: dice, totals: totals }).then(function () {
+        phase = 'setup'; rolled = []; kept = []; render();
+      }).catch(function (e) { alert(e.message); });
+    });
+  }
+
+  VTT.ready(function () {
+    whoName = (VTT.me && VTT.me.name) || '';
+    try {
+      document.addEventListener('pointerdown', function (e) {
+        if (!helpOpen) return;
+        if (e.target.closest && e.target.closest('.l5r-help')) return;
+        helpOpen = false;
+        render();
+      });
+      VTT.rolls.onChange(function () {
+        var list = document.querySelector('.history-list');
+        if (list && phase !== 'rolled' && phase !== 'explode' && phase !== 'kept') {
+          list.innerHTML = renderHistory();
+          return;
+        }
+        if (list && phase !== 'setup') {
+          list.innerHTML = renderHistory();
+          return;
+        }
+        render();
+      });
+      render();
+    } catch (err) {
+      document.getElementById('app').textContent = err.message;
+    }
+  });
+})();
+</script>
+</body>
+</html>

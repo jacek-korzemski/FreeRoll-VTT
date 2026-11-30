@@ -197,6 +197,16 @@
       if (r.type === 'l5r') {
         var tot = r.totals || {};
         body = 'L5R: ' + esc(tot.success || 0) + ' / ' + esc(tot.opportunity || 0) + ' / ' + esc(tot.strife || 0);
+      } else if (r.type === 'fate') {
+        var bits = (r.dice || []).map(function (d) {
+          var n = Number(d.value) || 0;
+          return n > 0 ? '+' : (n < 0 ? '\u2212' : '\u25a1');
+        }).join(' ');
+        var total = Number(r.total) || 0;
+        var signed = total > 0 ? '+' + total : String(total);
+        var formula = ((r.dice || []).length) + 'dF';
+        if (r.modifier) formula += (r.modifier > 0 ? '+' : '') + r.modifier;
+        body = esc(formula) + ' [' + esc(bits) + '] \u2192 <span class="roll-res">' + esc(signed) + '</span>';
       } else {
         body = esc(r.formula || '') + (r.label ? ' (' + esc(r.label) + ')' : '') + ' → <span class="roll-res">' + esc(r.total != null ? r.total : '') + '</span>';
       }

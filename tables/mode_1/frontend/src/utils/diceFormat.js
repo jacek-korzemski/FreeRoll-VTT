@@ -1,7 +1,17 @@
 import { t } from '../lang'
 import { l5rRollHasDiceFaces, formatL5RLegacyTotal } from './l5rDiceDisplay'
+import { formatFateSigned } from './fateDice'
 
 export function formatRoll(roll) {
+  if (roll.type === 'fate') {
+    const count = (roll.dice || []).length
+    let formula = `${count}dF`
+    if (roll.modifier && roll.modifier !== 0) {
+      formula += roll.modifier > 0 ? ` + ${roll.modifier}` : ` − ${Math.abs(roll.modifier)}`
+    }
+    return formula
+  }
+
   if (roll.type === 'l5r') {
     if (l5rRollHasDiceFaces(roll)) {
       return roll.label || ''
@@ -32,6 +42,9 @@ export function formatRoll(roll) {
 }
 
 export function formatTotal(roll) {
+  if (roll.type === 'fate') {
+    return `= ${formatFateSigned(roll.total)}`
+  }
   if (roll.type === 'l5r') {
     if (l5rRollHasDiceFaces(roll)) return ''
     return formatL5RLegacyTotal(roll)

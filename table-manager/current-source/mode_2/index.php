@@ -191,7 +191,7 @@ button:active { transform: scale(0.98); }
 endif;
 
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
-$config = ['apiPath' => $base . 'api.php', 'language' => $lang, 'logoutUrl' => '?logout=1', 'colorTemplate' => $theme['id'], 'enableL5r' => vtt2L5rEnabled(), 'globalAssets' => vtt2GlobalRoot() !== null];
+$config = ['apiPath' => $base . 'api.php', 'language' => $lang, 'logoutUrl' => '?logout=1', 'colorTemplate' => $theme['id'], 'globalAssets' => vtt2GlobalRoot() !== null];
 ?>
 <!DOCTYPE html>
 <html lang="<?= $lang ?>" <?= $themeAttrs ?>>

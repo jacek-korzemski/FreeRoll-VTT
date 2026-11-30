@@ -311,8 +311,16 @@
       body = body || {};
       return request('roll', { type: 'l5r', name: body.name || '', label: body.label || '', dice: body.dice || [], totals: body.totals || {} });
     },
+    rollFate: function (body) {
+      body = body || {};
+      var count = parseInt(body.count, 10);
+      if (!count || count < 1) count = 4;
+      if (count > 10) count = 10;
+      var modifier = parseInt(body.modifier, 10);
+      if (isNaN(modifier)) modifier = 0;
+      return request('roll', { type: 'fate', name: body.name || '', count: count, modifier: modifier });
+    },
     expand: expandText,
-    features: { l5r: false },
     lang: 'en',
     imageBase: '',
     rolls: {
@@ -367,7 +375,6 @@
         VTT.me = cfg.me;
         VTT.widget = cfg.widget;
         VTT.manifest = cfg.manifest;
-        VTT.features = cfg.features || { l5r: false };
         VTT.lang = cfg.lang || 'en';
         VTT.imageBase = cfg.imageBase || '';
         data = clone(m.data) || {};

@@ -5,6 +5,8 @@ import { ENABLE_L5R } from '../../../config'
 import { parseRollExpression } from '../../utils/diceRollUtils'
 import { formatRoll, formatRollOutcome, formatTotal } from '../../utils/diceFormat'
 import { l5rRollHasDiceFaces } from '../../utils/l5rDiceDisplay'
+import FateDicePanel from '../molecules/FateDicePanel'
+import FateRollDice from '../molecules/FateRollDice'
 import { useNotesTemplate } from '../../contexts/NotesTemplateContext'
 import { getTableItem, setTableItem } from '../../utils/tableStorage'
 
@@ -25,6 +27,7 @@ const DICE_TYPES = [
 ]
 
 const MACRO_STORAGE_KEY = 'vtt_macros'
+const DICE_MODE_KEY = 'vtt_dice_mode'
 
 function loadMacros() {
   try {
@@ -37,8 +40,16 @@ function loadMacros() {
   }
 }
 
+function readSavedDiceMode() {
+  const saved = getTableItem(DICE_MODE_KEY)
+  if (saved === 'l5r' && ENABLE_L5R) return 'l5r'
+  if (saved === 'fate') return 'fate'
+  if (saved === 'macros' && loadMacros().length > 0) return 'macros'
+  return 'standard'
+}
+
 function DicePanel({ isOpen, onToggle, rollHistory, onRoll, pendingL5RRoll, onL5RRollConsumed, isGameMaster, onClearHistory }) {
-  const [mode, setMode] = useState('standard')
+  const [mode, setMode] = useState(readSavedDiceMode)
   const [selectedDice, setSelectedDice] = useState([])
   const [modifier, setModifier] = useState(0)
   const [playerName, setPlayerName] = useState('')
@@ -51,6 +62,10 @@ function DicePanel({ isOpen, onToggle, rollHistory, onRoll, pendingL5RRoll, onL5
     if (!ENABLE_L5R) return
     if (pendingL5RRoll?.token) setMode('l5r')
   }, [pendingL5RRoll])
+
+  useEffect(() => {
+    setTableItem(DICE_MODE_KEY, mode)
+  }, [mode])
 
   useEffect(() => {
     const saved = getTableItem('vtt_player_name')
@@ -200,6 +215,12 @@ function DicePanel({ isOpen, onToggle, rollHistory, onRoll, pendingL5RRoll, onL5
           >
             {t('dice.standardMode')}
           </button>
+          <button
+            className={mode === 'fate' ? 'active' : ''}
+            onClick={() => setMode('fate')}
+          >
+            {t('dice.fateMode')}
+          </button>
           {macros.length > 0 && (
             <button
               className={mode === 'macros' ? 'active' : ''}
@@ -317,6 +338,10 @@ function DicePanel({ isOpen, onToggle, rollHistory, onRoll, pendingL5RRoll, onL5
           </>
         )}
 
+        {mode === 'fate' && (
+          <FateDicePanel playerName={playerName} onRoll={onRoll} />
+        )}
+
         {ENABLE_L5R && mode === 'l5r' && L5RDicePanel && (
           <Suspense fallback={<div className="l5r-dice-loading">…</div>}>
             <L5RDicePanel
@@ -351,13 +376,20 @@ function DicePanel({ isOpen, onToggle, rollHistory, onRoll, pendingL5RRoll, onL5
                 const total = formatTotal(roll)
                 const outcome = formatRollOutcome(roll)
                 const showL5RDice = roll.type === 'l5r' && l5rRollHasDiceFaces(roll) && L5RRollDice
+                const isFate = roll.type === 'fate'
                 return (
-                <div key={roll.id || idx} className={`history-item ${roll.type === 'l5r' ? 'l5r-roll' : ''}`}>
+                <div key={roll.id || idx} className={`history-item ${roll.type === 'l5r' ? 'l5r-roll' : ''} ${isFate ? 'fate-roll' : ''}`}>
                   <div className="history-header">
                     <span className="history-player">{roll.player}</span>
                     {roll.type === 'l5r' && <span className="history-badge">L5R</span>}
+                    {isFate && <span className="history-badge fate">{t('dice.fateMode')}</span>}
                     <span className="history-time">{timeAgo(roll.timestamp)}</span>
                   </div>
+                  {isFate && (
+                    <div className="history-dice">
+                      <FateRollDice dice={roll.dice} />
+                    </div>
+                  )}
                   {showL5RDice ? (
                     <>
                       {formula && <div className="history-formula">{formula}</div>}

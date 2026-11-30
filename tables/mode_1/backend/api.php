@@ -2676,6 +2676,35 @@ try {
                             ],
                             'timestamp' => $input['timestamp'] ?? (time() * 1000)
                         ];
+                    } elseif ($rollType === 'fate') {
+                        $diceIn = array_slice(is_array($input['dice'] ?? null) ? $input['dice'] : [], 0, 10);
+                        $dice = [];
+                        foreach ($diceIn as $die) {
+                            $value = intval(is_array($die) ? ($die['value'] ?? 0) : 0);
+                            if ($value !== -1 && $value !== 0 && $value !== 1) {
+                                continue;
+                            }
+                            $dice[] = ['value' => $value];
+                        }
+                        if ($dice === []) {
+                            http_response_code(400);
+                            echo json_encode(['success' => false, 'error' => 'Brak kosci']);
+                            break;
+                        }
+                        $modifier = intval($input['modifier'] ?? 0);
+                        $sum = 0;
+                        foreach ($dice as $die) {
+                            $sum += $die['value'];
+                        }
+                        $newRoll = [
+                            'id' => generateId(),
+                            'player' => htmlspecialchars(mb_substr($input['player'] ?? 'Anonymous', 0, 100)),
+                            'type' => 'fate',
+                            'dice' => $dice,
+                            'modifier' => $modifier,
+                            'total' => $sum + $modifier,
+                            'timestamp' => $input['timestamp'] ?? (time() * 1000)
+                        ];
                     } else {
                         // Rzut standardowy
                         $newRoll = [

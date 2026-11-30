@@ -124,7 +124,7 @@ In the project root run **one** of:
 - `scripts/build.bat` – interactive build script (prompts in English, default UI language: **en**)
 - `scripts/build_pl.bat` – interactive build script (prompts in Polish, default UI language: **pl**)
 
-The script will ask you for deployment settings (passwords, base path, UI language, L5R, CORS). It then runs `npm run build`, `composer install --no-dev` in the backend, assembles `build/mode_1/`, and copies the package to `table-manager/current-source/mode_1/`. The JavaScript bundle always contains the L5R module. The L5R answer only sets `VTT_ENABLE_L5R` in the standalone `build/mode_1/.env`. `scripts/build_mode2.bat` does the same for the widget table and `current-source/mode_2/`.
+The script will ask you for deployment settings (passwords, base path, UI language, L5R, CORS). It then runs `npm run build`, `composer install --no-dev` in the backend, assembles `build/mode_1/`, and copies the package to `table-manager/current-source/mode_1/`. The JavaScript bundle always contains the L5R module. The L5R answer only sets `VTT_ENABLE_L5R` in the standalone `build/mode_1/.env`. `scripts/build_mode2.bat` assembles the widget table into `build/mode_2/` and `current-source/mode_2/`. Fate dice and L5R dice are always in that package.
 
 All deployment settings are stored in **`build/mode_1/.env`** (see [`deploy.env.example`](tables/mode_1/deploy.env.example)). The frontend bundle is path‑ and language‑agnostic; `index.php` reads `.env` at runtime.
 

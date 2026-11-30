@@ -1,4 +1,4 @@
-import { assetBase, apiGet, fetchAssetText, ENABLE_L5R, LANG } from './api.js'
+import { assetBase, apiGet, fetchAssetText, LANG } from './api.js'
 
 const MARK = 'vtt2'
 
@@ -253,7 +253,6 @@ export class Hub {
               widget: this.widgetInfo(w),
               manifest: w.manifest || {},
               assetBase: assetBase(),
-              features: { l5r: ENABLE_L5R },
               lang: LANG,
               imageBase: new URL('widgets/l5r/', location.href).href,
             },
@@ -309,7 +308,9 @@ export class Hub {
           try {
             const body = m.type === 'l5r'
               ? { type: 'l5r', label: m.label, dice: m.dice, totals: m.totals }
-              : { formula: m.formula, label: m.label, check: m.check, target: m.target }
+              : m.type === 'fate'
+                ? { type: 'fate', count: m.count, modifier: m.modifier }
+                : { formula: m.formula, label: m.label, check: m.check, target: m.target }
             if (m.name) body.name = m.name
             const r = await this.ctx.roll(body)
             this.reply(id, m.id, r)

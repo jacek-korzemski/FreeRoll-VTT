@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Map</title>
 <script type="application/json" id="vtt-manifest">
-{ "name": "Mapa", "size": [8, 6], "exports": ["bg", "cell", "tokens", "elements", "ping"], "accepts": ["map-asset"] }
+{ "name": "Mapa", "size": [6, 5], "exports": ["bg", "cell", "tokens", "elements", "ping"], "accepts": ["map-asset"] }
 </script>
 <style>
   html, body { height: 100%; }
@@ -40,14 +40,69 @@
   .token-confirm { top: 50%; transform: translate(-50%, -50%); flex-direction: column; align-items: center; background: rgba(0,0,0,.72); color: #fff; padding: 6px; border-radius: 8px; font-size: 12px; width: max-content; }
   .token button { width: 28px; height: 28px; border-radius: 50%; padding: 0; line-height: 1; }
   .token button.danger { border-color: var(--danger); color: var(--danger); }
-  .map-el { z-index: 2; pointer-events: none; }
+  .map-el { z-index: 2; pointer-events: none; transition: filter 0.15s, outline 0.15s; }
   .map-el img { display: block; width: auto; height: auto; max-width: none; pointer-events: none; -webkit-user-drag: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
+  body.tool-edit .map-el, body.tool-erase-el .map-el { pointer-events: auto; cursor: pointer; }
   body.tool-edit .map-el img, body.tool-erase-el .map-el img { pointer-events: auto; cursor: pointer; }
+  body.tool-edit .map-el:hover {
+    filter: brightness(1.2);
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
   .map-el.relocating { opacity: .35; }
-  .map-el.menu-open { z-index: 28; }
-  .radial { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 40; pointer-events: none; }
-  .radial button { position: absolute; width: 36px; height: 36px; border-radius: 50%; padding: 0; pointer-events: auto; transform: translate(-50%, -50%) translate(var(--x), var(--y)); }
+  body.is-relocating #view { cursor: crosshair; }
+  body.is-relocating .map-el,
+  body.is-relocating .map-el img,
+  body.is-relocating .token { pointer-events: none; }
+  body.is-relocating .map-el:hover { outline: none; filter: none; }
+  .map-el.menu-open { z-index: 28; filter: brightness(1.12); outline: none; }
+  body.tool-edit .map-el.menu-open:hover { outline: none; }
+  .map-el.menu-open img { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .radial { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 40; pointer-events: none; }
+  .radial-backdrop {
+    position: absolute; left: 0; top: 0; width: 168px; height: 168px; margin-left: -84px; margin-top: -84px;
+    border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.22) 62%, transparent 72%);
+  }
+  .radial.pop .radial-backdrop { animation: map-radial-fade 0.22s ease-out both; }
+  .radial button {
+    position: absolute; left: 0; top: 0; width: 36px; height: 36px; margin: 0; padding: 0;
+    display: flex; align-items: center; justify-content: center; border-radius: 50%;
+    border: 2px solid var(--accent); background: var(--panel); color: var(--text);
+    font-size: 16px; line-height: 1; cursor: pointer; pointer-events: auto;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transform: translate(calc(-50% + var(--radial-x)), calc(-50% + var(--radial-y))) scale(1);
+  }
+  .radial.pop button { animation: map-radial-pop 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  .radial button.center { z-index: 2; width: 40px; height: 40px; }
+  .radial button:hover {
+    background: var(--accent); color: var(--accent-text);
+    transform: translate(calc(-50% + var(--radial-x)), calc(-50% + var(--radial-y))) scale(1.08);
+    z-index: 3;
+  }
+  .radial button:active { transform: translate(calc(-50% + var(--radial-x)), calc(-50% + var(--radial-y))) scale(0.94); }
   .radial button.danger { border-color: var(--danger); }
+  .radial button.danger:hover { background: var(--danger); color: #fff; }
+  @keyframes map-radial-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes map-radial-pop {
+    from { opacity: 0; transform: translate(-50%, -50%) scale(0.35); }
+    to { opacity: 1; transform: translate(calc(-50% + var(--radial-x)), calc(-50% + var(--radial-y))) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .radial.pop .radial-backdrop, .radial.pop button { animation: none; }
+  }
+  .erase-mark {
+    display: none; position: absolute; left: 50%; top: 50%; z-index: 8; width: 40px; height: 40px;
+    transform: translate(-50%, -50%); align-items: center; justify-content: center;
+    border-radius: 50%; border: 2px solid var(--danger); background: rgba(0, 0, 0, 0.72);
+    color: #fff; font-size: 22px; line-height: 1; pointer-events: none;
+  }
+  body.tool-erase-tokens .token { cursor: crosshair; }
+  body.tool-erase-tokens .token:hover .erase-mark { display: flex; }
+  body.tool-erase-tokens .token:hover .token-ui,
+  body.tool-erase-tokens .token:hover .token-trash,
+  body.tool-erase-tokens .token.open .token-ui,
+  body.tool-erase-tokens .token.open .token-trash { display: none; }
   .ghost-anchor { position: absolute; outline: 2px dashed var(--accent); background: rgba(233,69,96,.15); }
   .ghost-anchor.blocked { outline-color: var(--danger); background: rgba(239,68,68,.25); }
   .ghost-img { position: absolute; transform: translate(-50%, -50%); opacity: .8; }
@@ -145,6 +200,7 @@
   var editing = null;
   var confirming = null;
   var menuFor = null;
+  var menuPop = false;
   var relocating = null;
   var noteFor = null;
   var pingTimer = 0;
@@ -445,7 +501,12 @@
     img.src = VTT.assets.url(t.src);
     el.appendChild(img);
 
-    if (VTT.canEdit && !(editing && editing.id === t.id) && confirming !== t.id) {
+    if (board.tool === 'erase-tokens' && VTT.canEdit) {
+      var mark = document.createElement('div');
+      mark.className = 'erase-mark';
+      mark.textContent = '\u274C';
+      el.appendChild(mark);
+    } else if (VTT.canEdit && !relocating && !(editing && editing.id === t.id) && confirming !== t.id) {
       var ui = document.createElement('div');
       ui.className = 'token-ui';
       ui.appendChild(btn('\u2699', 'icon', function () {
@@ -534,25 +595,32 @@
 
     if (menuFor === e.id && VTT.canEdit) {
       var menu = document.createElement('div');
-      menu.className = 'radial';
-      menu.appendChild(radialBtn({ id: 'move', icon: '\u2725', key: 'move' }, 0, 0, e));
-      RING.forEach(function (action) {
+      menu.className = menuPop ? 'radial pop' : 'radial';
+      var backdrop = document.createElement('div');
+      backdrop.className = 'radial-backdrop';
+      menu.appendChild(backdrop);
+      menu.appendChild(radialBtn({ id: 'move', icon: '\u2725', key: 'move' }, 0, 0, e, 0, true));
+      RING.forEach(function (action, index) {
         var rad = action.angle * Math.PI / 180;
-        menu.appendChild(radialBtn(action, Math.cos(rad) * 58, Math.sin(rad) * 58, e));
+        menu.appendChild(radialBtn(action, Math.cos(rad) * 58, Math.sin(rad) * 58, e, (index + 1) * 40, false));
       });
       el.appendChild(menu);
     }
     pieces.appendChild(el);
   }
 
-  function radialBtn(action, x, y, element) {
+  function radialBtn(action, x, y, element, delay, center) {
     var b = document.createElement('button');
     b.type = 'button';
     b.textContent = action.icon;
     b.title = tr(action.key);
-    if (action.danger) b.className = 'danger';
-    b.style.setProperty('--x', x + 'px');
-    b.style.setProperty('--y', y + 'px');
+    var cls = [];
+    if (center) cls.push('center');
+    if (action.danger) cls.push('danger');
+    if (cls.length) b.className = cls.join(' ');
+    b.style.setProperty('--radial-x', x + 'px');
+    b.style.setProperty('--radial-y', y + 'px');
+    if (delay) b.style.animationDelay = delay + 'ms';
     b.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); });
     b.addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -585,9 +653,15 @@
     e.stopPropagation();
     e.preventDefault();
     if (!VTT.canEdit) return;
+    if (relocating) {
+      commitRelocate(cellFromPoint(e.clientX, e.clientY));
+      return;
+    }
     if (board.tool === 'erase-elements') { removeElement(element.id); return; }
     if (board.tool === 'edit-elements') {
-      menuFor = menuFor === element.id ? null : element.id;
+      var opening = menuFor !== element.id;
+      menuFor = opening ? element.id : null;
+      menuPop = opening;
       relocating = null;
       render();
     }
@@ -598,6 +672,10 @@
     if (e.target.closest('button, input, textarea, .token-ui, .token-edit, .token-confirm')) return;
     e.stopPropagation();
     if (!VTT.canEdit) return;
+    if (relocating) {
+      commitRelocate(cellFromPoint(e.clientX, e.clientY));
+      return;
+    }
     var board = activeBoard();
     if (board.tool === 'erase-tokens') { removeToken(token.id); return; }
     if (!canDragTokens(board)) return;
@@ -727,7 +805,9 @@
     var board = activeBoard();
     document.body.classList.toggle('tool-edit', board.tool === 'edit-elements');
     document.body.classList.toggle('tool-erase-el', board.tool === 'erase-elements');
-    if (board.tool !== 'edit-elements') menuFor = null;
+    document.body.classList.toggle('tool-erase-tokens', board.tool === 'erase-tokens' && !!VTT.canEdit);
+    if (board.tool !== 'edit-elements') { menuFor = null; menuPop = false; relocating = null; }
+    document.body.classList.toggle('is-relocating', !!relocating);
     document.getElementById('bg').textContent = tr('background');
     document.getElementById('addToken').textContent = tr('addToken');
     document.getElementById('gridLabel').textContent = tr('grid');
@@ -758,6 +838,7 @@
     pieces.innerHTML = '';
     elements().forEach(function (e) { paintElement(e, c, board); });
     tokens().forEach(function (t) { paintToken(t, c, board); });
+    menuPop = false;
     updateGhost();
     syncPing();
   }
@@ -777,10 +858,15 @@
 
   function onStageDown(e) {
     if (e.button !== 0) return;
+    if (relocating) {
+      if (e.target.closest('#bar, #note, button, input, textarea')) return;
+      if (!VTT.canEdit) return;
+      commitRelocate(cellFromPoint(e.clientX, e.clientY));
+      return;
+    }
     if (e.target.closest('.token, .map-el, .radial, button, input')) return;
     if (!VTT.canEdit) return;
     var pos = cellFromPoint(e.clientX, e.clientY);
-    if (relocating) { commitRelocate(pos); return; }
     var board = activeBoard();
     if (menuFor) { menuFor = null; render(); return; }
     if (!pos) return;

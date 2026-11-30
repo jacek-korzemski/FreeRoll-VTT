@@ -53,7 +53,7 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 2. Open **Files** (GM), create a folder `widgets` and upload `hello.html` there (`files/widgets/hello.html`).
 3. Click **+ Widget** and pick "Hello". Open the eye to show it to players and the padlock to let them click.
 
-Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`.
+Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`.
 
 `assets.html` ("Assety") and `map.html` ("Mapa") are the tactical scene. Assets browses table images and `global/map|tokens`, and the switch chooses place map element, place token, erase tokens, erase map elements, edit map elements, or ping. A click or a drag (`map-asset`) puts the object on the map. The map stores `tokens`, `elements` and `ping`. A GM note on a token lives in `gm:notes` and is not sent to players.
 
@@ -131,7 +131,8 @@ Server-enforced private key prefixes:
 | Call | Meaning |
 |---|---|
 | `VTT.roll(formula, { label, check, target, name })` | Rolls on the server and returns a promise with the entry. `check` is `lte`, `lt`, `gte` or `gt` against `target`. `name` is the name stored with the roll. |
-| `VTT.rollL5r({ name, label, dice, totals })` | Stores an L5R roll (the widget rolls the faces). Works only when the table has L5R enabled. |
+| `VTT.rollFate({ name, count, modifier })` | The server rolls Fate dice. `count` is 1–10 (default 4). Faces are `+1`, `0` and `−1`, two of each. Stores `dice`, `modifier` and `total`. |
+| `VTT.rollL5r({ name, label, dice, totals })` | Stores an L5R roll (the widget rolls the faces). |
 | `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` / `VTT.rolls.clear()` | Shared history (needs `"rolls": true` in the manifest). `clear` is GM only. |
 | `VTT.expand(text)` | Replaces `@fields` in a text. |
 
@@ -294,8 +295,8 @@ cd tables/mode_2/frontend && npm install && npm run dev   # http://localhost:517
 
 There is no login in dev (no `.env` and a localhost client). The bottom-right button switches GM and player. Dev data: `tables/mode_2/data/state.json`.
 
-The dev colour scheme for both tables is `VTT_COLOR_SCHEME` in the repo-root `.env`: 1 crimson, 2 ember, 3 forest, 4 ocean, 5 violet. An unknown number means crimson. `VTT_ENABLE_L5R=true` in the same file turns on L5R dice in the dice widget.
+The dev colour scheme for both tables is `VTT_COLOR_SCHEME` in the repo-root `.env`: 1 crimson, 2 ember, 3 forest, 4 ocean, 5 violet. An unknown number means crimson. Fate dice and L5R dice are always available; `VTT_ENABLE_L5R` does not turn them on in mode_2.
 
-Production: run `scripts\build_mode2.bat`. `BUILD_ENABLE_L5R=true` (or answering `true`) keeps the die images in `build/mode_2/widgets/l5r` and appends `VTT_ENABLE_L5R` to `build\mode_2\.env`. Edit `VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, optional `VTT_COLOR_TEMPLATE` (`crimson`, `ember`, `forest`, `ocean`, `violet`) and, for the shared library, `VTT_GLOBAL_ASSETS=1` plus `VTT_GLOBAL_ASSETS_PATH`. Upload the contents of `build/mode_2/` (PHP 7.4+). `data/` and `files/` must be writable. State, rolls and uploads stay in `data/` and `files/`.
+Production: run `scripts\build_mode2.bat`. The package always includes `widgets/l5r` plus the `fate-die.html` and `l5r.html` widgets. Edit `VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, optional `VTT_COLOR_TEMPLATE` (`crimson`, `ember`, `forest`, `ocean`, `violet`) and, for the shared library, `VTT_GLOBAL_ASSETS=1` plus `VTT_GLOBAL_ASSETS_PATH` in `build\mode_2\.env`. Upload the contents of `build/mode_2/` (PHP 7.4+). `data/` and `files/` must be writable. State, rolls and uploads stay in `data/` and `files/`.
 
-Table Manager copies that package to `current-source/mode_2` and always adds `widgets/l5r`. A commit of mode_2 sources bumps the shared `VERSION` and rebuilds mode_1 as well. On a managed table the admin turns L5R on, and the owner attaches global assets when creating the table or in its settings.
+Table Manager copies that package to `current-source/mode_2` together with `widgets/l5r`. A commit of mode_2 sources bumps the shared `VERSION` and rebuilds mode_1 as well. The owner attaches global assets when creating the table or in its settings.

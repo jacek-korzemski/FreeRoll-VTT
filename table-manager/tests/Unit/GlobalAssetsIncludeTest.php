@@ -26,8 +26,8 @@ class GlobalAssetsIncludeTest extends TestCase
             mkdir($this->tempRoot.$dir, 0777, true);
         }
 
-        require_once dirname(__DIR__, 2).'/../backend/include/storage-quota.php';
-        require_once dirname(__DIR__, 2).'/../backend/include/global-assets.php';
+        require_once dirname(__DIR__, 2).'/../tables/mode_1/backend/include/storage-quota.php';
+        require_once dirname(__DIR__, 2).'/../tables/mode_1/backend/include/global-assets.php';
         vttSetAssetBackendRoot($this->tempRoot.'/table');
         vttResetGlobalAssets();
     }

@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Character sheet</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Karta postaci", "size": [5, 7], "exports": ["*"], "accepts": ["fate-token"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; padding: 0; }
+  #top { display: flex; gap: 6px; padding: 6px; border-bottom: 1px solid var(--border); background: var(--panel); align-items: center; }
+  #top select { flex: 1; min-width: 0; }
+  #sheet { flex: 1; overflow: auto; padding: 8px; }
+  #msg { color: var(--dim); padding: 20px; text-align: center; }
+  #fate { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--border); background: var(--panel); min-height: 44px; }
+  #fate .label { font-weight: 600; white-space: nowrap; }
+  #coins { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+  #coins img { width: 28px; height: 28px; cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }
+  body.drop-ready #fate { outline: 2px dashed var(--accent); outline-offset: -2px; }
+
+  /* styl szablonow kart (tpl-table, section-header, pola) */
+  .tpl-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+  .tpl-table td { border: 1px solid var(--border); padding: 4px 6px; vertical-align: top; }
+  .section-header { background: var(--accent); color: var(--accent-text); font-weight: 700; letter-spacing: .03em; }
+  .section-header-sm { background: var(--panel2); color: var(--dim); font-weight: 600; font-size: 12px; }
+  .center { text-align: center; } .right { text-align: right; }
+  input.plain, textarea.plain { background: transparent; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; }
+  input.wide, textarea.wide { width: 100%; }
+  input.box { text-align: center; } input.xs { width: 44px; } input.sm { width: 60px; } input.md { width: 90px; }
+  input.circle { width: 52px; height: 52px; border-radius: 50%; text-align: center; font-size: 18px; font-weight: 700; }
+  .roll-btn { padding: 1px 8px; }
+  table { max-width: 100%; }
+</style>
+<style id="tpl-style"></style>
+</head>
+<body>
+<div id="top" hidden>
+  <select id="tpl"></select>
+  <button id="reload" title="Reload template">&#8635;</button>
+</div>
+<div id="sheet"><div id="msg"></div></div>
+<div id="fate">
+  <span class="label">&#129689; Tokeny losu: <b id="fateN">0</b></span>
+  <span id="coins"></span>
+</div>
+
+<script>
+(function () {
+  var COIN = 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="29" fill="#e0b050" stroke="#8a6416" stroke-width="4"/><circle cx="32" cy="32" r="21" fill="none" stroke="#fff3c4" stroke-width="2" opacity=".7"/><text x="32" y="41" text-anchor="middle" font-size="26" font-family="serif" font-weight="700" fill="#7a5410">F</text></svg>'
+  );
+  var RESERVED = { template: 1, fate: 1 };
+  var sheet = document.getElementById('sheet');
+  var timers = {};
+  var loaded = null;
+
+  // ------------------------------------------------------------ pola szablonu
+
+  function fieldName(el) { return el.getAttribute('data-field'); }
+  function isCheck(el) { return el.type === 'checkbox'; }
+  function valueOf(el) { return isCheck(el) ? !!el.checked : el.value; }
+
+  function setEl(el, v) {
+    if (isCheck(el)) el.checked = truthy(v);
+    else if (el.value !== String(v == null ? '' : v)) el.value = v == null ? '' : v;
+  }
+  function truthy(v) { return v === true || v === 'on' || v === 'true'; }
+
+  function writeField(el) {
+    var name = fieldName(el);
+    if (!name || RESERVED[name]) return;
+    clearTimeout(timers[name]);
+    delete timers[name];
+    VTT.state.set(name, valueOf(el));
+  }
+
+  function flush() {
+    Object.keys(timers).forEach(function (name) {
+      var el = sheet.querySelector('[data-field="' + name + '"]');
+      if (el) writeField(el);
+    });
+  }
+
+  function bindFields() {
+    var els = sheet.querySelectorAll('[data-field]');
+    Array.prototype.forEach.call(els, function (el) {
+      var name = fieldName(el);
+      if (RESERVED[name]) return;
+      setEl(el, VTT.state.get(name, isCheck(el) ? false : ''));
+      el.disabled = !VTT.canEdit;
+      el.addEventListener('input', function () {
+        if (isCheck(el)) return;
+        clearTimeout(timers[name]);
+        timers[name] = setTimeout(function () { writeField(el); }, 350);
+      });
+      el.addEventListener('change', function () { writeField(el); });
+    });
+  }
+
+  function refreshFields(changes) {
+    Array.prototype.forEach.call(sheet.querySelectorAll('[data-field]'), function (el) {
+      var name = fieldName(el);
+      if (changes && !(name in changes)) return;
+      if (document.activeElement === el) return;
+      setEl(el, VTT.state.get(name, isCheck(el) ? false : ''));
+    });
+  }
+
+  function setDisabled() {
+    Array.prototype.forEach.call(sheet.querySelectorAll('[data-field]'), function (el) { el.disabled = !VTT.canEdit; });
+    document.getElementById('top').hidden = !VTT.me || VTT.me.role !== 'gm';
+  }
+
+  // ------------------------------------------------------------ przyciski rzutow (data-roll)
+
+  function sameCellInput(btn) {
+    var td = btn.closest('td');
+    return td ? td.querySelector('input[data-field]') : null;
+  }
+  function checkOp(btn) {
+    var op = (btn.getAttribute('data-roll-check') || '').trim();
+    return op === 'lte' || op === 'gte' ? op : '';
+  }
+  function effective(btn) {
+    var expr = (btn.getAttribute('data-roll') || '').trim();
+    var input = sameCellInput(btn);
+    var id = input ? fieldName(input) : '';
+    var user = input ? String(input.value || '').trim() : '';
+    if (!expr) return user;
+    if (checkOp(btn)) return expr;
+    if (user && (!id || expr.indexOf('@' + id) < 0)) return expr + '+' + user;
+    return expr;
+  }
+
+  sheet.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-roll]');
+    if (!btn) return;
+    e.preventDefault();
+    flush();
+    var opts = { label: btn.getAttribute('data-roll-label') || '' };
+    var op = checkOp(btn);
+    if (op) {
+      var input = sameCellInput(btn);
+      var raw = input ? String(input.value == null ? '' : input.value).trim() : '';
+      if (/^[+-]?\d+$/.test(raw)) { opts.check = op; opts.target = parseInt(raw, 10); }
+    }
+    var formula = effective(btn);
+    if (!formula) return;
+    VTT.roll(formula, opts).catch(function (err) { console.warn(err.message); });
+  });
+
+  // ------------------------------------------------------------ szablon
+
+  function showMessage(text) { sheet.innerHTML = ''; var d = document.createElement('div'); d.id = 'msg'; d.textContent = text; sheet.appendChild(d); }
+
+  function loadTemplate(path) {
+    loaded = path;
+    if (!path) { showMessage(VTT.me.role === 'gm' ? 'Choose a template above.' : '...'); return; }
+    VTT.assets.read(path, 'text').then(function (html) {
+      if (loaded !== path) return;
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      var css = '';
+      Array.prototype.forEach.call(doc.querySelectorAll('style'), function (s) { css += s.textContent + '\n'; s.remove(); });
+      Array.prototype.forEach.call(doc.querySelectorAll('script, link, meta, title, iframe, object, embed'), function (s) { s.remove(); });
+      document.getElementById('tpl-style').textContent = css;
+      sheet.innerHTML = doc.body.innerHTML;
+      bindFields();
+    }).catch(function (err) { showMessage('Template error: ' + err.message); });
+  }
+
+  function fillTemplateList() {
+    if (VTT.me.role !== 'gm') return;
+    var sel = document.getElementById('tpl');
+    VTT.assets.list().then(function (entries) {
+      sel.innerHTML = '<option value="">- template -</option>';
+      entries.filter(function (e) { return e.type === 'file' && e.ext === 'html' && e.path.indexOf('widgets/') !== 0; }).forEach(function (e) {
+        var o = document.createElement('option');
+        o.value = e.path; o.textContent = e.path;
+        sel.appendChild(o);
+      });
+      sel.value = VTT.state.get('template', '');
+    }).catch(function () {});
+  }
+
+  // ------------------------------------------------------------ tokeny losu
+
+  function renderFate() {
+    var n = Math.max(0, parseInt(VTT.state.get('fate', 0), 10) || 0);
+    document.getElementById('fateN').textContent = n;
+    var box = document.getElementById('coins');
+    box.innerHTML = '';
+    for (var i = 0; i < Math.min(n, 30); i++) {
+      var img = document.createElement('img');
+      img.src = COIN;
+      img.alt = 'token';
+      img.draggable = false;
+      img.addEventListener('pointerdown', startCoinDrag);
+      box.appendChild(img);
+    }
+  }
+
+  function startCoinDrag(e) {
+    if (!VTT.canEdit) return;
+    e.preventDefault();
+    VTT.drag.start({ kind: 'fate-token', payload: { value: 1 }, ghost: COIN, x: e.clientX, y: e.clientY }, function () {
+      var n = Math.max(0, parseInt(VTT.state.get('fate', 0), 10) || 0);
+      if (n < 1) return false;
+      VTT.state.set('fate', n - 1);
+      return true;
+    });
+  }
+
+  VTT.drop.on('fate-token', function (payload) {
+    if (!VTT.canEdit) return false;
+    var n = Math.max(0, parseInt(VTT.state.get('fate', 0), 10) || 0);
+    VTT.state.set('fate', n + (parseInt(payload && payload.value, 10) || 1));
+    return true;
+  });
+
+  // ------------------------------------------------------------ start
+
+  VTT.ready(function () {
+    setDisabled();
+    fillTemplateList();
+    loadTemplate(VTT.state.get('template', ''));
+    renderFate();
+
+    document.getElementById('tpl').addEventListener('change', function (e) { VTT.state.set('template', e.target.value); });
+    document.getElementById('reload').addEventListener('click', function () { loadTemplate(VTT.state.get('template', '')); });
+
+    VTT.onPermission(setDisabled);
+    VTT.state.onChange(function (changes) {
+      if ('template' in changes) {
+        var sel = document.getElementById('tpl');
+        if (sel.value !== (changes.template || '')) sel.value = changes.template || '';
+        if (changes.template !== loaded) loadTemplate(changes.template || '');
+      }
+      if ('fate' in changes) renderFate();
+      refreshFields(changes);
+    });
+  });
+})();
+</script>
+</body>
+</html>

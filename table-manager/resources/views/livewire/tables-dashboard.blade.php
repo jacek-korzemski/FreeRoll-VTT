@@ -7,7 +7,7 @@
 
     @if (! $sourceReady)
         <x-status-banner type="warning">
-            Brak paczki źródłowej VTT. Wgraj wynik <code class="font-mono">build.bat</code> do
+            Brak paczki źródłowej VTT. Wgraj wynik <code class="font-mono">scripts/build.bat</code> do
             <code class="font-mono break-all">{{ $sourcePath }}</code>
             (pliki <code class="font-mono">index.php</code>, <code class="font-mono">assets/index.js</code> i <code class="font-mono">backend/vendor/autoload.php</code>).
         </x-status-banner>

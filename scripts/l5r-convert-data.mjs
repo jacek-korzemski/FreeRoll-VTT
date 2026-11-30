@@ -8,7 +8,7 @@
  *
  * Reads the 13 compendium tables (Weapons, Armors, Techniques, Schools, Clans,
  * Families, Titles, Distinctions, Passions, Adversities, Anxieties, Inversions,
- * Curriculum) and writes frontend/src/assets/l5r/data/*.json (committed).
+ * Curriculum) and writes tables/mode_1/frontend/src/assets/l5r/data/*.json (committed).
  * Player character-sheet exports in the same folder are ignored.
  */
 
@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const SRC_DIR = process.argv[2] || 'temp/Karty Postaci - Krabi Upór'
-const OUT_DIR = 'frontend/src/assets/l5r/data'
+const OUT_DIR = 'tables/mode_1/frontend/src/assets/l5r/data'
 
 function decodeCell(html) {
   return html

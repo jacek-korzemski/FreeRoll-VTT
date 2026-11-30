@@ -1,0 +1,209 @@
+<?php
+/**
+ * FreeRoll mode_2 - logowanie i start aplikacji.
+ * Konfiguracja w .env: VTT_PASSWORD, VTT_GM_PASSWORD, VTT_LANGUAGE (pl|en).
+ * Bez .env na localhost dziala tryb dev (bez logowania; w dev uzywaj Vite, patrz docs).
+ */
+define('VTT2_NO_DISPATCH', true);
+require_once __DIR__ . '/api.php';
+
+$env = vtt2Env();
+
+/** Motyw kolorow jak w mode_1: tokeny z themes.json, wybor przez .env VTT_COLOR_TEMPLATE (domyslnie crimson). */
+function vtt2Theme($env)
+{
+    $file = __DIR__ . '/themes.json';
+    $catalog = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+    $themes = is_array($catalog) && isset($catalog['themes']) && is_array($catalog['themes']) ? $catalog['themes'] : [];
+    $default = is_array($catalog) && isset($catalog['default']) ? (string)$catalog['default'] : 'crimson';
+    $id = strtolower(trim((string)($env['VTT_COLOR_TEMPLATE'] ?? '')));
+    if ($id === '' || !isset($themes[$id])) {
+        $scheme = trim((string)($env['VTT_COLOR_SCHEME'] ?? ''));
+        if ($scheme === '') {
+            $repoFile = dirname(__DIR__, 2) . '/.env';
+            $scheme = is_file($repoFile) ? (vtt2ParseEnvFile($repoFile)['VTT_COLOR_SCHEME'] ?? '') : '';
+        }
+        $map = [1 => 'crimson', 2 => 'ember', 3 => 'forest', 4 => 'ocean', 5 => 'violet'];
+        $mapped = $map[(int)trim((string)$scheme)] ?? '';
+        $id = ($mapped !== '' && isset($themes[$mapped]))
+            ? $mapped
+            : (isset($themes[$default]) ? $default : (count($themes) ? (string)key($themes) : 'crimson'));
+    }
+    $tokens = isset($themes[$id]['tokens']) && is_array($themes[$id]['tokens']) ? $themes[$id]['tokens'] : [];
+    $parts = [];
+    foreach ($tokens as $key => $value) {
+        if (!is_string($key) || !is_string($value) || !preg_match('/^[a-z0-9-]{1,40}$/', $key) || !preg_match('/^[#0-9a-zA-Z(),.% -]{1,60}$/', $value)) {
+            continue;
+        }
+        $parts[] = '--' . $key . ':' . $value;
+        if ($value[0] === '#' && preg_match('/^#([0-9a-fA-F]{6})$/', $value, $m)) {
+            $n = hexdec($m[1]);
+            $parts[] = '--' . $key . '-rgb:' . (($n >> 16) & 255) . ', ' . (($n >> 8) & 255) . ', ' . ($n & 255);
+        }
+    }
+    return ['id' => $id, 'style' => implode(';', $parts)];
+}
+
+$theme = vtt2Theme($env);
+$themeAttrs = 'data-theme="' . htmlspecialchars($theme['id'], ENT_QUOTES) . '" style="' . htmlspecialchars($theme['style'], ENT_QUOTES) . '"';
+$lang = strtolower($env['VTT_LANGUAGE'] ?? 'en') === 'pl' ? 'pl' : 'en';
+$L = $lang === 'pl' ? [
+    'title' => 'FreeRoll VTT - widgety',
+    'subtitle' => 'Podaj haslo, aby wejsc do gry',
+    'name' => 'Twoje imie (opcjonalnie)',
+    'password' => 'Haslo...',
+    'gm' => 'Jestem Mistrzem Gry',
+    'submit' => 'Wejdz do gry',
+    'error' => 'Nieprawidlowe haslo!',
+    'logout' => 'Wyloguj',
+] : [
+    'title' => 'FreeRoll VTT - widgets',
+    'subtitle' => 'Enter the password to join',
+    'name' => 'Your name (optional)',
+    'password' => 'Password...',
+    'gm' => "I'm Game Master",
+    'submit' => 'Enter game',
+    'error' => 'Invalid password!',
+    'logout' => 'Logout',
+];
+
+vtt2StartSession();
+$error = '';
+
+if (isset($_GET['logout'])) {
+    if (!empty($_SESSION['vtt2_cid'])) {
+        vtt2RemovePresence($_SESSION['vtt2_cid']);
+    }
+    $_SESSION = [];
+    header('Location: ' . strtok($_SERVER['REQUEST_URI'], '?'));
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
+    $isGm = !empty($_POST['is_gm']);
+    $expected = $isGm ? ($env['VTT_GM_PASSWORD'] ?? '') : ($env['VTT_PASSWORD'] ?? '');
+    if ($expected !== '' && hash_equals($expected, (string)$_POST['password'])) {
+        session_regenerate_id(true);
+        $_SESSION['vtt2_auth'] = true;
+        $_SESSION['vtt2_gm'] = $isGm;
+        $_SESSION['vtt2_name'] = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 40);
+        $_SESSION['vtt2_cid'] = 'c_' . bin2hex(random_bytes(8));
+        header('Location: ' . $_SERVER['REQUEST_URI']);
+        exit;
+    }
+    $error = $L['error'];
+}
+
+$authed = vtt2IsDev() || !empty($_SESSION['vtt2_auth']);
+
+if (!$authed):
+?>
+<!DOCTYPE html>
+<html lang="<?= $lang ?>" <?= $themeAttrs ?>>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><?= htmlspecialchars($L['title']) ?></title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, var(--color-bg) 0%, var(--color-panel) 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text-strong);
+}
+.login-container {
+    background: rgba(255, 255, 255, 0.05);
+    padding: 2rem 3rem;
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    text-align: center;
+    max-width: 400px;
+    width: 90%;
+}
+h1 { margin-bottom: 0.5rem; color: var(--color-accent); font-size: 2rem; }
+.subtitle { color: var(--color-text-dim); margin-bottom: 2rem; font-size: 0.9rem; }
+.error {
+    background: rgba(var(--color-accent-rgb), 0.2);
+    border: 1px solid var(--color-accent);
+    color: var(--color-accent-hover);
+    padding: 0.75rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+}
+form { display: flex; flex-direction: column; gap: 1rem; }
+input[type="password"], input[type="text"] {
+    padding: 0.875rem 1rem;
+    border: 2px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--color-text-strong);
+    font-size: 1rem;
+    transition: border-color 0.2s;
+}
+input[type="password"]:focus, input[type="text"]:focus { outline: none; border-color: var(--color-accent); }
+input::placeholder { color: var(--color-text-dim); }
+.gm-checkbox { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem; cursor: pointer; user-select: none; }
+.gm-checkbox input[type="checkbox"] { width: 1.2rem; height: 1.2rem; cursor: pointer; accent-color: var(--color-accent); }
+.gm-checkbox label { cursor: pointer; font-size: 0.9rem; color: var(--color-text-muted); }
+button {
+    padding: 0.875rem;
+    background: var(--color-accent);
+    color: var(--color-text-strong);
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+}
+button:hover { background: var(--color-accent-hover); }
+button:active { transform: scale(0.98); }
+.dice { font-size: 3rem; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+<div class="login-container">
+<div class="dice">&#127922;</div>
+<h1>FreeRoll VTT</h1>
+<p class="subtitle"><?= htmlspecialchars($L['subtitle']) ?></p>
+<?php if ($error): ?><div class="error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
+<form method="POST">
+<input type="text" name="name" maxlength="40" placeholder="<?= htmlspecialchars($L['name']) ?>">
+<input type="password" name="password" placeholder="<?= htmlspecialchars($L['password']) ?>" required autofocus>
+<div class="gm-checkbox">
+<input type="checkbox" id="is_gm" name="is_gm" value="1">
+<label for="is_gm"><?= htmlspecialchars($L['gm']) ?></label>
+</div>
+<button type="submit"><?= htmlspecialchars($L['submit']) ?></button>
+</form>
+</div>
+</body>
+</html>
+<?php
+    exit;
+endif;
+
+$base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/') . '/';
+$config = ['apiPath' => $base . 'api.php', 'language' => $lang, 'logoutUrl' => '?logout=1', 'colorTemplate' => $theme['id'], 'enableL5r' => vtt2L5rEnabled()];
+?>
+<!DOCTYPE html>
+<html lang="<?= $lang ?>" <?= $themeAttrs ?>>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title><?= htmlspecialchars($L['title']) ?></title>
+<script>window.__VTT2__=<?= json_encode($config, JSON_UNESCAPED_SLASHES) ?>;</script>
+<script type="module" crossorigin src="<?= htmlspecialchars($base) ?>app/index.js"></script>
+<link rel="stylesheet" crossorigin href="<?= htmlspecialchars($base) ?>app/index.css">
+</head>
+<body>
+<div id="root"></div>
+</body>
+</html>

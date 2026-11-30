@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Deck of Cards</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Talia kart", "size": [6, 6], "exports": ["deckType", "table"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .top { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+  .top select { font-size: 12px; }
+  .top .spacer { flex: 1; }
+  .btn-accent { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .btn-accent:hover:not(:disabled) { filter: brightness(1.1); background: var(--accent); }
+  .status-bar { display: flex; align-items: center; gap: 10px; padding: 5px 10px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--border); background: rgba(255,255,255,.02); flex-wrap: wrap; }
+  .status-bar strong { color: var(--text); }
+  .zones { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 10px; }
+  .zone { background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .zone-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--dim); flex-wrap: wrap; }
+  .zone-head .spacer { flex: 1; }
+  .cards-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; min-height: 44px; }
+  .empty-zone { font-size: 12px; color: var(--dim); font-style: italic; padding: 8px 0; }
+  .card {
+    width: 72px; min-height: 102px; border-radius: 7px; border: 1px solid var(--border);
+    background: linear-gradient(155deg, #f8fafc 0%, #e2e8f0 100%);
+    color: #0f172a; padding: 5px; display: flex; flex-direction: column; justify-content: space-between;
+    position: relative; box-shadow: 0 3px 10px rgba(0,0,0,.35); flex: 0 0 auto; transition: transform .15s;
+  }
+  .card.red { color: #b91c1c; }
+  .card.tarot { background: linear-gradient(155deg, #1e1b4b 0%, #312e81 100%); color: #fde68a; border-color: #f59e0b; }
+  .card.facedown { background: repeating-linear-gradient(45deg, #1e293b, #1e293b 6px, #334155 6px, #334155 12px); color: #e2e8f0; border-color: var(--accent); align-items: center; justify-content: center; }
+  .card.reversed .card-body { transform: rotate(180deg); }
+  .card-top { font-size: 12px; font-weight: 800; line-height: 1; display: flex; justify-content: space-between; }
+  .card-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 2px 0; }
+  .card-suit { font-size: 22px; line-height: 1; }
+  .card-name { font-size: 10px; font-weight: 700; line-height: 1.15; word-break: break-word; }
+  .rev-tag { font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: #fca5a5; text-align: center; }
+  .card-acts { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; margin-top: 3px; }
+  .card-acts button { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(15,23,42,.88); color: #f8fafc; border: 1px solid rgba(255,255,255,.25); }
+  .card-acts button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--accent-text); }
+  .card-owner { font-size: 10px; opacity: .75; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pile-box { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .deck-stack {
+    width: 68px; height: 96px; border-radius: 7px; border: 2px solid var(--accent);
+    background: repeating-linear-gradient(135deg, var(--panel2), var(--panel2) 7px, var(--panel) 7px, var(--panel) 14px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-weight: 800; box-shadow: 3px 3px 0 var(--panel), 5px 5px 0 var(--border); cursor: pointer;
+  }
+  .deck-stack.empty { opacity: .4; cursor: default; box-shadow: none; border-style: dashed; }
+  .deck-stack span { font-size: 20px; }
+  .deck-stack small { font-size: 10px; color: var(--dim); }
+  .hand-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+  .hbadge { padding: 2px 7px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); font-size: 11px; }
+  .drawer { border-top: 1px solid var(--border); padding-top: 8px; max-height: 150px; overflow: auto; display: flex; flex-wrap: wrap; gap: 4px; }
+  .mini-card { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: var(--panel2); border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 4px; }
+  .mini-card button { padding: 0 4px; font-size: 10px; border: 0; background: transparent; color: var(--danger); }
+  .chk { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="app" style="display:flex;flex-direction:column;height:100%;"></div>
+<script>
+(function () {
+  var SUITS = [
+    { id: 'S', sym: '♠', red: false },
+    { id: 'H', sym: '♥', red: true },
+    { id: 'D', sym: '♦', red: true },
+    { id: 'C', sym: '♣', red: false }
+  ];
+  var RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  var MAJOR = [
+    ['0', 'Głupiec', 'The Fool'], ['I', 'Mag', 'The Magician'], ['II', 'Arcykapłanka', 'The High Priestess'],
+    ['III', 'Cesarzowa', 'The Empress'], ['IV', 'Cesarz', 'The Emperor'], ['V', 'Kapłan', 'The Hierophant'],
+    ['VI', 'Kochankowie', 'The Lovers'], ['VII', 'Rydwan', 'The Chariot'], ['VIII', 'Siła', 'Strength'],
+    ['IX', 'Pustelnik', 'The Hermit'], ['X', 'Koło Fortuny', 'Wheel of Fortune'], ['XI', 'Sprawiedliwość', 'Justice'],
+    ['XII', 'Wisielec', 'The Hanged Man'], ['XIII', 'Śmierć', 'Death'], ['XIV', 'Umiarkowanie', 'Temperance'],
+    ['XV', 'Diabeł', 'The Devil'], ['XVI', 'Wieża', 'The Tower'], ['XVII', 'Gwiazda', 'The Star'],
+    ['XVIII', 'Księżyc', 'The Moon'], ['XIX', 'Słońce', 'The Sun'], ['XX', 'Sąd Ostateczny', 'Judgement'],
+    ['XXI', 'Świat', 'The World']
+  ];
+  var TAROT_SUITS = [
+    { id: 'W', sym: '🪄', pl: 'Buław', en: 'Wands' },
+    { id: 'C', sym: '🏆', pl: 'Kielichów', en: 'Cups' },
+    { id: 'S', sym: '⚔', pl: 'Mieczy', en: 'Swords' },
+    { id: 'P', sym: '🪙', pl: 'Denarów', en: 'Pentacles' }
+  ];
+  var TAROT_RANKS_PL = ['As', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Paź', 'Rycerz', 'Królowa', 'Król'];
+  var TAROT_RANKS_EN = ['Ace', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'Page', 'Knight', 'Queen', 'King'];
+
+  var STR = {
+    pl: {
+      std54: 'Standard 54 (+2 Jokery)',
+      std52: 'Standard 52',
+      tarot78: 'Tarot 78 (Pełny)',
+      tarot22: 'Tarot 22 (Wielkie Arkana)',
+      reversed: 'Odwrócone',
+      shuffle: 'Tasuj',
+      draw: 'Dobierz na rękę',
+      drawTable: 'Dobierz na stół',
+      reset: 'Resetuj talię',
+      deck: 'Talia',
+      left: 'w talii',
+      removed: 'Usunięte',
+      hands: 'Ręce graczy',
+      myHand: 'Moja ręka (prywatna)',
+      table: 'Stół / Odrzucone',
+      emptyHand: 'Nie masz kart na ręce. Kliknij „Dobierz na rękę”.',
+      emptyTable: 'Stół jest pusty.',
+      play: 'Na stół',
+      playDown: 'Zakryta',
+      flip: 'Odkryj',
+      toDeck: 'Do talii',
+      remove: 'Usuń z talii',
+      removeTop: 'Usuń wierzchnią',
+      browseDeck: 'Zarządzaj talią',
+      restore: 'Przywróć',
+      clearTable: 'Zdejmij ze stołu',
+      cards: 'kart',
+      jokerB: 'Czarny Joker',
+      jokerR: 'Czerwony Joker',
+      revTag: 'Odwrócona',
+      facedownLabel: 'Zakryta karta',
+      confirmReset: 'Zresetować całą talię, stół i ręce graczy?',
+      busyErr: 'Talia zmieniła się jednocześnie — spróbuj ponownie.'
+    },
+    en: {
+      std54: 'Standard 54 (+2 Jokers)',
+      std52: 'Standard 52',
+      tarot78: 'Tarot 78 (Full)',
+      tarot22: 'Tarot 22 (Major Arcana)',
+      reversed: 'Reversed',
+      shuffle: 'Shuffle',
+      draw: 'Draw to hand',
+      drawTable: 'Draw to table',
+      reset: 'Reset deck',
+      deck: 'Deck',
+      left: 'left',
+      removed: 'Removed',
+      hands: 'Hands',
+      myHand: 'My hand (private)',
+      table: 'Table / Discard',
+      emptyHand: 'Your hand is empty. Click "Draw to hand".',
+      emptyTable: 'Table is empty.',
+      play: 'Play',
+      playDown: 'Face down',
+      flip: 'Reveal',
+      toDeck: 'Return',
+      remove: 'Remove',
+      removeTop: 'Remove top',
+      browseDeck: 'Manage cards',
+      restore: 'Restore',
+      clearTable: 'Clear table',
+      cards: 'cards',
+      jokerB: 'Black Joker',
+      jokerR: 'Red Joker',
+      revTag: 'Reversed',
+      facedownLabel: 'Face down',
+      confirmReset: 'Reset the entire deck, table, and player hands?',
+      busyErr: 'Deck changed at the same time — try again.'
+    }
+  };
+
+  var showManage = false;
+  var showRemoved = false;
+
+  function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function isPl() { return VTT.lang === 'pl'; }
+  function myCid() { return (VTT.me && VTT.me.id) || 'anon'; }
+  function myName() { return (VTT.me && VTT.me.name) || (VTT.me && VTT.me.role === 'gm' ? 'MG' : 'Gracz'); }
+  function handKey(cid) { return 'priv:' + (cid || myCid()) + ':hand'; }
+
+  function buildDeck(type) {
+    var ids = [];
+    if (type === 'std52' || type === 'std54') {
+      SUITS.forEach(function (s) {
+        RANKS.forEach(function (r) { ids.push('P:' + s.id + ':' + r); });
+      });
+      if (type === 'std54') { ids.push('P:JB'); ids.push('P:JR'); }
+    } else {
+      MAJOR.forEach(function (_, idx) { ids.push('TM:' + idx); });
+      if (type === 'tarot78') {
+        TAROT_SUITS.forEach(function (s) {
+          for (var i = 0; i < 14; i++) ids.push('TN:' + s.id + ':' + i);
+        });
+      }
+    }
+    return ids;
+  }
+
+  function shuffleArr(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  function cardMeta(id) {
+    var t = L();
+    if (!id) return { tarot: false, red: false, top: '?', suit: '?', name: '?' };
+    var p = String(id).split(':');
+    if (p[0] === 'P') {
+      if (p[1] === 'JB') return { tarot: false, red: false, top: '★', suit: '🃏', name: t.jokerB };
+      if (p[1] === 'JR') return { tarot: false, red: true, top: '★', suit: '🃏', name: t.jokerR };
+      var sObj = SUITS.filter(function (s) { return s.id === p[1]; })[0] || SUITS[0];
+      return { tarot: false, red: sObj.red, top: p[2] + sObj.sym, suit: sObj.sym, name: p[2] + ' ' + sObj.sym };
+    }
+    if (p[0] === 'TM') {
+      var m = MAJOR[parseInt(p[1], 10)] || MAJOR[0];
+      return { tarot: true, red: false, top: m[0], suit: '✦', name: isPl() ? m[1] : m[2] };
+    }
+    if (p[0] === 'TN') {
+      var ts = TAROT_SUITS.filter(function (s) { return s.id === p[1]; })[0] || TAROT_SUITS[0];
+      var ri = parseInt(p[2], 10) || 0;
+      var rName = isPl() ? TAROT_RANKS_PL[ri] : TAROT_RANKS_EN[ri];
+      var sName = isPl() ? ts.pl : ts.en;
+      return { tarot: true, red: false, top: String(ri + 1), suit: ts.sym, name: rName + ' ' + sName };
+    }
+    return { tarot: false, red: false, top: id, suit: '?', name: id };
+  }
+
+  function epoch() { return parseInt(VTT.state.get('epoch', 0), 10) || 0; }
+  function deckType() { return VTT.state.get('deckType', 'std54'); }
+  function allowRev() { return !!VTT.state.get('allowReversed', false); }
+  function drawPile() {
+    var p = VTT.state.get('drawPile');
+    return Array.isArray(p) ? p : null;
+  }
+  function tableCards() {
+    var tbl = VTT.state.get('table');
+    return Array.isArray(tbl) ? tbl : [];
+  }
+  function removedCards() {
+    var rem = VTT.state.get('removed');
+    return Array.isArray(rem) ? rem : [];
+  }
+  function handCounts() {
+    var hc = VTT.state.get('handCounts');
+    return hc && typeof hc === 'object' ? hc : {};
+  }
+  function myHand() {
+    var raw = VTT.state.get(handKey());
+    if (!raw || typeof raw !== 'object') return [];
+    if ((raw.epoch || 0) !== epoch()) return [];
+    return Array.isArray(raw.cards) ? raw.cards : [];
+  }
+
+  function ensureDeckInit() {
+    if (drawPile() !== null || !VTT.canEdit) return;
+    var pile = shuffleArr(buildDeck('std54'));
+    VTT.state.set({
+      deckType: 'std54',
+      allowReversed: false,
+      drawPile: pile,
+      table: [],
+      removed: [],
+      handCounts: {},
+      epoch: 1
+    });
+  }
+
+  function commitRetry(fn, tries) {
+    tries = tries == null ? 2 : tries;
+    var snap = fn();
+    if (!snap) return Promise.resolve();
+    return VTT.state.commit(snap).catch(function (err) {
+      if (tries > 0 && /409|zmienił|conflict/i.test(err.message || '')) {
+        return new Promise(function (r) { setTimeout(r, 90); }).then(function () { return commitRetry(fn, tries - 1); });
+      }
+      alert(L().busyErr);
+    });
+  }
+
+  function drawToHand() {
+    commitRetry(function () {
+      var pile = drawPile() || [];
+      if (!pile.length) return null;
+      var topId = pile[0];
+      var nextPile = pile.slice(1);
+      var curEpoch = epoch();
+      var rev = (deckType().indexOf('tarot') === 0 && allowRev()) ? Math.random() < 0.5 : false;
+      var hand = myHand().concat([{ id: topId, reversed: rev, uid: 'h_' + Math.random().toString(36).slice(2, 8) }]);
+      var hc = handCounts();
+      hc[myCid()] = { name: myName(), count: hand.length };
+      var set = { drawPile: nextPile, handCounts: hc };
+      set[handKey()] = { epoch: curEpoch, cards: hand };
+      return { set: set, expect: { drawPile: pile, epoch: curEpoch } };
+    });
+  }
+
+  function drawToTable() {
+    commitRetry(function () {
+      var pile = drawPile() || [];
+      if (!pile.length) return null;
+      var topId = pile[0];
+      var nextPile = pile.slice(1);
+      var curEpoch = epoch();
+      var rev = (deckType().indexOf('tarot') === 0 && allowRev()) ? Math.random() < 0.5 : false;
+      var tbl = tableCards().concat([{
+        uid: 't_' + Math.random().toString(36).slice(2, 8),
+        id: topId,
+        reversed: rev,
+        faceUp: true,
+        ownerName: myName(),
+        ownerCid: myCid()
+      }]);
+      return { set: { drawPile: nextPile, table: tbl }, expect: { drawPile: pile, epoch: curEpoch } };
+    });
+  }
+
+  function playFromHand(cardUid, faceUp) {
+    commitRetry(function () {
+      var hand = myHand();
+      var card = hand.filter(function (c) { return c.uid === cardUid; })[0];
+      if (!card) return null;
+      var nextHand = hand.filter(function (c) { return c.uid !== cardUid; });
+      var tbl = tableCards();
+      var nextTbl = tbl.concat([{
+        uid: 't_' + Math.random().toString(36).slice(2, 8),
+        id: card.id,
+        reversed: !!card.reversed,
+        faceUp: faceUp !== false,
+        ownerName: myName(),
+        ownerCid: myCid()
+      }]);
+      var hc = handCounts();
+      hc[myCid()] = { name: myName(), count: nextHand.length };
+      var set = { table: nextTbl, handCounts: hc };
+      set[handKey()] = { epoch: epoch(), cards: nextHand };
+      return { set: set, expect: { table: tbl, epoch: epoch() } };
+    });
+  }
+
+  function returnFromHandToDeck(cardUid) {
+    commitRetry(function () {
+      var hand = myHand();
+      var card = hand.filter(function (c) { return c.uid === cardUid; })[0];
+      if (!card) return null;
+      var nextHand = hand.filter(function (c) { return c.uid !== cardUid; });
+      var pile = drawPile() || [];
+      var nextPile = pile.concat([card.id]);
+      var hc = handCounts();
+      hc[myCid()] = { name: myName(), count: nextHand.length };
+      var set = { drawPile: nextPile, handCounts: hc };
+      set[handKey()] = { epoch: epoch(), cards: nextHand };
+      return { set: set, expect: { drawPile: pile, epoch: epoch() } };
+    });
+  }
+
+  function removeFromHand(cardUid) {
+    commitRetry(function () {
+      var hand = myHand();
+      var card = hand.filter(function (c) { return c.uid === cardUid; })[0];
+      if (!card) return null;
+      var nextHand = hand.filter(function (c) { return c.uid !== cardUid; });
+      var rem = removedCards();
+      var nextRem = rem.concat([card.id]);
+      var hc = handCounts();
+      hc[myCid()] = { name: myName(), count: nextHand.length };
+      var set = { removed: nextRem, handCounts: hc };
+      set[handKey()] = { epoch: epoch(), cards: nextHand };
+      return { set: set, expect: { removed: rem, epoch: epoch() } };
+    });
+  }
+
+  function flipTableCard(cardUid) {
+    var tbl = tableCards();
+    var nextTbl = tbl.map(function (c) { return c.uid === cardUid ? Object.assign({}, c, { faceUp: !c.faceUp }) : c; });
+    VTT.state.set('table', nextTbl);
+  }
+
+  function removeTableCard(cardUid, toRemoved) {
+    commitRetry(function () {
+      var tbl = tableCards();
+      var card = tbl.filter(function (c) { return c.uid === cardUid; })[0];
+      if (!card) return null;
+      var nextTbl = tbl.filter(function (c) { return c.uid !== cardUid; });
+      var curEpoch = epoch();
+      if (toRemoved) {
+        var rem = removedCards();
+        return { set: { table: nextTbl, removed: rem.concat([card.id]) }, expect: { table: tbl, removed: rem, epoch: curEpoch } };
+      }
+      var pile = drawPile() || [];
+      return { set: { table: nextTbl, drawPile: pile.concat([card.id]) }, expect: { table: tbl, drawPile: pile, epoch: curEpoch } };
+    });
+  }
+
+  function resetDeck(newType) {
+    var type = newType || deckType();
+    var set = {
+      deckType: type,
+      drawPile: shuffleArr(buildDeck(type)),
+      table: [],
+      removed: [],
+      handCounts: {},
+      epoch: epoch() + 1
+    };
+    var unset = (VTT.me && VTT.me.role === 'gm') ? ['priv:*:hand'] : [handKey()];
+    VTT.state.commit({ set: set, unset: unset }).catch(function () {});
+  }
+
+  function renderCard(card, mode) {
+    var t = L();
+    var m = cardMeta(card.id);
+    var ed = VTT.canEdit;
+    var faceDown = mode === 'table' && card.faceUp === false;
+    var cls = 'card' + (m.tarot ? ' tarot' : '') + (m.red ? ' red' : '') + (card.reversed ? ' reversed' : '') + (faceDown ? ' facedown' : '');
+    if (faceDown) {
+      return '<div class="' + cls + '">' +
+        '<div style="font-size:20px;">🂠</div>' +
+        (card.ownerName ? '<div class="card-owner">' + esc(card.ownerName) + '</div>' : '') +
+        (ed ? '<div class="card-acts">' +
+          '<button type="button" data-tflip="' + esc(card.uid) + '">' + esc(t.flip) + '</button>' +
+          '<button type="button" data-tdeck="' + esc(card.uid) + '" title="' + esc(t.toDeck) + '">↩</button>' +
+          '<button type="button" data-trem="' + esc(card.uid) + '" title="' + esc(t.remove) + '">✕</button>' +
+        '</div>' : '') +
+      '</div>';
+    }
+    var acts = '';
+    if (ed && mode === 'hand') {
+      acts = '<div class="card-acts">' +
+        '<button type="button" data-play="' + esc(card.uid) + '">' + esc(t.play) + '</button>' +
+        '<button type="button" data-playdown="' + esc(card.uid) + '" title="' + esc(t.playDown) + '">?</button>' +
+        '<button type="button" data-hdeck="' + esc(card.uid) + '" title="' + esc(t.toDeck) + '">↩</button>' +
+        '<button type="button" data-hrem="' + esc(card.uid) + '" title="' + esc(t.remove) + '">✕</button>' +
+      '</div>';
+    } else if (ed && mode === 'table') {
+      acts = '<div class="card-acts">' +
+        '<button type="button" data-tflip="' + esc(card.uid) + '">↻</button>' +
+        '<button type="button" data-tdeck="' + esc(card.uid) + '" title="' + esc(t.toDeck) + '">↩</button>' +
+        '<button type="button" data-trem="' + esc(card.uid) + '" title="' + esc(t.remove) + '">✕</button>' +
+      '</div>';
+    }
+    return '<div class="' + cls + '">' +
+      '<div class="card-top"><span>' + esc(m.top) + '</span><span>' + esc(m.suit) + '</span></div>' +
+      '<div class="card-body"><div class="card-suit">' + esc(m.suit) + '</div><div class="card-name">' + esc(m.name) + '</div></div>' +
+      (card.reversed ? '<div class="rev-tag">' + esc(t.revTag) + '</div>' : '') +
+      (mode === 'table' && card.ownerName ? '<div class="card-owner">' + esc(card.ownerName) + '</div>' : '') +
+      acts +
+    '</div>';
+  }
+
+  function render() {
+    var t = L();
+    var ed = VTT.canEdit;
+    var type = deckType();
+    var pile = drawPile() || [];
+    var tbl = tableCards();
+    var rem = removedCards();
+    var hand = myHand();
+    var hc = handCounts();
+    var isTarot = type.indexOf('tarot') === 0;
+
+    var handList = Object.keys(hc).map(function (cid) { return hc[cid]; }).filter(function (x) { return x && x.count > 0; });
+
+    var manageHtml = '';
+    if (showManage && ed) {
+      manageHtml = '<div class="drawer">' + pile.map(function (id, idx) {
+        var m = cardMeta(id);
+        return '<span class="mini-card">' + esc(m.name) + '<button type="button" data-pdel="' + idx + '" title="' + esc(t.remove) + '">✕</button></span>';
+      }).join('') + '</div>';
+    }
+    var remHtml = '';
+    if (showRemoved && rem.length) {
+      remHtml = '<div class="drawer">' + rem.map(function (id, idx) {
+        var m = cardMeta(id);
+        return '<span class="mini-card">' + esc(m.name) + (ed ? '<button type="button" style="color:var(--ok)" data-rback="' + idx + '" title="' + esc(t.restore) + '">↩</button>' : '') + '</span>';
+      }).join('') + '</div>';
+    }
+
+    document.getElementById('app').innerHTML =
+      '<div class="top">' +
+        '<select id="deck-type"' + (ed ? '' : ' disabled') + '>' +
+          '<option value="std54"' + (type === 'std54' ? ' selected' : '') + '>' + esc(t.std54) + '</option>' +
+          '<option value="std52"' + (type === 'std52' ? ' selected' : '') + '>' + esc(t.std52) + '</option>' +
+          '<option value="tarot78"' + (type === 'tarot78' ? ' selected' : '') + '>' + esc(t.tarot78) + '</option>' +
+          '<option value="tarot22"' + (type === 'tarot22' ? ' selected' : '') + '>' + esc(t.tarot22) + '</option>' +
+        '</select>' +
+        (isTarot && ed ? '<label class="chk"><input type="checkbox" id="chk-rev"' + (allowRev() ? ' checked' : '') + '>' + esc(t.reversed) + '</label>' : '') +
+        '<span class="spacer"></span>' +
+        (ed ? '<button type="button" id="btn-shuffle"' + (pile.length > 1 ? '' : ' disabled') + '>🔀 ' + esc(t.shuffle) + '</button>' : '') +
+        (ed ? '<button type="button" id="btn-reset">↺ ' + esc(t.reset) + '</button>' : '') +
+      '</div>' +
+      '<div class="status-bar">' +
+        '<span>' + esc(t.deck) + ': <strong>' + pile.length + '</strong> ' + esc(t.left) + '</span>' +
+        '<button type="button" id="tog-rem" style="font-size:11px;padding:1px 6px;">' + esc(t.removed) + ': ' + rem.length + '</button>' +
+        (ed ? '<button type="button" id="tog-man" style="font-size:11px;padding:1px 6px;">' + esc(t.browseDeck) + '</button>' : '') +
+        '<div class="hand-badges">' + handList.map(function (h) {
+          return '<span class="hbadge">' + esc(h.name) + ': <strong>' + h.count + '</strong></span>';
+        }).join('') + '</div>' +
+      '</div>' +
+      '<div class="zones">' +
+        '<div class="zone">' +
+          '<div class="pile-box">' +
+            '<div class="deck-stack' + (pile.length ? '' : ' empty') + '" id="stack-draw"><span>' + pile.length + '</span><small>' + esc(t.deck) + '</small></div>' +
+            '<div style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:140px;">' +
+              '<div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+                '<button type="button" class="btn-accent" id="btn-draw"' + (ed && pile.length ? '' : ' disabled') + '>+ ' + esc(t.draw) + '</button>' +
+                '<button type="button" id="btn-draw-tbl"' + (ed && pile.length ? '' : ' disabled') + '>' + esc(t.drawTable) + '</button>' +
+                (ed && pile.length ? '<button type="button" id="btn-rem-top">' + esc(t.removeTop) + '</button>' : '') +
+              '</div>' +
+              manageHtml + remHtml +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="zone">' +
+          '<div class="zone-head"><span>✋ ' + esc(t.myHand) + ' (' + hand.length + ')</span></div>' +
+          (hand.length ? '<div class="cards-row">' + hand.map(function (c) { return renderCard(c, 'hand'); }).join('') + '</div>' : '<div class="empty-zone">' + esc(t.emptyHand) + '</div>') +
+        '</div>' +
+        '<div class="zone">' +
+          '<div class="zone-head"><span>🃏 ' + esc(t.table) + ' (' + tbl.length + ')</span><span class="spacer"></span>' +
+          (ed && tbl.length ? '<button type="button" id="btn-clear-tbl" style="font-size:11px;padding:1px 6px;">' + esc(t.clearTable) + '</button>' : '') +
+          '</div>' +
+          (tbl.length ? '<div class="cards-row">' + tbl.map(function (c) { return renderCard(c, 'table'); }).join('') + '</div>' : '<div class="empty-zone">' + esc(t.emptyTable) + '</div>') +
+        '</div>' +
+      '</div>';
+
+    bind();
+  }
+
+  function bind() {
+    var t = L();
+    var sel = document.getElementById('deck-type');
+    if (sel) sel.addEventListener('change', function () {
+      if (confirm(t.confirmReset)) resetDeck(sel.value); else render();
+    });
+    var chk = document.getElementById('chk-rev');
+    if (chk) chk.addEventListener('change', function () { VTT.state.set('allowReversed', chk.checked); });
+    var shuf = document.getElementById('btn-shuffle');
+    if (shuf) shuf.addEventListener('click', function () {
+      VTT.state.set('drawPile', shuffleArr(drawPile() || []));
+    });
+    var rst = document.getElementById('btn-reset');
+    if (rst) rst.addEventListener('click', function () {
+      if (confirm(t.confirmReset)) resetDeck(deckType());
+    });
+    var drw = document.getElementById('btn-draw');
+    if (drw) drw.addEventListener('click', drawToHand);
+    var stk = document.getElementById('stack-draw');
+    if (stk && VTT.canEdit && (drawPile() || []).length) stk.addEventListener('click', drawToHand);
+    var drt = document.getElementById('btn-draw-tbl');
+    if (drt) drt.addEventListener('click', drawToTable);
+    var rtop = document.getElementById('btn-rem-top');
+    if (rtop) rtop.addEventListener('click', function () {
+      commitRetry(function () {
+        var pile = drawPile() || [];
+        if (!pile.length) return null;
+        var rem = removedCards();
+        return { set: { drawPile: pile.slice(1), removed: rem.concat([pile[0]]) }, expect: { drawPile: pile, epoch: epoch() } };
+      });
+    });
+    var togM = document.getElementById('tog-man');
+    if (togM) togM.addEventListener('click', function () { showManage = !showManage; render(); });
+    var togR = document.getElementById('tog-rem');
+    if (togR) togR.addEventListener('click', function () { showRemoved = !showRemoved; render(); });
+
+    var clTbl = document.getElementById('btn-clear-tbl');
+    if (clTbl) clTbl.addEventListener('click', function () {
+      commitRetry(function () {
+        var tbl = tableCards();
+        if (!tbl.length) return null;
+        var pile = drawPile() || [];
+        return { set: { table: [], drawPile: pile.concat(tbl.map(function (c) { return c.id; })) }, expect: { table: tbl, drawPile: pile, epoch: epoch() } };
+      });
+    });
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-play]'), function (b) {
+      b.addEventListener('click', function () { playFromHand(b.getAttribute('data-play'), true); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-playdown]'), function (b) {
+      b.addEventListener('click', function () { playFromHand(b.getAttribute('data-playdown'), false); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hdeck]'), function (b) {
+      b.addEventListener('click', function () { returnFromHandToDeck(b.getAttribute('data-hdeck')); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-hrem]'), function (b) {
+      b.addEventListener('click', function () { removeFromHand(b.getAttribute('data-hrem')); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tflip]'), function (b) {
+      b.addEventListener('click', function () { flipTableCard(b.getAttribute('data-tflip')); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-tdeck]'), function (b) {
+      b.addEventListener('click', function () { removeTableCard(b.getAttribute('data-tdeck'), false); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-trem]'), function (b) {
+      b.addEventListener('click', function () { removeTableCard(b.getAttribute('data-trem'), true); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pdel]'), function (b) {
+      b.addEventListener('click', function () {
+        var idx = Number(b.getAttribute('data-pdel'));
+        var pile = (drawPile() || []).slice();
+        var item = pile.splice(idx, 1)[0];
+        if (!item) return;
+        VTT.state.set({ drawPile: pile, removed: removedCards().concat([item]) });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-rback]'), function (b) {
+      b.addEventListener('click', function () {
+        var idx = Number(b.getAttribute('data-rback'));
+        var rem = removedCards().slice();
+        var item = rem.splice(idx, 1)[0];
+        if (!item) return;
+        VTT.state.set({ removed: rem, drawPile: (drawPile() || []).concat([item]) });
+      });
+    });
+  }
+
+  VTT.ready(function () {
+    ensureDeckInit();
+    render();
+    VTT.state.onChange(render);
+    VTT.onPermission(render);
+  });
+})();
+</script>
+</body>
+</html>

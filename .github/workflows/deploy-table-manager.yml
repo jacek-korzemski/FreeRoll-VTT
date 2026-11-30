@@ -1,7 +1,12 @@
 # @appgraff job.ci-deploy-tm, integration.ftp-host
 # Deploy Table Manager to FTP. The VTT package is already in git
-# (table-manager/current-source). Husky pre-commit bumps VERSION, then build.bat
-# refreshes that package. CI only builds Table Manager CSS/JS and uploads.
+# (table-manager/current-source). Husky pre-commit bumps VERSION, then
+# scripts/build.bat (tables/mode_1 -> build/mode_1) refreshes that package.
+# CI only builds Table Manager CSS/JS and uploads.
+#
+# Deploy runs only when the uploaded tree can change (table-manager/**, mode_1
+# sources that feed current-source, deploy tooling). tables/mode_2, docs/ and
+# README-only pushes do not touch FTP; use workflow_dispatch to force a run.
 #
 # Required GitHub secrets (environment "FTP_SERVER", or repository secrets):
 #   FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, FTP_SERVER_DIR  (remote dir must end with /)
@@ -24,6 +29,13 @@ name: Deploy Table Manager
 on:
   push:
     branches: [main]
+    paths:
+      - 'table-manager/**'
+      - 'tables/mode_1/**'
+      - 'scripts/**'
+      - 'VERSION'
+      - '.github/workflows/deploy-table-manager.yml'
+      - '.github/scripts/**'
   workflow_dispatch:
 
 concurrency:

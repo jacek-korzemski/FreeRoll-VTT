@@ -1,5 +1,21 @@
 # Freeware, opne source Virtual Table Top for RPGs
 
+## Documentation and repository layout
+
+- [Polish README (README_PL)](docs/README_PL.md)
+- [Template crafting guide (EN)](docs/TEMPLATE-CRAFTING.md) / [Tworzenie szablonów (PL)](docs/TWORZENIE-SZABLONÓW.md)
+- [Step-by-step tutorial (PL)](docs/tutorial/README.md)
+- [mode_2: building widgets (EN)](docs/mode_2-widgets-en.md) / [mode_2: tworzenie widgetów (PL)](docs/mode_2-widgets-pl.md)
+- Image generation prompts live in `docs/prompts/` (local, git-ignored)
+
+| Path | What it is |
+|------|------------|
+| `tables/mode_1/` | Classic table: React frontend + PHP backend (this is what Table Manager ships) |
+| `tables/mode_2/` | Widget desktop table (separate, standalone) |
+| `table-manager/` | Laravel panel: accounts, table provisioning |
+| `scripts/` | Build, clone and helper scripts (`scripts/build.bat`, `scripts/clone.bat`) |
+| `docs/` | All documentation except this README |
+
 You can create your table and play here: https://vtt.labiryntkostek.pl/
 
 Just please remember - this is just a fun project, don't use your main e-mail account, password that you use in other services etc. I'm just learning and I cannot guarantee my security methods are good enough for production. Treat this more like a free toy.
@@ -8,7 +24,7 @@ Just please remember - this is just a fun project, don't use your main e-mail ac
 
 FreeRoll VTT is a **lightweight Virtual TableTop** that you can build once and host on a **simple PHP/Apache (or nginx) server** – no Docker, no always‑on Node server.
 
-You can deploy **one room** by uploading the `build/` folder, or run **Table Manager** (`table-manager/`) so players register accounts and create their own tables (each table is a copy of the built VTT package).
+You can deploy **one room** by uploading the `build/mode_1/` folder, or run **Table Manager** (`table-manager/`) so players register accounts and create their own tables (each table is a copy of the built VTT package).
 
 ### Key features
 
@@ -65,13 +81,13 @@ You can deploy **one room** by uploading the `build/` folder, or run **Table Man
   - basic validation of file types and size, with detailed error messages
 
 - **Simple auth & GM mode**
-  - **player password** and **GM password**, configured in `build/.env`
+  - **player password** and **GM password**, configured in `build/mode_1/.env`
   - login page served by `index.php` with localized text (from `VTT_LANGUAGE`)
   - backend keeps track of **GM vs player** and restricts sensitive actions (uploads, fog editing, scene edits, etc.)
 
 - **Multi‑language support (en / pl)**
-  - UI strings stored in `frontend/src/lang/translations.json`
-  - language chosen in `build/.env` (`VTT_LANGUAGE=en` or `pl`)
+  - UI strings stored in `tables/mode_1/frontend/src/lang/translations.json`
+  - language chosen in `build/mode_1/.env` (`VTT_LANGUAGE=en` or `pl`)
 
 ---
 
@@ -80,13 +96,13 @@ You can deploy **one room** by uploading the `build/` folder, or run **Table Man
 ### To build the app (maintainers)
 
 - **Node.js 18+** (`https://nodejs.org/`)
-- **Composer** (`https://getcomposer.org/`) — installs the TTRPG Manager PHP layer into `build/backend/vendor`
-- **Windows** (if you want to use the provided `build.bat` / `build_pl.bat` helpers)
+- **Composer** (`https://getcomposer.org/`) — installs the TTRPG Manager PHP layer into `build/mode_1/backend/vendor`
+- **Windows** (if you want to use the provided `scripts/build.bat` / `scripts/build_pl.bat` helpers)
 
 ### To create another room from an existing package (no Node)
 
-- **Windows** with PowerShell (for `clone.bat`)
-- an existing `build/` folder (from `build.bat` or from a downloaded ZIP)
+- **Windows** with PowerShell (for `scripts/clone.bat`)
+- an existing `build/mode_1/` folder (from `scripts/build.bat` or from a downloaded ZIP)
 
 ### Server to run the built package
 
@@ -95,7 +111,7 @@ You can deploy **one room** by uploading the `build/` folder, or run **Table Man
   - `.htaccess` files (Apache) **or**
   - equivalent configuration on nginx (rewrites + protection of `.env` and data files)
 
-The final `build` folder is static assets + a small PHP backend, so it can be hosted on most shared PHP hostings.
+The final `build/mode_1` folder is static assets + a small PHP backend, so it can be hosted on most shared PHP hostings.
 
 ---
 
@@ -105,26 +121,26 @@ The final `build` folder is static assets + a small PHP backend, so it can be ho
 
 In the project root run **one** of:
 
-- `build.bat` – interactive build script (prompts in English, default UI language: **en**)
-- `build_pl.bat` – interactive build script (prompts in Polish, default UI language: **pl**)
+- `scripts/build.bat` – interactive build script (prompts in English, default UI language: **en**)
+- `scripts/build_pl.bat` – interactive build script (prompts in Polish, default UI language: **pl**)
 
-The script will ask you for deployment settings (passwords, base path, UI language, L5R, CORS). It then runs `npm run build`, `composer install --no-dev` in the backend, assembles `build/`, and copies the package to `table-manager/current-source/`.
+The script will ask you for deployment settings (passwords, base path, UI language, L5R, CORS). It then runs `npm run build`, `composer install --no-dev` in the backend, assembles `build/mode_1/`, and copies the package to `table-manager/current-source/`.
 
-All deployment settings are stored in **`build/.env`** (see [`deploy.env.example`](deploy.env.example)). The frontend bundle is path‑ and language‑agnostic; `index.php` reads `.env` at runtime.
+All deployment settings are stored in **`build/mode_1/.env`** (see [`deploy.env.example`](tables/mode_1/deploy.env.example)). The frontend bundle is path‑ and language‑agnostic; `index.php` reads `.env` at runtime.
 
 ### 2. Clone another room (no Node.js)
 
-If you already have a `build/` folder and need another instance (different path, passwords, or language):
+If you already have a `build/mode_1/` folder and need another instance (different path, passwords, or language):
 
 ```bat
-clone.bat
+scripts/clone.bat
 ```
 
-The script copies the existing package to a new folder and writes a fresh `build/.env`. Session data (`backend/data/state.json`) is reset so the new room starts empty.
+The script copies the existing package to a new folder and writes a fresh `build/mode_1/.env`. Session data (`backend/data/state.json`) is reset so the new room starts empty.
 
 ### 3. Deploy the package
 
-- **Upload the contents of `build/`** (not the folder itself) to the target directory on your server that matches `VTT_BASE_PATH` in `.env`.
+- **Upload the contents of `build/mode_1/`** (not the folder itself) to the target directory on your server that matches `VTT_BASE_PATH` in `.env`.
 - Put your assets on the server side into:
   - `backend/assets/map/` – map elements
   - `backend/assets/tokens/` – tokens
@@ -136,19 +152,19 @@ The script copies the existing package to a new folder and writes a fresh `build
 
 Then open your configured URL (e.g. `https://yourdomain.com/vtt/room1/`) and log in with the configured player / GM password.
 
-To change passwords or base path later, edit `build/.env` on the server (or run `clone.bat` locally and re‑upload).
+To change passwords or base path later, edit `build/mode_1/.env` on the server (or run `scripts/clone.bat` locally and re‑upload).
 
 ---
 
 ## Table Manager (many tables, user accounts)
 
-[Table Manager](table-manager/) is a Laravel + Livewire + SQLite panel. Users sign up, create up to **3 tables** each, and play at `/vtt/user/<username>/<slug>/`. Each table is a full copy of the VTT package from `table-manager/current-source/` (same idea as `clone.bat`).
+[Table Manager](table-manager/) is a Laravel + Livewire + SQLite panel. Users sign up, create up to **3 tables** each, and play at `/vtt/user/<username>/<slug>/`. Each table is a full copy of the VTT package from `table-manager/current-source/` (same idea as `scripts/clone.bat`).
 
-Use this when you want a shared host with many rooms instead of uploading `build/` by hand for every session.
+Use this when you want a shared host with many rooms instead of uploading `build/mode_1/` by hand for every session.
 
 ### Extra requirements (Table Manager)
 
-- **PHP 8.3+** (the standalone `build/` room can still run on older PHP)
+- **PHP 8.3+** (the standalone `build/mode_1/` room can still run on older PHP)
 - **Composer**
 - **Node.js 18+** (only to compile the panel CSS/JS: `npm run build` inside `table-manager/`)
 - Apache with `mod_rewrite`, or nginx (see below)
@@ -158,8 +174,8 @@ Use this when you want a shared host with many rooms instead of uploading `build
 
 Table Manager does **not** run `npm run build` or `composer install` when a user creates a table. The VTT bundle must already be complete.
 
-1. In the **FreeRoll repo root** run `build.bat` or `build_pl.bat` (Node.js + Composer).
-2. The script writes `build/` **and** copies it to `table-manager/current-source/` (it keeps `current-source/README.md`).
+1. In the **FreeRoll repo root** run `scripts/build.bat` or `scripts/build_pl.bat` (Node.js + Composer).
+2. The script writes `build/mode_1/` **and** copies it to `table-manager/current-source/` (it keeps `current-source/README.md`).
 3. Confirm `current-source/` contains at least:
    - `index.php`
    - `assets/index.js`
@@ -171,7 +187,7 @@ Table Manager does **not** run `npm run build` or `composer install` when a user
 
 The L5R flag is inherited from `current-source/.env` (`VTT_ENABLE_L5R`). Build with L5R enabled if you want that module on every new table.
 
-If you skip the automatic copy, paste the **contents** of `build/` (not the folder itself) into `table-manager/current-source/`.
+If you skip the automatic copy, paste the **contents** of `build/mode_1/` (not the folder itself) into `table-manager/current-source/`.
 
 ### 2. Install Table Manager
 
@@ -194,7 +210,7 @@ Set `APP_URL` to the public site URL (e.g. `https://yourdomain.com`) and `APP_EN
 
 ### 3. Point the web server at `table-manager/public`
 
-**DocumentRoot must be `table-manager/public`**, not the repo root and not a single VTT `build/` folder.
+**DocumentRoot must be `table-manager/public`**, not the repo root and not a single VTT `build/mode_1/` folder.
 
 | URL | What it is |
 |-----|------------|
@@ -202,7 +218,7 @@ Set `APP_URL` to the public site URL (e.g. `https://yourdomain.com`) and `APP_EN
 | `https://yourdomain.com/vtt/user/<username>/<slug>/` | A playable VTT table |
 | `https://yourdomain.com/admin` | Admin panel (direct URL only — not linked from the player UI) |
 
-Laravel’s `.htaccess` serves real files under `/vtt/` as normal PHP/static files, so cloned tables work like a standalone `build/` upload.
+Laravel’s `.htaccess` serves real files under `/vtt/` as normal PHP/static files, so cloned tables work like a standalone `build/mode_1/` upload.
 
 **nginx sketch:**
 
@@ -269,7 +285,7 @@ More detail: [`table-manager/README.md`](table-manager/README.md).
 ### Run backend in dev mode (no auth, CORS for localhost)
 
 ```bash
-cd backend
+cd tables/mode_1
 php -S localhost:8080
 ```
 
@@ -278,9 +294,11 @@ This starts the PHP built‑in server on `http://localhost:8080` and enables dev
 ### Run frontend with Vite dev server
 
 ```bash
-cd frontend
+cd tables/mode_1/frontend
 npm install
 npm run dev
 ```
 
 By default the frontend dev server runs on `http://localhost:5173` and talks to the backend at `http://localhost:8080/backend/api.php`. You can change those in your local `.env` / config if needed.
+
+Both tables pick the dev colour scheme from `VTT_COLOR_SCHEME` in the repo-root `.env`: 1 karmazyn (crimson), 2 żar (ember), 3 las (forest), 4 ocean, 5 fiolet (violet). An unknown number falls back to crimson. A deployed table keeps the name in its own `VTT_COLOR_TEMPLATE`.

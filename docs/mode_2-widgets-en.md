@@ -1,0 +1,297 @@
+# mode_2: building widgets (EN)
+
+Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
+
+`tables/mode_2` is the widget-desktop table. The screen is one grid (columns x rows). Every window on it is a **widget**: one plain `.html` file with its own `<style>` and `<script>`. The table wraps it, syncs its data and lets widgets talk to each other. You do not need a build step to write one.
+
+- [Quick start](#quick-start)
+- [Anatomy of a widget](#anatomy-of-a-widget)
+- [The manifest](#the-manifest)
+- [VTT API reference](#vtt-api-reference)
+- [Rolls and `@fields`](#rolls-and-fields)
+- [Widgets talking to each other](#widgets-talking-to-each-other)
+- [Example: fate token pool and character sheet](#example-fate-token-pool-and-character-sheet)
+- [Visibility, lock and permissions](#visibility-lock-and-permissions)
+- [Files (assets)](#files-assets)
+- [Using an old template as a character sheet](#using-an-old-template-as-a-character-sheet)
+- [Security rules](#security-rules)
+- [Running mode_2](#running-mode_2)
+
+## Quick start
+
+1. Save this as `hello.html`:
+
+```html
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script type="application/json" id="vtt-manifest">
+{ "name": "Hello", "size": [3, 2] }
+</script>
+<style>
+  button { font-size: 18px; }
+</style>
+</head>
+<body>
+  <p>Clicks: <b id="n">0</b></p>
+  <button id="b">Click</button>
+<script>
+  VTT.ready(function () {
+    var n = document.getElementById('n');
+    n.textContent = VTT.state.get('clicks', 0);
+    VTT.state.onChange(function () { n.textContent = VTT.state.get('clicks', 0); });
+    document.getElementById('b').onclick = function () {
+      VTT.state.set('clicks', VTT.state.get('clicks', 0) + 1);
+    };
+  });
+</script>
+</body>
+</html>
+```
+
+2. Open **Files** (GM), create a folder `widgets` and upload `hello.html` there (`files/widgets/hello.html`).
+3. Click **+ Widget** and pick "Hello". Open the eye to show it to players and the padlock to let them click.
+
+Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `sheet.html`, `map.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`.
+
+## Anatomy of a widget
+
+- One file, UTF-8. `<style>` in `<head>`, `<script>` anywhere. No external scripts or stylesheets (the frame blocks them).
+- It runs in an `<iframe sandbox="allow-scripts">`. It cannot read the table's cookies, DOM, or call the server. Everything goes through `window.VTT`, which the table injects before your first script.
+- The table adds a base style that follows the table colour theme (the same themes as mode_1, see [Running mode_2](#running-mode_2)). CSS variables: `--bg --panel --panel2 --text --dim --accent --accent-text --border --danger --ok`. Use them instead of fixed colours and your widget matches every theme. Override freely.
+- Always start work inside `VTT.ready(function () { ... })`.
+- Images and files: use `VTT.assets.url(path)`. Data and fonts via `data:` URIs also work.
+
+## The manifest
+
+An optional JSON block in the page. The server reads it when the GM adds the widget:
+
+```html
+<script type="application/json" id="vtt-manifest">
+{
+  "name": "Character sheet",
+  "size": [5, 7],
+  "singleton": false,
+  "exports": ["name", "fate"],
+  "accepts": ["fate-token"],
+  "rolls": false
+}
+</script>
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | Default title (the GM can rename it). |
+| `size` | Default width and height in grid cells. |
+| `singleton` | `true` = only one instance may exist (for example the dice window). The server rejects a second one. |
+| `exports` | Keys other widgets may read from this widget. `["*"]` exports everything. Not listed = private. |
+| `accepts` | Drag kinds this widget accepts as a drop target (`"*"` = any). |
+| `rolls` | `true` = the table pushes the shared roll history to you (`VTT.rolls`). |
+
+The manifest is stored when the widget is added. Change it later by removing and re-adding the widget.
+
+## VTT API reference
+
+### Basics
+
+| Call | Meaning |
+|---|---|
+| `VTT.ready(fn)` | Runs `fn` when the table has sent the widget its data. |
+| `VTT.me` | `{ role: 'gm' \| 'player', name, id }` (`id` is the client's session id for `priv:` keys). |
+| `VTT.widget` | `{ id, alias, title }` |
+| `VTT.canEdit` | `true` if this client may write the widget's data (the GM always may). |
+| `VTT.onPermission(fn)` | Called with the new `canEdit` when the GM toggles the padlock. |
+| `VTT.players.list()` / `onChange(fn)` | Active players at the table (`[{ id, name, role }]`). |
+| `VTT.banner.get()` / `show(opts)` / `clear()` / `onChange(fn)` | Anonymous banner or pause overlay (`{ title, text, tone, pause, audience: 'all' \| 'gm' }`). `show` works even when locked. |
+
+### State (synced to everybody who sees the widget)
+
+| Call | Meaning |
+|---|---|
+| `VTT.state.get(key, fallback)` | Read a value. |
+| `VTT.state.all()` | Copy of all data. |
+| `VTT.state.set(key, value)` / `set({a:1, b:2})` | Write. Returns `false` (and does nothing) if `!VTT.canEdit`. |
+| `VTT.state.unset(key)` | Delete a key. |
+| `VTT.state.push(key, item, { limit })` | Atomically appends an item to an array (returns a promise; default limit 200, max 500). |
+| `VTT.state.commit({ set, unset, expect, push })` | Atomic commit with optional `expect` (compare-and-set, returns a promise). |
+| `VTT.state.onChange(fn)` | `fn(changes, all)` for local and remote changes. `changes` maps key to new value. |
+
+Rules: keys match `[A-Za-z0-9_.:*-]`, max 64 chars. Values are anything JSON. One widget's data is limited to about 400 KB. Keys that **end with `Html`** hold a string that the server sanitizes (allowed tags `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, styles `color`, `background-color`, `font-size`, `text-align`). Write often-typed text with a debounce (see `text.html`); polling runs every 2 seconds.
+
+Server-enforced private key prefixes:
+- `gm:<name>` — readable and writable only by the GM (stripped from player JSON responses).
+- `priv:<id>:<name>` — readable only by the client with that `VTT.me.id` (and GM); GM can also unset `priv:*` or `priv:*:<suffix>`.
+- `inbox:<name>` — readable only by the GM, while players may append entries using `VTT.state.push` (e.g. player-to-GM whispers).
+
+### Rolls
+
+| Call | Meaning |
+|---|---|
+| `VTT.roll(formula, { label, check, target, name })` | Rolls on the server and returns a promise with the entry. `check` is `lte`, `lt`, `gte` or `gt` against `target`. `name` is the name stored with the roll. |
+| `VTT.rollL5r({ name, label, dice, totals })` | Stores an L5R roll (the widget rolls the faces). Works only when the table has L5R enabled. |
+| `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` / `VTT.rolls.clear()` | Shared history (needs `"rolls": true` in the manifest). `clear` is GM only. |
+| `VTT.expand(text)` | Replaces `@fields` in a text. |
+
+### Assets
+
+| Call | Meaning |
+|---|---|
+| `VTT.assets.url(path)` | URL for `<img src>` etc. `path` is relative to `files/`. |
+| `VTT.assets.read(path, 'text' \| 'json')` | Promise with the file content. |
+| `VTT.assets.pick({ types: ['image'] })` | Opens the file browser, resolves with a path or `null`. GM only. Types: `image`, `html`, `json`, `pdf`. |
+| `VTT.assets.list()` | Promise with the list of files. GM only. |
+
+### Other widgets
+
+| Call | Meaning |
+|---|---|
+| `VTT.read(aliasOrId, key)` | Promise with a value another widget exports (supports `'*'` for all public exported fields). |
+| `VTT.watch(alias, key, fn)` | `fn(value)` on every change (supports `'*'`); returns an `unwatch` function. |
+| `VTT.widgets()` | Promise with `[{ id, alias, title, src, exports }]`. |
+| `VTT.onWidgets(fn)` | `fn(list)` when the visible widget list changes; returns an unsubscribe function. |
+| `VTT.emit(topic, data, { to })` | Broadcast an event (or send to one `to` alias, or `'@gm'` for GM only). |
+| `VTT.on(topic, fn)` | `fn(data, { topic, id })`. `'*'` listens to all topics. |
+| `VTT.drag.start(opts, onCommit, onCancel)` | See below. |
+| `VTT.drop.on(kind, handler)` | See below. |
+
+## Rolls and `@fields`
+
+Formulas: `d20`, `2d6+3`, `d20-1`, `4d6+d4+2`. Limits: 100 dice total, 2-1000 sides.
+
+`@name` pulls a value from the widget's own data (the same rules as in character-sheet templates):
+
+- `d20+@str` adds the number stored under `str`.
+- If the field holds dice (`d4`) the dice are added to the roll.
+- `d20+@athletics+@prof?@athletics_prof` adds `@prof` only when `athletics_prof` is checked (`true`).
+- Labels may use fields too: `"Attack: @weapon"`.
+
+Values from other widgets: `@alias.key` or `@{alias.key}` (use braces when the alias has `-`): `d20+@{karta-a.str}`. The key must be listed in that widget's `exports`.
+
+## Widgets talking to each other
+
+There are three tools. Pick the lightest that works.
+
+### 1. Reading shared fields (exports)
+
+Widget A exports `["fate"]`. Widget B:
+
+```js
+VTT.read('karta-a', 'fate').then(function (n) { /* ... */ });
+VTT.watch('karta-a', 'fate', function (n) { /* live */ });
+```
+
+The alias is shown in the tooltip of the `@` button in the widget header; the GM can change it. Read-only: you cannot write into another widget this way.
+
+### 2. Moving things between widgets (drag and drop transfer)
+
+A source widget starts a drag, a target widget accepts it, and **both changes are saved in one atomic server transaction**: either both happen or none. A coin cannot be duplicated or lost.
+
+Source:
+
+```js
+img.addEventListener('pointerdown', function (e) {
+  VTT.drag.start(
+    { kind: 'fate-token', payload: { value: 1 }, ghost: 'tokens/coin.png', x: e.clientX, y: e.clientY },
+    function onCommit() {            // runs only if the target accepted
+      var n = VTT.state.get('coins', 0);
+      if (n < 1) return false;       // returning false cancels the whole transfer
+      VTT.state.set('coins', n - 1);
+    }
+  );
+});
+```
+
+Target (its manifest must list the kind in `accepts`):
+
+```js
+VTT.drop.on('fate-token', function (payload, info) {
+  if (!VTT.canEdit) return false;     // false = reject
+  VTT.state.set('fate', VTT.state.get('fate', 0) + payload.value);
+});
+```
+
+Details:
+- `ghost` is an asset path (image), an image URL / `data:` URI, or a short text/emoji.
+- Writes made with `VTT.state.*` inside `onCommit` / the drop handler are not sent separately. The table bundles them, adds a compare-and-set guard on the previous values, and sends one request. If someone changed those values in the meantime the server answers "state changed" and the transfer is rolled back (the widgets resync).
+- The target must be visible and editable for the person who drops (the GM always can). The server checks the permission on both widgets.
+- The handler may return a promise.
+
+### 3. Events
+
+```js
+VTT.emit('highlight', { id: 'goblin-1' });
+VTT.on('highlight', function (data) { /* ... */ });
+```
+
+Events are a short shared log (last 60). They are delivered to clients that are online; there is no guarantee. Never use them to change state: use the transfer above, or write to the widget's own state.
+
+## Example: fate token pool and character sheet
+
+Both are included: `widgets/pool.html` ("Pula tokenów losu") and `widgets/sheet.html` ("Karta postaci").
+
+1. Add one pool and two sheets. The sheet's manifest has `"accepts": ["fate-token"]` and `"exports": ["*"]`.
+2. Unlock the pool and sheet A (padlock) if players should move coins. The GM can always.
+3. Drag a coin from the pool onto sheet A: the pool loses a coin and the sheet's `fate` goes up by one, in one transaction. Drag a coin from the sheet strip back to the pool to return it.
+
+## Visibility, lock and permissions
+
+Each widget header has:
+
+- **Eye** (GM): open = players see the widget in the same grid position; closed = hidden. A hidden widget (and its data) is not even sent to players.
+- **Padlock** (GM): open = players may write the widget's data (`VTT.canEdit` is true for them); closed = read only. The GM always can.
+- **@** (GM): shows and changes the alias (`a-z 0-9 _ -`) used in `@alias.field` and `VTT.read`.
+- **minimize**: the widget becomes a pill at the bottom; click it to restore it in the same cells. Local to your screen.
+- **maximize**: covers the whole window (100% x 100vh, top z-index). Local to your screen.
+
+Double-click the title to rename (GM).
+
+## Layout, ready-made layouts and the shelf
+
+There is no layout edit mode: **drag a widget by its header** and **resize it with the right edge, bottom edge or bottom-right corner**, at any time. A grid and a preview of the target place appear while you drag. If you drop a widget on another one, the other widget makes room (it is pushed down) and both animate into place. On a wide screen a cell is 112 px and may change by only 15 px so the grid meets the window edge. On a narrow screen the cell stays large (168 px), so two cells still hold a readable module and the board scrolls sideways. A board taller than the window scrolls down. A widget cannot be resized below two cells wide.
+
+When there is no free cell the grid **grows downward** (up to 24 rows) and the new widget lands at the bottom. Dragging past the bottom edge does the same. **Horizontal scroll** (from tablet width up) also lets the grid grow in columns. On a phone the button is hidden; sideways scrolling appears only when the columns at the minimum cell size do not fit the screen.
+
+- **GM**: the arrangement is shared. Players see every shown widget in the same place as you do.
+- **Players** can rearrange widgets for themselves too. This is stored only in their browser and never changes anything for others. Once the GM moves that widget or switches a layout, the GM position wins again for that widget. The **Reset my layout** button drops all of the player's own positions.
+- **Ready-made layouts (GM)**: the pills in the top bar (for example `Narration | Combat | Map`). The `+` button saves the current arrangement under a new name; a click on a pill switches everybody to it at once. A layout stores for each widget: position, eye (shown or hidden) and padlock, and the grid size. For the active layout a `*` means "changed since saved". Then the arrows button overwrites the layout with the current state; the pencil renames it and the cross deletes it. At most 20 layouts.
+- **Shelf**: switching to a layout moves the widgets that are not in it off the board. They keep their data, are not visible to players and do not take any place, so different layouts can use the same cells. The GM sees them as dashed pills at the bottom; a click puts the widget back where it was (neighbours make room). Minimize and maximize stay local to each screen and are not part of layouts.
+- **Auto-layout**: a toolbar switch, local to your screen. Minimizing a widget pulls the others toward the start of the grid. Restoring it puts them back. Dragging saves a new place only for the widget you dragged.
+
+## Files (assets)
+
+The **Files** panel (GM) is a small file browser for `files/`. Accepted types: `.pdf`, `.html`, `.json`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` (max 20 MB). No SVG, no scripts. Drag files onto the panel to upload.
+
+- Players cannot browse files, but widgets can show any file the GM referenced (`VTT.assets.url`).
+- Widgets you want in the **+ Widget** menu go to `files/widgets/*.html`.
+- Character sheet templates go anywhere, for example `files/templates/`.
+
+## Using an old template as a character sheet
+
+The sheet widget loads the HTML templates used by mode_1 (`data-field`, `data-roll`, `data-roll-label`, `data-roll-check`, `@field`, `+@a?@b`). Copies for testing are in `tables/mode_2/files/templates/`. As GM, add "Karta postaci" and pick a template from the dropdown. Field values live in the widget data under the field's name, so other widgets can read them (`@{karta-a.str}`). The names `template` and `fate` are reserved.
+
+Not supported: scripts inside a template (`<script>`, `<iframe>`, `<link>` are stripped). Template styles are kept. The `data-roll-check` attribute understands `lte` and `gte`.
+
+## Security rules
+
+- Widgets run without `allow-same-origin`, with a CSP (`default-src 'none'`) that blocks `fetch`, XHR, WebSocket, forms and nested frames. Only images, media and fonts may load from other origins. They cannot reach the session, the DOM of the table, or other widgets directly.
+- Uploaded files are served only through the API with `X-Content-Type-Options: nosniff`; HTML gets `Content-Security-Policy: sandbox`.
+- The server enforces everything: GM-only actions, visibility, lock, upload type, path traversal, singleton.
+- Still: only use widgets from people you trust. A malicious widget can spoof what its own window shows.
+
+## Running mode_2
+
+Development (two terminals):
+
+```bash
+cd tables/mode_2 && php -S localhost:8080
+cd tables/mode_2/frontend && npm install && npm run dev   # http://localhost:5173
+```
+
+There is no login in dev (no `.env` and a localhost client). The bottom-right button switches GM and player. Dev data: `tables/mode_2/data/state.json`.
+
+The dev colour scheme for both tables is `VTT_COLOR_SCHEME` in the repo-root `.env`: 1 crimson, 2 ember, 3 forest, 4 ocean, 5 violet. An unknown number means crimson. `VTT_ENABLE_L5R=true` in the same file turns on L5R dice in the dice widget.
+
+Production: run `scripts\build_mode2.bat` (it reads `VTT_ENABLE_L5R` and copies the L5R die images only when that is `true`), edit `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, optional `VTT_COLOR_TEMPLATE`: `crimson` (default), `ember`, `forest`, `ocean` or `violet`, the same themes as mode_1), upload the contents of `build/mode_2/` (PHP 7.4+). `data/` and `files/` must be writable. State, rolls and uploads stay in `data/` and `files/`.
+
+mode_2 is standalone for now: it is not part of Table Manager and does not touch `VERSION` or `current-source`.

@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Handout / Image Viewer</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Przeglądarka pomocy", "size": [5, 6], "exports": ["shown", "sharedItems"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .top { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+  .top .title-main { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 190px; }
+  .top .spacer { flex: 1; }
+  .btn-accent { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .btn-accent:hover:not(:disabled) { filter: brightness(1.1); background: var(--accent); }
+  .stage { flex: 1; min-height: 0; position: relative; background: #0c0e13; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .img-wrap { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: default; touch-action: none; }
+  .img-wrap.can-pan { cursor: grab; }
+  .img-wrap.can-pan:active { cursor: grabbing; }
+  .img-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center center; user-select: none; -webkit-user-drag: none; pointer-events: none; transition: transform .08s ease-out; }
+  .img-wrap.cover img { width: 100%; height: 100%; object-fit: cover; }
+  .caption-bar { position: absolute; left: 10px; right: 10px; bottom: 10px; background: rgba(12,14,19,.82); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font-size: 13px; text-align: center; backdrop-filter: blur(4px); pointer-events: none; }
+  .letter {
+    width: min(560px, 92%); max-height: 90%; overflow: auto; border-radius: 8px; padding: 20px 24px;
+    box-shadow: 0 12px 34px rgba(0,0,0,.55); line-height: 1.6;
+  }
+  .letter.parchment { background: linear-gradient(170deg, #f5e6c8 0%, #e5cda0 100%); color: #2b1d0e; border: 2px solid #8b6b3e; font-family: Georgia, "Times New Roman", serif; }
+  .letter.dark { background: linear-gradient(170deg, #1b2232 0%, #111622 100%); color: #e2e8f0; border: 1px solid var(--accent); }
+  .letter.clue { background: #f8fafc; color: #0f172a; border: 2px dashed #475569; font-family: "Courier New", monospace; }
+  .letter h2 { margin: 0 0 10px; font-size: 18px; border-bottom: 1px solid rgba(128,128,128,.35); padding-bottom: 6px; }
+  .letter-body { white-space: pre-wrap; font-size: 14px; }
+  .empty { text-align: center; color: var(--dim); padding: 24px; font-size: 13px; }
+  .strip { display: flex; gap: 6px; padding: 6px 10px; border-top: 1px solid var(--border); background: var(--panel); overflow-x: auto; align-items: center; flex: 0 0 auto; }
+  .thumb-btn { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; flex: 0 0 auto; }
+  .thumb-btn.active { border-color: var(--accent); background: var(--panel2); font-weight: 700; }
+  .thumb-btn img { width: 22px; height: 22px; object-fit: cover; border-radius: 3px; }
+  .drawer { position: absolute; inset: 0; background: var(--bg); z-index: 20; display: flex; flex-direction: column; overflow: hidden; }
+  .drawer-body { flex: 1; min-height: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .lib-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: var(--panel); border: 1px solid var(--border); }
+  .lib-item img { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; flex: 0 0 40px; }
+  .lib-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 4px; background: var(--panel2); font-size: 18px; flex: 0 0 40px; }
+  .lib-info { flex: 1; min-width: 0; }
+  .lib-info b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .lib-info small { color: var(--dim); font-size: 11px; }
+  .form-box { background: var(--panel2); border: 1px solid var(--accent); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 7px; }
+  .form-box textarea { min-height: 90px; resize: vertical; }
+  .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .row input, .row select { flex: 1; min-width: 110px; }
+</style>
+</head>
+<body>
+<div id="app" style="display:flex;flex-direction:column;height:100%;position:relative;"></div>
+<script>
+(function () {
+  var STR = {
+    pl: {
+      library: 'Biblioteka MG',
+      closeLib: 'Wróć do podglądu',
+      addImg: '+ Obraz / Portret',
+      addNote: '+ List / Wskazówka',
+      hide: 'Ukryj widok',
+      show: 'Pokaż',
+      showing: 'Widoczne',
+      pin: 'Przypnij graczom',
+      unpin: 'Odepnij',
+      del: 'Usuń',
+      titlePh: 'Tytuł (np. List od burmistrza)',
+      capPh: 'Podpis / opis (opcjonalnie)',
+      notePh: 'Treść listu, wskazówki lub notatki...',
+      styleParchment: 'Pergamin (List)',
+      styleDark: 'Ciemna karta',
+      styleClue: 'Dokument / Wskazówka',
+      save: 'Zapisz w bibliotece',
+      cancel: 'Anuluj',
+      emptyGm: 'Brak aktywnej pomocy. Otwórz „Biblioteka MG”, dodaj ilustrację lub list i kliknij „Pokaż”.',
+      emptyPlayer: 'Mistrz Gry nie wyświetla obecnie żadnej pomocy.',
+      emptyLib: 'Biblioteka jest pusta. Dodaj portret, mapę poglądową lub list.',
+      imgType: 'Ilustracja',
+      noteType: 'Tekst / List',
+      fit: 'Dopasuj',
+      zoomReset: '100%'
+    },
+    en: {
+      library: 'GM Library',
+      closeLib: 'Back to viewer',
+      addImg: '+ Image / Portrait',
+      addNote: '+ Letter / Clue',
+      hide: 'Hide view',
+      show: 'Show',
+      showing: 'Live',
+      pin: 'Pin for players',
+      unpin: 'Unpin',
+      del: 'Delete',
+      titlePh: 'Title (e.g. Mayor’s Letter)',
+      capPh: 'Caption / subtitle (optional)',
+      notePh: 'Letter, clue, or handout text...',
+      styleParchment: 'Parchment (Letter)',
+      styleDark: 'Dark Card',
+      styleClue: 'Dossier / Clue',
+      save: 'Save to library',
+      cancel: 'Cancel',
+      emptyGm: 'Nothing displayed. Open "GM Library", add an illustration or letter, and click "Show".',
+      emptyPlayer: 'No handout is currently shared.',
+      emptyLib: 'Library is empty. Add a portrait, overview map, or letter.',
+      imgType: 'Image',
+      noteType: 'Text / Letter',
+      fit: 'Fit',
+      zoomReset: '100%'
+    }
+  };
+
+  var libOpen = false;
+  var addMode = null; // null | 'text' | 'image'
+  var draft = { title: '', caption: '', text: '', style: 'parchment', src: '' };
+  var zoom = 1;
+  var panX = 0;
+  var panY = 0;
+  var cover = false;
+  var localSelId = '';
+  var lastShownId = '';
+  var panning = null;
+
+  function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
+  function isGm() { return VTT.me && VTT.me.role === 'gm'; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function uid() { return 'h_' + Math.random().toString(36).slice(2, 9); }
+  function gmItems() { var a = VTT.state.get('gm:items'); return Array.isArray(a) ? a : []; }
+  function sharedItems() { var a = VTT.state.get('sharedItems'); return Array.isArray(a) ? a : []; }
+  function shown() { return VTT.state.get('shown', null); }
+
+  function resetView() { zoom = 1; panX = 0; panY = 0; }
+
+  function activeItem() {
+    var sh = shown();
+    if (sh && sh.id !== lastShownId) {
+      lastShownId = sh.id;
+      localSelId = '';
+      resetView();
+    }
+    var shared = sharedItems();
+    if (localSelId) {
+      var found = shared.filter(function (x) { return x.id === localSelId; })[0];
+      if (found) return found;
+    }
+    return sh || shared[0] || null;
+  }
+
+  function showItem(it) {
+    localSelId = '';
+    resetView();
+    VTT.state.set('shown', it);
+  }
+
+  function togglePin(it) {
+    var cur = sharedItems();
+    var exists = cur.some(function (x) { return x.id === it.id; });
+    var next = exists ? cur.filter(function (x) { return x.id !== it.id; }) : cur.concat([it]);
+    VTT.state.set('sharedItems', next);
+  }
+
+  function renderStage(item, t) {
+    if (!item) {
+      return '<div class="stage"><div class="empty">' + esc(isGm() ? t.emptyGm : t.emptyPlayer) + '</div></div>';
+    }
+    if (item.kind === 'image') {
+      var style = 'transform:translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ');';
+      return '<div class="stage">' +
+        '<div class="img-wrap' + (cover ? ' cover' : '') + (zoom > 1 ? ' can-pan' : '') + '" id="img-wrap">' +
+          '<img src="' + esc(VTT.assets.url(item.src)) + '" alt="' + esc(item.title) + '" style="' + style + '">' +
+        '</div>' +
+        (item.caption ? '<div class="caption-bar">' + esc(item.caption) + '</div>' : '') +
+      '</div>';
+    }
+    return '<div class="stage" style="padding:14px;overflow:auto;">' +
+      '<div class="letter ' + esc(item.style || 'parchment') + '">' +
+        (item.title ? '<h2>' + esc(item.title) + '</h2>' : '') +
+        '<div class="letter-body">' + esc(item.text || '') + '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderDrawer(t) {
+    if (!libOpen || !isGm()) return '';
+    var list = gmItems();
+    var sh = shown();
+    var pinned = {};
+    sharedItems().forEach(function (x) { pinned[x.id] = true; });
+
+    var formHtml = '';
+    if (addMode === 'text') {
+      formHtml = '<div class="form-box">' +
+        '<div class="row"><input id="d-title" placeholder="' + esc(t.titlePh) + '" value="' + esc(draft.title) + '">' +
+        '<select id="d-style">' +
+          '<option value="parchment"' + (draft.style === 'parchment' ? ' selected' : '') + '>' + esc(t.styleParchment) + '</option>' +
+          '<option value="dark"' + (draft.style === 'dark' ? ' selected' : '') + '>' + esc(t.styleDark) + '</option>' +
+          '<option value="clue"' + (draft.style === 'clue' ? ' selected' : '') + '>' + esc(t.styleClue) + '</option>' +
+        '</select></div>' +
+        '<textarea id="d-text" placeholder="' + esc(t.notePh) + '">' + esc(draft.text) + '</textarea>' +
+        '<div class="row"><button type="button" class="btn-accent" id="d-save">' + esc(t.save) + '</button>' +
+        '<button type="button" id="d-cancel">' + esc(t.cancel) + '</button></div></div>';
+    } else if (addMode === 'image') {
+      formHtml = '<div class="form-box">' +
+        '<div class="row"><input id="d-title" placeholder="' + esc(t.titlePh) + '" value="' + esc(draft.title) + '"></div>' +
+        '<div class="row"><input id="d-cap" placeholder="' + esc(t.capPh) + '" value="' + esc(draft.caption) + '"></div>' +
+        '<div class="row"><button type="button" class="btn-accent" id="d-save">' + esc(t.save) + '</button>' +
+        '<button type="button" id="d-cancel">' + esc(t.cancel) + '</button></div></div>';
+    }
+
+    var rowsHtml = list.length ? list.map(function (it) {
+      var isLive = sh && sh.id === it.id;
+      var isPin = !!pinned[it.id];
+      var thumb = it.kind === 'image'
+        ? '<img src="' + esc(VTT.assets.url(it.src)) + '" alt="">'
+        : '<div class="lib-icon">📜</div>';
+      return '<div class="lib-item">' + thumb +
+        '<div class="lib-info"><b>' + esc(it.title || (it.kind === 'image' ? t.imgType : t.noteType)) + '</b>' +
+        '<small>' + esc(it.kind === 'image' ? (it.caption || it.src) : t.noteType) + '</small></div>' +
+        '<button type="button" class="' + (isLive ? 'btn-accent' : '') + '" data-show="' + esc(it.id) + '">' + esc(isLive ? t.showing : t.show) + '</button>' +
+        '<button type="button" class="' + (isPin ? 'btn-accent' : '') + '" data-pin="' + esc(it.id) + '">' + esc(isPin ? t.unpin : t.pin) + '</button>' +
+        '<button type="button" style="color:var(--danger);" data-ldel="' + esc(it.id) + '">✕</button>' +
+      '</div>';
+    }).join('') : '<div class="empty">' + esc(t.emptyLib) + '</div>';
+
+    return '<div class="drawer">' +
+      '<div class="top">' +
+        '<button type="button" class="btn-accent" id="btn-add-img">' + esc(t.addImg) + '</button>' +
+        '<button type="button" id="btn-add-note">' + esc(t.addNote) + '</button>' +
+        '<span class="spacer"></span>' +
+        '<button type="button" id="btn-close-lib">' + esc(t.closeLib) + '</button>' +
+      '</div>' +
+      '<div class="drawer-body">' + formHtml + rowsHtml + '</div>' +
+    '</div>';
+  }
+
+  function render() {
+    var t = L();
+    var item = activeItem();
+    var sh = shown();
+    var shared = sharedItems();
+
+    var stripHtml = shared.length ? '<div class="strip">' + shared.map(function (it) {
+      var active = item && item.id === it.id;
+      return '<button type="button" class="thumb-btn' + (active ? ' active' : '') + '" data-pick-shared="' + esc(it.id) + '">' +
+        (it.kind === 'image' ? '<img src="' + esc(VTT.assets.url(it.src)) + '" alt="">' : '<span>📜</span>') +
+        '<span>' + esc(it.title || t.imgType) + '</span>' +
+      '</button>';
+    }).join('') + '</div>' : '';
+
+    document.getElementById('app').innerHTML =
+      '<div class="top">' +
+        '<span class="title-main">' + esc(item ? (item.title || (item.kind === 'image' ? t.imgType : t.noteType)) : '🖼') + '</span>' +
+        '<span class="spacer"></span>' +
+        (item && item.kind === 'image' ? (
+          '<button type="button" id="z-out">−</button>' +
+          '<button type="button" id="z-rst">' + Math.round(zoom * 100) + '%</button>' +
+          '<button type="button" id="z-in">+</button>' +
+          '<button type="button" id="z-fit">' + esc(t.fit) + '</button>'
+        ) : '') +
+        (isGm() && sh ? '<button type="button" id="btn-hide">' + esc(t.hide) + '</button>' : '') +
+        (isGm() ? '<button type="button" class="btn-accent" id="btn-lib">' + esc(t.library) + '</button>' : '') +
+      '</div>' +
+      renderStage(item, t) +
+      stripHtml +
+      renderDrawer(t);
+
+    bind();
+  }
+
+  function bind() {
+    var btnLib = document.getElementById('btn-lib');
+    if (btnLib) btnLib.addEventListener('click', function () { libOpen = true; render(); });
+    var btnHide = document.getElementById('btn-hide');
+    if (btnHide) btnHide.addEventListener('click', function () { localSelId = ''; VTT.state.unset('shown'); });
+
+    var zOut = document.getElementById('z-out');
+    if (zOut) zOut.addEventListener('click', function () { zoom = Math.max(1, +(zoom - 0.35).toFixed(2)); if (zoom === 1) { panX = 0; panY = 0; } render(); });
+    var zIn = document.getElementById('z-in');
+    if (zIn) zIn.addEventListener('click', function () { zoom = Math.min(5, +(zoom + 0.35).toFixed(2)); render(); });
+    var zRst = document.getElementById('z-rst');
+    if (zRst) zRst.addEventListener('click', function () { resetView(); render(); });
+    var zFit = document.getElementById('z-fit');
+    if (zFit) zFit.addEventListener('click', function () { cover = !cover; resetView(); render(); });
+
+    var wrap = document.getElementById('img-wrap');
+    if (wrap) {
+      wrap.addEventListener('wheel', function (e) {
+        e.preventDefault();
+        var delta = e.deltaY < 0 ? 0.2 : -0.2;
+        zoom = Math.max(1, Math.min(5, +(zoom + delta).toFixed(2)));
+        if (zoom === 1) { panX = 0; panY = 0; }
+        render();
+      }, { passive: false });
+      wrap.addEventListener('pointerdown', function (e) {
+        if (e.button !== 0 || zoom <= 1) return;
+        panning = { sx: e.clientX - panX, sy: e.clientY - panY };
+        function move(ev) {
+          if (!panning) return;
+          panX = ev.clientX - panning.sx;
+          panY = ev.clientY - panning.sy;
+          var im = wrap.querySelector('img');
+          if (im) im.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')';
+        }
+        function up() {
+          panning = null;
+          window.removeEventListener('pointermove', move, true);
+          window.removeEventListener('pointerup', up, true);
+          window.removeEventListener('pointercancel', up, true);
+        }
+        window.addEventListener('pointermove', move, true);
+        window.addEventListener('pointerup', up, true);
+        window.addEventListener('pointercancel', up, true);
+      });
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pick-shared]'), function (b) {
+      b.addEventListener('click', function () {
+        localSelId = b.getAttribute('data-pick-shared');
+        resetView();
+        render();
+      });
+    });
+
+    if (libOpen && isGm()) {
+      document.getElementById('btn-close-lib').addEventListener('click', function () { libOpen = false; addMode = null; render(); });
+      document.getElementById('btn-add-note').addEventListener('click', function () {
+        addMode = 'text';
+        draft = { title: '', caption: '', text: '', style: 'parchment', src: '' };
+        render();
+      });
+      document.getElementById('btn-add-img').addEventListener('click', function () {
+        VTT.assets.pick({ types: ['image'] }).then(function (path) {
+          if (!path) return;
+          var baseName = path.split('/').pop().replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+          addMode = 'image';
+          draft = { title: baseName, caption: '', text: '', style: 'parchment', src: path };
+          render();
+        });
+      });
+
+      if (addMode) {
+        var dt = document.getElementById('d-title');
+        if (dt) dt.addEventListener('input', function () { draft.title = dt.value; });
+        var ds = document.getElementById('d-style');
+        if (ds) ds.addEventListener('change', function () { draft.style = ds.value; });
+        var dtxt = document.getElementById('d-text');
+        if (dtxt) dtxt.addEventListener('input', function () { draft.text = dtxt.value; });
+        var dcap = document.getElementById('d-cap');
+        if (dcap) dcap.addEventListener('input', function () { draft.caption = dcap.value; });
+        document.getElementById('d-cancel').addEventListener('click', function () { addMode = null; render(); });
+        document.getElementById('d-save').addEventListener('click', function () {
+          var item = {
+            id: uid(),
+            kind: addMode,
+            title: (draft.title || '').trim() || (addMode === 'image' ? L().imgType : L().noteType),
+            caption: (draft.caption || '').trim(),
+            text: draft.text || '',
+            style: draft.style || 'parchment',
+            src: draft.src || ''
+          };
+          addMode = null;
+          VTT.state.set('gm:items', gmItems().concat([item]));
+        });
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll('[data-show]'), function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-show');
+          var it = gmItems().filter(function (x) { return x.id === id; })[0];
+          if (it) { showItem(it); libOpen = false; }
+        });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-pin]'), function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-pin');
+          var it = gmItems().filter(function (x) { return x.id === id; })[0];
+          if (it) togglePin(it);
+        });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-ldel]'), function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-ldel');
+          var nextLib = gmItems().filter(function (x) { return x.id !== id; });
+          var nextShared = sharedItems().filter(function (x) { return x.id !== id; });
+          var sh = shown();
+          var patch = { 'gm:items': nextLib, sharedItems: nextShared };
+          if (sh && sh.id === id) {
+            VTT.state.commit({ set: patch, unset: ['shown'] }).catch(function () {});
+          } else {
+            VTT.state.set(patch);
+          }
+        });
+      });
+    }
+  }
+
+  VTT.ready(function () {
+    render();
+    VTT.state.onChange(render);
+    VTT.onPermission(render);
+  });
+})();
+</script>
+</body>
+</html>

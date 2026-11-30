@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Chat & Session Log</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Czat i dziennik", "size": [4, 7], "singleton": true, "rolls": true }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .tabs { display: flex; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--panel); align-items: center; flex-wrap: wrap; }
+  .tab { font-size: 11px; padding: 3px 8px; border-radius: 999px; background: transparent; border: 1px solid transparent; color: var(--dim); }
+  .tab.active { background: var(--panel2); border-color: var(--accent); color: var(--text); font-weight: 700; }
+  .tabs .spacer { flex: 1; }
+  .feed { flex: 1; min-height: 0; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .empty { margin: auto; text-align: center; color: var(--dim); font-size: 12px; padding: 20px; }
+  .msg { padding: 6px 9px; border-radius: 7px; background: var(--panel); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 3px; }
+  .msg.is-whisper { border-color: #a855f7; background: rgba(168, 85, 247, 0.12); }
+  .msg.is-roll { border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.06); }
+  .msg-head { display: flex; align-items: baseline; gap: 6px; font-size: 11px; }
+  .msg-author { font-weight: 700; color: var(--accent); }
+  .msg.is-whisper .msg-author { color: #d8b4fe; }
+  .msg-badge { font-size: 10px; padding: 0 5px; border-radius: 4px; background: rgba(168,85,247,.25); color: #e9d5ff; }
+  .msg-time { margin-left: auto; color: var(--dim); font-size: 10px; }
+  .msg-body { font-size: 13px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
+  .roll-res { font-size: 14px; font-weight: 800; }
+  .composer { border-top: 1px solid var(--border); background: var(--panel); padding: 7px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .comp-top { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+  .comp-top select { flex: 1; min-width: 0; font-size: 12px; }
+  .comp-top.whisper-on select { border-color: #a855f7; color: #e9d5ff; }
+  .comp-row { display: flex; gap: 6px; align-items: flex-end; }
+  .comp-row textarea { flex: 1; min-width: 0; min-height: 36px; max-height: 90px; resize: none; font-size: 13px; padding: 6px 8px; }
+  .btn-accent { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; padding: 7px 12px; }
+  .btn-whisper { background: #7e22ce; color: #fff; border-color: #a855f7; font-weight: 700; padding: 7px 12px; }
+  .locked-bar { padding: 8px; text-align: center; font-size: 12px; color: var(--dim); border-top: 1px solid var(--border); background: var(--panel); }
+</style>
+</head>
+<body>
+<div id="app" style="display:flex;flex-direction:column;height:100%;">
+  <div class="tabs" id="tabs"></div>
+  <div class="feed" id="feed"></div>
+  <div id="comp-wrap"></div>
+</div>
+<script>
+(function () {
+  var STR = {
+    pl: {
+      all: 'Wszystko',
+      chat: 'Czat',
+      whispers: 'Szepty',
+      rolls: 'Kości',
+      clear: 'Wyczyść',
+      confirmClear: 'Wyczyścić historię czatu i szeptów?',
+      toAll: 'Wszyscy (publiczny)',
+      toGm: 'Szept do MG (prywatny)',
+      whisperTo: 'Szept do:',
+      noPlayers: 'Brak innych graczy online',
+      placeholder: 'Wpisz wiadomość lub /r 1d20+2...',
+      whisperPh: 'Tajny szept...',
+      send: 'Wyślij',
+      whisperBadge: 'Szept',
+      rollBadge: 'Rzut',
+      empty: 'Brak wpisów w dzienniku sesji.',
+      locked: 'Czat jest chwilowo zablokowany przez MG.',
+      gmLabel: 'MG',
+      playerLabel: 'Gracz'
+    },
+    en: {
+      all: 'All',
+      chat: 'Chat',
+      whispers: 'Whispers',
+      rolls: 'Rolls',
+      clear: 'Clear',
+      confirmClear: 'Clear chat and whisper history?',
+      toAll: 'Everyone (public)',
+      toGm: 'Whisper to GM (private)',
+      whisperTo: 'Whisper to:',
+      noPlayers: 'No other players online',
+      placeholder: 'Type message or /r 1d20+2...',
+      whisperPh: 'Secret whisper...',
+      send: 'Send',
+      whisperBadge: 'Whisper',
+      rollBadge: 'Roll',
+      empty: 'Session log is empty.',
+      locked: 'Chat is locked by GM.',
+      gmLabel: 'GM',
+      playerLabel: 'Player'
+    }
+  };
+
+  var filter = 'all'; // all | chat | whispers | rolls
+  var target = 'all'; // all | @gm | <cid>
+  var busy = false;
+  var compMountedFor = '';
+
+  function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
+  function isGm() { return VTT.me && VTT.me.role === 'gm'; }
+  function myCid() { return (VTT.me && VTT.me.id) || ''; }
+  function myName() { return (VTT.me && VTT.me.name) || (isGm() ? L().gmLabel : L().playerLabel); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function uid() { return 'm_' + Math.random().toString(36).slice(2, 9); }
+  function fmtTime(ts) {
+    if (!ts) return '';
+    var d = new Date(ts < 1e12 ? ts * 1000 : ts);
+    var hh = (d.getHours() < 10 ? '0' : '') + d.getHours();
+    var mm = (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+    return hh + ':' + mm;
+  }
+
+  function collectEntries() {
+    var items = [];
+    if (filter === 'all' || filter === 'chat') {
+      var msgs = VTT.state.get('messages');
+      (Array.isArray(msgs) ? msgs : []).forEach(function (m) {
+        items.push({ kind: 'chat', ts: Number(m.ts) || 0, item: m });
+      });
+    }
+    if (filter === 'all' || filter === 'whispers') {
+      var wMap = {};
+      var addW = function (arr) {
+        (Array.isArray(arr) ? arr : []).forEach(function (w) {
+          if (w && w.id && !wMap[w.id]) {
+            wMap[w.id] = true;
+            items.push({ kind: 'whisper', ts: Number(w.ts) || 0, item: w });
+          }
+        });
+      };
+      if (isGm()) {
+        addW(VTT.state.get('gm:whispers'));
+        addW(VTT.state.get('inbox:whispers'));
+      } else {
+        addW(VTT.state.get('priv:' + myCid() + ':whispers'));
+      }
+    }
+    if (filter === 'all' || filter === 'rolls') {
+      (VTT.rolls.list() || []).forEach(function (r) {
+        items.push({ kind: 'roll', ts: (Number(r.ts) || 0) * 1000, item: r });
+      });
+    }
+    items.sort(function (a, b) { return a.ts - b.ts; });
+    return items;
+  }
+
+  function renderTabs() {
+    var t = L();
+    var tabs = document.getElementById('tabs');
+    tabs.innerHTML =
+      ['all', 'chat', 'whispers', 'rolls'].map(function (k) {
+        return '<button type="button" class="tab' + (filter === k ? ' active' : '') + '" data-tab="' + k + '">' + esc(t[k]) + '</button>';
+      }).join('') +
+      '<span class="spacer"></span>' +
+      (isGm() ? '<button type="button" id="btn-clear" style="font-size:11px;padding:2px 7px;">' + esc(t.clear) + '</button>' : '');
+
+    Array.prototype.forEach.call(tabs.querySelectorAll('[data-tab]'), function (b) {
+      b.addEventListener('click', function () { filter = b.getAttribute('data-tab'); renderTabs(); renderFeed(true); });
+    });
+    var cl = document.getElementById('btn-clear');
+    if (cl) cl.addEventListener('click', function () {
+      if (!confirm(t.confirmClear)) return;
+      VTT.state.commit({ unset: ['messages', 'gm:whispers', 'inbox:whispers', 'priv:*:whispers'] }).catch(function () {});
+    });
+  }
+
+  function renderFeed(forceBottom) {
+    var t = L();
+    var feed = document.getElementById('feed');
+    var nearBottom = forceBottom || (feed.scrollHeight - feed.scrollTop - feed.clientHeight < 48);
+    var entries = collectEntries();
+
+    if (!entries.length) {
+      feed.innerHTML = '<div class="empty">' + esc(t.empty) + '</div>';
+      return;
+    }
+
+    feed.innerHTML = entries.map(function (e) {
+      if (e.kind === 'chat') {
+        var m = e.item;
+        return '<div class="msg">' +
+          '<div class="msg-head"><span class="msg-author">' + esc(m.author || '?') + '</span>' +
+          '<span class="msg-time">' + fmtTime(m.ts) + '</span></div>' +
+          '<div class="msg-body">' + esc(m.text) + '</div>' +
+        '</div>';
+      }
+      if (e.kind === 'whisper') {
+        var w = e.item;
+        var dir = (w.fromName || '?') + ' → ' + (w.toName || '?');
+        return '<div class="msg is-whisper">' +
+          '<div class="msg-head"><span class="msg-author">' + esc(dir) + '</span>' +
+          '<span class="msg-badge">' + esc(t.whisperBadge) + '</span>' +
+          '<span class="msg-time">' + fmtTime(w.ts) + '</span></div>' +
+          '<div class="msg-body">' + esc(w.text) + '</div>' +
+        '</div>';
+      }
+      var r = e.item;
+      var body = '';
+      if (r.type === 'l5r') {
+        var tot = r.totals || {};
+        body = 'L5R: ' + esc(tot.success || 0) + ' / ' + esc(tot.opportunity || 0) + ' / ' + esc(tot.strife || 0);
+      } else {
+        body = esc(r.formula || '') + (r.label ? ' (' + esc(r.label) + ')' : '') + ' → <span class="roll-res">' + esc(r.total != null ? r.total : '') + '</span>';
+      }
+      return '<div class="msg is-roll">' +
+        '<div class="msg-head"><span class="msg-author">' + esc(r.name || '?') + '</span>' +
+        '<span class="msg-badge" style="background:rgba(56,189,248,.2);color:#bae6fd;">' + esc(t.rollBadge) + '</span>' +
+        '<span class="msg-time">' + fmtTime(r.ts) + '</span></div>' +
+        '<div class="msg-body">' + body + '</div>' +
+      '</div>';
+    }).join('');
+
+    if (nearBottom) feed.scrollTop = feed.scrollHeight;
+  }
+
+  function renderRecipientOptions() {
+    var t = L();
+    var sel = document.getElementById('sel-target');
+    if (!sel) return;
+    var players = (VTT.players.list() || []).filter(function (p) {
+      var pid = p.id || p.cid;
+      return pid && pid !== myCid();
+    });
+    var opts = '<option value="all">' + esc(t.toAll) + '</option>';
+    if (isGm()) {
+      var nonGm = players.filter(function (p) { return p.role !== 'gm'; });
+      if (nonGm.length) {
+        nonGm.forEach(function (p) {
+          var pid = p.id || p.cid;
+          opts += '<option value="' + esc(pid) + '">' + esc(t.whisperTo + ' ' + (p.name || t.playerLabel)) + '</option>';
+        });
+      } else {
+        opts += '<option value="" disabled>' + esc(t.noPlayers) + '</option>';
+      }
+    } else {
+      opts += '<option value="@gm">' + esc(t.toGm) + '</option>';
+    }
+    var prev = target;
+    sel.innerHTML = opts;
+    if (sel.querySelector('option[value="' + prev.replace(/"/g, '') + '"]')) {
+      sel.value = prev;
+    } else {
+      target = 'all';
+      sel.value = 'all';
+    }
+    updateWhisperUi();
+  }
+
+  function updateWhisperUi() {
+    var t = L();
+    var top = document.getElementById('comp-top');
+    var btn = document.getElementById('btn-send');
+    var inp = document.getElementById('msg-inp');
+    var isW = target !== 'all';
+    if (top) top.classList.toggle('whisper-on', isW);
+    if (btn) btn.className = isW ? 'btn-whisper' : 'btn-accent';
+    if (inp) inp.placeholder = isW ? t.whisperPh : t.placeholder;
+  }
+
+  function mountComposer() {
+    var t = L();
+    var modeKey = VTT.canEdit ? (isGm() ? 'gm' : 'player') : 'locked';
+    if (compMountedFor === modeKey) {
+      renderRecipientOptions();
+      return;
+    }
+    compMountedFor = modeKey;
+    var wrap = document.getElementById('comp-wrap');
+    if (!VTT.canEdit) {
+      wrap.innerHTML = '<div class="locked-bar">' + esc(t.locked) + '</div>';
+      return;
+    }
+    wrap.innerHTML =
+      '<div class="composer">' +
+        '<div class="comp-top" id="comp-top"><select id="sel-target"></select></div>' +
+        '<div class="comp-row">' +
+          '<textarea id="msg-inp" rows="1" maxlength="1000" placeholder="' + esc(t.placeholder) + '"></textarea>' +
+          '<button type="button" id="btn-send" class="btn-accent">' + esc(t.send) + '</button>' +
+        '</div>' +
+      '</div>';
+
+    renderRecipientOptions();
+    var sel = document.getElementById('sel-target');
+    sel.addEventListener('change', function () { target = sel.value || 'all'; updateWhisperUi(); });
+    var inp = document.getElementById('msg-inp');
+    var sendBtn = document.getElementById('btn-send');
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        send();
+      }
+    });
+    sendBtn.addEventListener('click', send);
+  }
+
+  function send() {
+    if (busy || !VTT.canEdit) return;
+    var inp = document.getElementById('msg-inp');
+    if (!inp) return;
+    var text = inp.value.trim();
+    if (!text) return;
+
+    // Slash roll shortcut: /r 1d20+3 Label
+    var rm = text.match(/^\/(?:r|roll)\s+([^\s]+)(?:\s+(.+))?$/i);
+    if (rm && target === 'all') {
+      busy = true;
+      inp.value = '';
+      VTT.roll(rm[1], { name: myName(), label: (rm[2] || '').trim() }).catch(function (e) {
+        alert(e.message);
+      }).then(function () { busy = false; renderFeed(true); });
+      return;
+    }
+
+    var now = Date.now();
+    if (target === 'all') {
+      inp.value = '';
+      VTT.state.push('messages', { id: uid(), author: myName(), cid: myCid(), text: text, ts: now }, { limit: 200 }).then(function () {
+        renderFeed(true);
+      });
+      return;
+    }
+
+    if (isGm() && target) {
+      var players = VTT.players.list() || [];
+      var p = players.filter(function (x) { return (x.id || x.cid) === target; })[0];
+      var wObj = { id: uid(), fromCid: myCid(), fromName: myName(), toCid: target, toName: (p && p.name) || L().playerLabel, text: text, ts: now };
+      var pushSpec = { 'gm:whispers': { value: wObj, limit: 150 } };
+      pushSpec['priv:' + target + ':whispers'] = { value: wObj, limit: 150 };
+      inp.value = '';
+      VTT.state.commit({ push: pushSpec }).then(function () { renderFeed(true); }).catch(function (e) { alert(e.message); });
+      return;
+    }
+
+    if (!isGm() && target === '@gm') {
+      var wGm = { id: uid(), fromCid: myCid(), fromName: myName(), toCid: '@gm', toName: L().gmLabel, text: text, ts: now };
+      var pSpec = { 'inbox:whispers': { value: wGm, limit: 150 } };
+      pSpec['priv:' + myCid() + ':whispers'] = { value: wGm, limit: 150 };
+      inp.value = '';
+      VTT.state.commit({ push: pSpec }).then(function () { renderFeed(true); }).catch(function (e) { alert(e.message); });
+    }
+  }
+
+  VTT.ready(function () {
+    renderTabs();
+    renderFeed(true);
+    mountComposer();
+    VTT.state.onChange(function () { renderFeed(false); });
+    VTT.rolls.onChange(function () { renderFeed(false); });
+    VTT.players.onChange(renderRecipientOptions);
+    VTT.onPermission(mountComposer);
+  });
+})();
+</script>
+</body>
+</html>

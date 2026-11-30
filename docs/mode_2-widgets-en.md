@@ -137,7 +137,7 @@ Server-enforced private key prefixes:
 
 | Call | Meaning |
 |---|---|
-| `VTT.assets.url(path)` | URL for `<img src>` etc. `path` is relative to `files/`. |
+| `VTT.assets.url(path)` | URL for `<img src>` etc. `path` is relative to `files/`. `global/map`, `global/tokens` and `global/backgrounds` are the shared library (read-only) when the table has global assets on. |
 | `VTT.assets.read(path, 'text' \| 'json')` | Promise with the file content. |
 | `VTT.assets.pick({ types: ['image'] })` | Opens the file browser, resolves with a path or `null`. GM only. Types: `image`, `html`, `json`, `pdf`. |
 | `VTT.assets.list()` | Promise with the list of files. GM only. |
@@ -292,6 +292,6 @@ There is no login in dev (no `.env` and a localhost client). The bottom-right bu
 
 The dev colour scheme for both tables is `VTT_COLOR_SCHEME` in the repo-root `.env`: 1 crimson, 2 ember, 3 forest, 4 ocean, 5 violet. An unknown number means crimson. `VTT_ENABLE_L5R=true` in the same file turns on L5R dice in the dice widget.
 
-Production: run `scripts\build_mode2.bat` (it reads `VTT_ENABLE_L5R` and copies the L5R die images only when that is `true`), edit `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, optional `VTT_COLOR_TEMPLATE`: `crimson` (default), `ember`, `forest`, `ocean` or `violet`, the same themes as mode_1), upload the contents of `build/mode_2/` (PHP 7.4+). `data/` and `files/` must be writable. State, rolls and uploads stay in `data/` and `files/`.
+Production: run `scripts\build_mode2.bat`. `BUILD_ENABLE_L5R=true` (or answering `true`) keeps the die images in `build/mode_2/widgets/l5r` and appends `VTT_ENABLE_L5R` to `build\mode_2\.env`. Edit `VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, optional `VTT_COLOR_TEMPLATE` (`crimson`, `ember`, `forest`, `ocean`, `violet`) and, for the shared library, `VTT_GLOBAL_ASSETS=1` plus `VTT_GLOBAL_ASSETS_PATH`. Upload the contents of `build/mode_2/` (PHP 7.4+). `data/` and `files/` must be writable. State, rolls and uploads stay in `data/` and `files/`.
 
-mode_2 is standalone for now: it is not part of Table Manager and does not touch `VERSION` or `current-source`.
+Table Manager copies that package to `current-source/mode_2` and always adds `widgets/l5r`. A commit of mode_2 sources bumps the shared `VERSION` and rebuilds mode_1 as well. On a managed table the admin turns L5R on, and the owner attaches global assets when creating the table or in its settings.

@@ -1,7 +1,7 @@
 # FreeRoll Table Manager
 
 Panel do zakładania i kasowania stołów FreeRoll VTT. Laravel + Livewire + SQLite.
-Każdy stół to kopia paczki z `current-source/` (ten sam mechanizm co `scripts/clone.bat` w repozytorium VTT).
+Każdy stół to kopia paczki z `current-source/mode_1/` albo `current-source/mode_2/`. Wybór przy tworzeniu jest trwały.
 
 ## Wymagania
 
@@ -34,9 +34,9 @@ Domyślnie `SEO=false`: adres `/` to logowanie, tak jak dotychczas. `SEO=true` w
 
 ## Paczka źródłowa (`current-source/`)
 
-1. W katalogu głównym FreeRoll odpal `scripts/build.bat` (albo `scripts/build_pl.bat`). Wymaga **Node.js** i **Composer**.
-2. Skrypt sam wgrywa gotową paczkę do `table-manager/current-source/` (z vendorami PHP i warstwą TTRPG). Możesz też ręcznie skopiować zawartość `build/` (nie sam folder).
-3. W `current-source/` muszą być m.in.:
+1. W katalogu głównym FreeRoll odpal `scripts/build.bat` (albo `scripts/build_pl.bat`) oraz `scripts/build_mode2.bat`. Wymaga **Node.js** i **Composer** (Composer tylko dla mode_1).
+2. Skrypty wgrywają gotowe paczki do `table-manager/current-source/mode_1/` i `current-source/mode_2/`.
+3. W `current-source/mode_1/` muszą być m.in.:
    - `index.php`
    - `assets/index.js`
    - `backend/api.php`
@@ -45,8 +45,11 @@ Domyślnie `SEO=false`: adres `/` to logowanie, tak jak dotychczas. `SEO=true` w
    - `backend/include/telemetry.php`
    - `backend/include/storage-quota.php`
    - `deploy-env.php`
+4. W `current-source/mode_2/` muszą być `index.php`, `api.php`, `app/index.js`, `widgets/dice.html` i `widgets/l5r/`.
 
-Table Manager **nie** odpala `npm run build` ani `composer install` przy tworzeniu stołu. Paczka musi być już złożona. Flaga L5R jest dziedziczona z `current-source/.env` (`VTT_ENABLE_L5R`). Żeby stoły miały L5R, zbuduj paczkę z włączonym L5R.
+Table Manager **nie** odpala `npm run build` ani `composer install` przy tworzeniu stołu. Paczka musi być już złożona. Obie paczki zawierają moduł L5R. Nowy stół ma L5R wyłączone. Admin włącza je na stronie stołu w `/admin`. Flaga zostaje w `.env` stołu, więc „Aktualizuj stół” jej nie kasuje.
+
+Po wdrożeniu FTP przenieś raz `current-source/backend/vendor` do `current-source/mode_1/backend/vendor` i usuń płaskie pliki zostawione w `current-source/` (`index.php`, `backend/`, `assets/`). FTP nie kasuje starych plików i nie wgrywa `vendor/`.
 
 ## Apache
 
@@ -106,4 +109,4 @@ Panel pokazuje stoły, hasła VTT (gracz/MG), pliki uploadów, `state.json` i an
 php artisan serve
 ```
 
-Wbudowany serwer PHP serwuje pliki z `public/`, więc stoły pod `/vtt/user/...` też działają, o ile `current-source/` jest wgrane.
+Wbudowany serwer PHP serwuje pliki z `public/`, więc stoły pod `/vtt/user/...` też działają, o ile `current-source/mode_1/` i `current-source/mode_2/` są wgrane.

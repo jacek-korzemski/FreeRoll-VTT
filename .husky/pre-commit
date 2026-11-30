@@ -1,15 +1,20 @@
 #!/usr/bin/env sh
 # @appgraff job.pre-commit
-# Table sources (mode_1) are built on the commit, not in GitHub Actions.
-# The hook raises VERSION first, then scripts/build.bat copies build/mode_1 into
-# table-manager/current-source. Push only uploads the result.
-# tables/mode_2 is standalone for now: it does not bump VERSION and is not packaged.
-if git diff --cached --name-only | grep -E -q '^(tables/mode_1/|scripts/(build|build_pl|config-prompts\.inc|install-ttrpg-vendor\.inc|sync-current-source\.inc|copy-package-version\.inc|write-deploy-env|bump-package-version))'; then
+# Table sources (mode_1 and mode_2) are built on the commit, not in GitHub Actions.
+# The hook raises VERSION first, then scripts/build.bat and scripts/build_mode2.bat
+# copy build/mode_1 and build/mode_2 into table-manager/current-source.
+# Push only uploads the result. One VERSION number lands in both packages.
+if git diff --cached --name-only | grep -E -q '^(tables/mode_1/|tables/mode_2/|scripts/(build\.bat|build_pl\.bat|build_mode2\.bat|config-prompts\.inc\.bat|install-ttrpg-vendor\.inc\.bat|sync-current-source\.inc\.bat|sync-current-source-mode2\.inc\.bat|copy-package-version\.inc\.bat|write-deploy-env\.ps1|bump-package-version\.sh))'; then
   root=$(git rev-parse --show-toplevel)
   sh "$root/scripts/bump-package-version.sh" || exit 1
   export BUILD_NONINTERACTIVE=1
   export CI=1
+  export BUILD_ENABLE_L5R=true
   if ! cmd.exe //c scripts\\build.bat; then
+    sh "$root/scripts/bump-package-version.sh" --restore || true
+    exit 1
+  fi
+  if ! cmd.exe //c scripts\\build_mode2.bat; then
     sh "$root/scripts/bump-package-version.sh" --restore || true
     exit 1
   fi

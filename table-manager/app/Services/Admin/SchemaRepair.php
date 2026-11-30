@@ -39,6 +39,20 @@ class SchemaRepair
             $notes[] = 'Dodano brakującą kolumnę vtt_tables.upload_quota_mb.';
         }
 
+        if (! Schema::hasColumn('vtt_tables', 'engine')) {
+            Schema::table('vtt_tables', function (Blueprint $table) {
+                $table->string('engine', 16)->default('mode_1');
+            });
+            $notes[] = 'Dodano brakującą kolumnę vtt_tables.engine.';
+        }
+
+        if (! Schema::hasColumn('vtt_tables', 'l5r_enabled')) {
+            Schema::table('vtt_tables', function (Blueprint $table) {
+                $table->boolean('l5r_enabled')->nullable()->default(null);
+            });
+            $notes[] = 'Dodano brakującą kolumnę vtt_tables.l5r_enabled.';
+        }
+
         return $notes;
     }
 
@@ -54,6 +68,10 @@ class SchemaRepair
                 && Schema::hasColumn('users', 'max_tables'),
             'vtt_tables.upload_quota_mb' => Schema::hasTable('vtt_tables')
                 && Schema::hasColumn('vtt_tables', 'upload_quota_mb'),
+            'vtt_tables.engine' => Schema::hasTable('vtt_tables')
+                && Schema::hasColumn('vtt_tables', 'engine'),
+            'vtt_tables.l5r_enabled' => Schema::hasTable('vtt_tables')
+                && Schema::hasColumn('vtt_tables', 'l5r_enabled'),
         ];
     }
 }

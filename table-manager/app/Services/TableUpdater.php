@@ -53,14 +53,42 @@ class TableUpdater
         'backend/assets',
     ];
 
+    /**
+     * @var list<string>
+     */
+    public const MODE2_DIRECTORY_PATHS = [
+        'app',
+        'widgets',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    public const MODE2_FILE_PATHS = [
+        'index.php',
+        'api.php',
+        'themes.json',
+        '.htaccess',
+        'VERSION',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    public const MODE2_PRESERVED_PATHS = [
+        '.env',
+        'data',
+        'files',
+    ];
+
     /** @var resource|null */
     private mixed $lockHandle = null;
 
     public function __construct(private TableProvisioner $provisioner) {}
 
-    public function sourceVersion(): int
+    public function sourceVersion(?string $engine = null): int
     {
-        return $this->readVersion($this->provisioner->sourcePath());
+        return $this->readVersion($this->provisioner->sourcePath($engine));
     }
 
     public function installedVersion(VttTable $table): int
@@ -70,20 +98,22 @@ class TableUpdater
 
     public function updateAvailable(VttTable $table): bool
     {
-        if (! $this->provisioner->sourceIsReady()) {
+        $engine = $table->engineName();
+        if (! $this->provisioner->sourceIsReady($engine)) {
             return false;
         }
 
-        $available = $this->sourceVersion();
+        $available = $this->sourceVersion($engine);
 
         return $available > 0 && $available > $this->installedVersion($table);
     }
 
     public function update(VttTable $table): void
     {
-        $this->provisioner->assertSourceReady();
+        $engine = $table->engineName();
+        $this->provisioner->assertSourceReady($engine);
 
-        $source = $this->provisioner->sourcePath();
+        $source = $this->provisioner->sourcePath($engine);
         $dest = $table->absolutePath();
 
         if (! is_dir($dest)) {
@@ -106,12 +136,12 @@ class TableUpdater
         try {
             $this->acquireLock($dest);
             $ownedLock = true;
-            $this->recoverLeftovers($dest);
-            $plan = $this->pathsToReplace($source);
+            $this->recoverLeftovers($dest, $engine);
+            $plan = $this->pathsToReplace($source, $engine);
             $this->copyIncoming($source, $dest, $plan);
             $this->swapIn($dest, $plan);
             $this->removeBackups($dest, $plan);
-            $this->ensureAssetDirectories($source, $dest);
+            $this->ensurePlayerDirectories($source, $dest, $engine);
         } finally {
             if ($ownedLock) {
                 $this->cleanupIncoming($dest, $plan);
@@ -248,9 +278,10 @@ class TableUpdater
         }
     }
 
-    private function recoverLeftovers(string $dest): void
+    private function recoverLeftovers(string $dest, string $engine): void
     {
-        foreach (array_merge(self::DIRECTORY_PATHS, self::FILE_PATHS) as $relative) {
+        $lists = $this->packageLists($engine);
+        foreach (array_merge($lists['directories'], $lists['files']) as $relative) {
             $live = $this->join($dest, $relative);
             $backup = $live.'.__old';
             $incoming = $live.'.__new';
@@ -269,8 +300,16 @@ class TableUpdater
         }
     }
 
-    private function ensureAssetDirectories(string $source, string $dest): void
+    private function ensurePlayerDirectories(string $source, string $dest, string $engine): void
     {
+        if ($engine === VttTable::ENGINE_MODE_2) {
+            foreach (['data', 'files/widgets', 'files/templates'] as $relative) {
+                File::ensureDirectoryExists($this->join($dest, $relative));
+            }
+
+            return;
+        }
+
         $assets = $this->join($source, 'backend/assets');
         if (! is_dir($assets)) {
             return;
@@ -297,11 +336,35 @@ class TableUpdater
     /**
      * @return list<string>
      */
-    private function pathsToReplace(string $source): array
+    /**
+     * @return array{directories: list<string>, files: list<string>, preserved: list<string>}
+     */
+    private function packageLists(string $engine): array
     {
+        if ($engine === VttTable::ENGINE_MODE_2) {
+            return [
+                'directories' => self::MODE2_DIRECTORY_PATHS,
+                'files' => self::MODE2_FILE_PATHS,
+                'preserved' => self::MODE2_PRESERVED_PATHS,
+            ];
+        }
+
+        return [
+            'directories' => self::DIRECTORY_PATHS,
+            'files' => self::FILE_PATHS,
+            'preserved' => self::PRESERVED_PATHS,
+        ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function pathsToReplace(string $source, string $engine): array
+    {
+        $lists = $this->packageLists($engine);
         $paths = [];
 
-        foreach (array_merge(self::DIRECTORY_PATHS, self::FILE_PATHS) as $relative) {
+        foreach (array_merge($lists['directories'], $lists['files']) as $relative) {
             if ($relative === 'VERSION') {
                 continue;
             }
@@ -317,19 +380,20 @@ class TableUpdater
         }
 
         $paths[] = 'VERSION';
-        $this->assertPlanSafe($paths);
+        $this->assertPlanSafe($paths, $lists['preserved']);
 
         return $paths;
     }
 
     /**
      * @param  list<string>  $plan
+     * @param  list<string>  $preserved
      */
-    private function assertPlanSafe(array $plan): void
+    private function assertPlanSafe(array $plan, array $preserved): void
     {
         foreach ($plan as $relative) {
-            foreach (self::PRESERVED_PATHS as $preserved) {
-                if ($this->pathsOverlap($relative, $preserved)) {
+            foreach ($preserved as $kept) {
+                if ($this->pathsOverlap($relative, $kept)) {
                     throw new TableUpdateException('Aktualizacja próbowała ruszyć dane stołu.');
                 }
             }

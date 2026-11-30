@@ -17,16 +17,24 @@ class TableDiskReader
 
     public function telemetryDir(VttTable $table): string
     {
-        return $table->absolutePath().DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'data'.DIRECTORY_SEPARATOR.'telemetry';
+        return $this->dataDir($table).DIRECTORY_SEPARATOR.'telemetry';
     }
 
     public function dataDir(VttTable $table): string
     {
+        if ($table->isWidgetTable()) {
+            return $table->absolutePath().DIRECTORY_SEPARATOR.'data';
+        }
+
         return $table->absolutePath().DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'data';
     }
 
     public function assetsDir(VttTable $table): string
     {
+        if ($table->isWidgetTable()) {
+            return $table->absolutePath().DIRECTORY_SEPARATOR.'files';
+        }
+
         return $table->absolutePath().DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'assets';
     }
 
@@ -146,6 +154,10 @@ class TableDiskReader
      */
     public function listAssets(VttTable $table): array
     {
+        if ($table->isWidgetTable()) {
+            return $this->listWidgetFiles($table);
+        }
+
         $root = $this->assetsDir($table);
         $out = [];
         foreach (self::ASSET_TYPES as $type) {
@@ -188,7 +200,10 @@ class TableDiskReader
         $relative = str_replace(['\\', "\0"], ['/', ''], $relative);
         $relative = ltrim($relative, '/');
         $parts = explode('/', $relative);
-        if ($parts === [] || ! in_array($parts[0], self::ASSET_TYPES, true)) {
+        if ($parts === []) {
+            return null;
+        }
+        if (! $table->isWidgetTable() && ! in_array($parts[0], self::ASSET_TYPES, true)) {
             return null;
         }
         foreach ($parts as $part) {
@@ -202,7 +217,8 @@ class TableDiskReader
         if ($root === false || $real === false) {
             return null;
         }
-        if (! str_starts_with($real, $root)) {
+        $prefix = rtrim($root, '/\\').DIRECTORY_SEPARATOR;
+        if (! str_starts_with($real, $prefix)) {
             return null;
         }
         if (! is_file($real)) {
@@ -226,7 +242,10 @@ class TableDiskReader
     {
         $dir = $this->dataDir($table);
         File::ensureDirectoryExists($dir);
-        foreach (['state.json', 'rolls.json'] as $file) {
+        $files = $table->isWidgetTable()
+            ? ['state.json', 'presence.json']
+            : ['state.json', 'rolls.json'];
+        foreach ($files as $file) {
             $path = $dir.DIRECTORY_SEPARATOR.$file;
             if (File::isFile($path)) {
                 File::delete($path);
@@ -267,6 +286,57 @@ class TableDiskReader
                 'type' => $type,
                 'name' => $item,
                 'relative' => $type.'/'.$rel,
+                'size' => (int) filesize($path),
+                'mtime' => (int) filemtime($path),
+                'mime' => $mime,
+                'isImage' => str_starts_with($mime, 'image/'),
+            ];
+        }
+    }
+
+    /**
+     * @return list<array{type: string, name: string, relative: string, size: int, mtime: int, mime: string, isImage: bool}>
+     */
+    private function listWidgetFiles(VttTable $table): array
+    {
+        $root = $this->assetsDir($table);
+        $out = [];
+        if (File::isDirectory($root)) {
+            $this->walkWidgetFiles($root, '', $out);
+        }
+        usort($out, fn ($a, $b) => $b['mtime'] <=> $a['mtime']);
+
+        return $out;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $out
+     */
+    private function walkWidgetFiles(string $dir, string $prefix, array &$out): void
+    {
+        $items = @scandir($dir);
+        if ($items === false) {
+            return;
+        }
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..' || $item === '.gitkeep' || $item === '.htaccess') {
+                continue;
+            }
+            $path = $dir.DIRECTORY_SEPARATOR.$item;
+            $rel = ltrim($prefix.$item, '/');
+            if (is_dir($path)) {
+                $this->walkWidgetFiles($path, $rel.'/', $out);
+
+                continue;
+            }
+            if (! is_file($path)) {
+                continue;
+            }
+            $mime = @mime_content_type($path) ?: 'application/octet-stream';
+            $out[] = [
+                'type' => 'files',
+                'name' => $item,
+                'relative' => $rel,
                 'size' => (int) filesize($path),
                 'mtime' => (int) filemtime($path),
                 'mime' => $mime,

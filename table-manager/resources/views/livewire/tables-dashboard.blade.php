@@ -7,9 +7,10 @@
 
     @if (! $sourceReady)
         <x-status-banner type="warning">
-            Brak paczki źródłowej VTT. Wgraj wynik <code class="font-mono">scripts/build.bat</code> do
-            <code class="font-mono break-all">{{ $sourcePath }}</code>
-            (pliki <code class="font-mono">index.php</code>, <code class="font-mono">assets/index.js</code> i <code class="font-mono">backend/vendor/autoload.php</code>).
+            Brak paczki źródłowej VTT. Złóż obie paczki do
+            <code class="font-mono break-all">{{ $sourcePath }}/mode_1</code>
+            i
+            <code class="font-mono break-all">{{ $sourcePath }}/mode_2</code>.
         </x-status-banner>
     @endif
 
@@ -123,6 +124,7 @@
                         <div class="mt-5 space-y-2 border-t border-white/10 pt-4 text-sm">
                             <p><span class="text-gray-400">Hasło gracza:</span> <span class="font-mono text-gray-200">{{ $table->player_password }}</span></p>
                             <p><span class="text-gray-400">Hasło MG:</span> <span class="font-mono text-gray-200">{{ $table->gm_password }}</span></p>
+                            <p><span class="text-gray-400">Tryb:</span> <span class="text-gray-200">{{ $table->engineLabel() }}</span></p>
                             <p><span class="text-gray-400">Globalne assety:</span> <span class="text-gray-200">{{ $table->global_assets ? 'załączone' : 'wyłączone' }}</span></p>
                             <p class="text-gray-400">Wersja {{ $version['installed'] }}@if ($version['available'] > 0) · dostępna {{ $version['available'] }}@endif</p>
                             <div class="flex flex-wrap gap-2 pt-2">
@@ -184,6 +186,31 @@
                         </button>
                     </div>
                     <x-input-error class="mt-1" :messages="$errors->get('color_template')" />
+                </div>
+                <div class="sm:col-span-2">
+                    <x-input-label value="Tryb stołu" />
+                    <p class="mt-1 text-xs text-gray-400">Tego wyboru nie da się później zmienić. Klasyczny stół i stół z widgetami to osobne aplikacje.</p>
+                    <div class="mt-2 space-y-2">
+                        <label class="flex items-start gap-2 text-sm text-gray-200" for="engine_mode_1">
+                            <input wire:model="engine" id="engine_mode_1" type="radio" value="mode_1" class="mt-1 border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-blue-600 shadow-sm focus:ring-blue-500 dark:focus:ring-blue-600 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50" @disabled(! $sourceReady || ! $enginesReady['mode_1'])>
+                            <span>
+                                Klasyczny stół
+                                @unless ($enginesReady['mode_1'])
+                                    <span class="block text-xs text-gray-500">Paczka nie jest złożona.</span>
+                                @endunless
+                            </span>
+                        </label>
+                        <label class="flex items-start gap-2 text-sm text-gray-200" for="engine_mode_2">
+                            <input wire:model="engine" id="engine_mode_2" type="radio" value="mode_2" class="mt-1 border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-blue-600 shadow-sm focus:ring-blue-500 dark:focus:ring-blue-600 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50" @disabled(! $sourceReady || ! $enginesReady['mode_2'])>
+                            <span>
+                                Stół z widgetami
+                                @unless ($enginesReady['mode_2'])
+                                    <span class="block text-xs text-gray-500">Paczka nie jest złożona.</span>
+                                @endunless
+                            </span>
+                        </label>
+                    </div>
+                    <x-input-error class="mt-1" :messages="$errors->get('engine')" />
                 </div>
                 <div class="sm:col-span-2">
                     <label class="inline-flex items-center gap-2 text-sm text-gray-200" for="global_assets">

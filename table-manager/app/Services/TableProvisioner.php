@@ -14,14 +14,27 @@ use Illuminate\Validation\ValidationException;
 
 class TableProvisioner
 {
-    public function sourcePath(): string
+    public function sourceRoot(): string
     {
         return rtrim((string) config('vtt.source_path'), '/\\');
     }
 
-    public function sourceIsReady(): bool
+    public function sourcePath(?string $engine = null): string
     {
-        $source = $this->sourcePath();
+        return $this->sourceRoot().DIRECTORY_SEPARATOR.VttTable::normalizeEngine($engine);
+    }
+
+    public function sourceIsReady(?string $engine = null): bool
+    {
+        $engine = VttTable::normalizeEngine($engine);
+        $source = $this->sourcePath($engine);
+
+        if ($engine === VttTable::ENGINE_MODE_2) {
+            return File::isFile($source.DIRECTORY_SEPARATOR.'index.php')
+                && File::isFile($source.DIRECTORY_SEPARATOR.'api.php')
+                && File::isFile($source.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'index.js')
+                && File::isFile($source.DIRECTORY_SEPARATOR.'widgets'.DIRECTORY_SEPARATOR.'dice.html');
+        }
 
         return File::isFile($source.DIRECTORY_SEPARATOR.'index.php')
             && File::isFile($source.DIRECTORY_SEPARATOR.'assets'.DIRECTORY_SEPARATOR.'index.js')
@@ -29,21 +42,29 @@ class TableProvisioner
             && File::isFile($source.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'src'.DIRECTORY_SEPARATOR.'Ttrpg'.DIRECTORY_SEPARATOR.'Actions.php');
     }
 
-    public function assertSourceReady(): void
+    public function assertSourceReady(?string $engine = null): void
     {
-        if (! $this->sourceIsReady()) {
-            throw VttSourceMissingException::make($this->sourcePath());
+        $engine = VttTable::normalizeEngine($engine);
+        if (! $this->sourceIsReady($engine)) {
+            throw VttSourceMissingException::make($this->sourcePath($engine), $engine);
         }
     }
 
     /**
-     * @param  array{name: string, player_password: string, gm_password: string, language: string, color_template?: string, global_assets?: bool}  $data
+     * @param  array{name: string, player_password: string, gm_password: string, language: string, color_template?: string, global_assets?: bool, engine?: string}  $data
      */
     public function create(User $user, array $data): VttTable
     {
-        $this->assertSourceReady();
+        if (array_key_exists('engine', $data) && ! in_array($data['engine'], [VttTable::ENGINE_MODE_1, VttTable::ENGINE_MODE_2], true)) {
+            throw ValidationException::withMessages([
+                'engine' => 'Wybierz tryb stołu.',
+            ]);
+        }
 
-        return DB::transaction(function () use ($user, $data) {
+        $engine = VttTable::normalizeEngine($data['engine'] ?? null);
+        $this->assertSourceReady($engine);
+
+        return DB::transaction(function () use ($user, $data, $engine) {
             $locked = User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
             $maxTables = $locked->maxTables();
@@ -61,6 +82,8 @@ class TableProvisioner
                 'language' => $data['language'],
                 'color_template' => $data['color_template'] ?? app(ThemeCatalog::class)->defaultId(),
                 'global_assets' => ! empty($data['global_assets']),
+                'engine' => $engine,
+                'l5r_enabled' => false,
             ]);
 
             $table->setRelation('user', $locked);
@@ -78,7 +101,18 @@ class TableProvisioner
 
     public function updateSettings(VttTable $table, array $data): VttTable
     {
+        unset($data['engine'], $data['l5r_enabled'], $data['slug'], $data['user_id'], $data['id']);
         $table->fill($data);
+        $table->save();
+        $table->loadMissing('user');
+        $this->writeEnv($table);
+
+        return $table;
+    }
+
+    public function setL5rEnabled(VttTable $table, bool $enabled): VttTable
+    {
+        $table->l5r_enabled = $enabled;
         $table->save();
         $table->loadMissing('user');
         $this->writeEnv($table);
@@ -112,6 +146,9 @@ class TableProvisioner
             set_time_limit(120);
         }
 
+        $engine = $table->engineName();
+        $this->assertSourceReady($engine);
+
         $dest = $table->absolutePath();
         File::ensureDirectoryExists(dirname($dest));
 
@@ -119,17 +156,8 @@ class TableProvisioner
             File::deleteDirectory($dest);
         }
 
-        File::copyDirectory($this->sourcePath(), $dest);
-
-        $dataDir = $dest.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'data';
-        File::ensureDirectoryExists($dataDir);
-        foreach (['state.json', 'rolls.json'] as $file) {
-            $path = $dataDir.DIRECTORY_SEPARATOR.$file;
-            if (File::exists($path)) {
-                File::delete($path);
-            }
-        }
-
+        File::copyDirectory($this->sourcePath($engine), $dest);
+        $this->clearCopiedState($dest, $engine);
         $this->writeEnv($table);
     }
 
@@ -144,7 +172,7 @@ class TableProvisioner
             'VTT_BASE_PATH='.$table->publicPath(),
             'VTT_LANGUAGE='.$table->language,
             'VTT_COLOR_TEMPLATE='.($table->color_template ?: 'crimson'),
-            'VTT_ENABLE_L5R='.$this->sourceEnableL5r(),
+            'VTT_ENABLE_L5R='.($this->resolveL5rEnabled($table) ? 'true' : 'false'),
             'VTT_TABLE_UPLOAD_QUOTA_MB='.$table->uploadQuotaMb(),
             'ALLOWED_ORIGINS='.config('vtt.allowed_origins'),
         ];
@@ -156,6 +184,74 @@ class TableProvisioner
         $content = implode("\n", $lines)."\n";
 
         File::put($dest.DIRECTORY_SEPARATOR.'.env', $content);
+    }
+
+    /**
+     * Null in the database means the table still has whatever its .env says.
+     * The first read stores that value so a later settings save cannot flip it.
+     */
+    public function resolveL5rEnabled(VttTable $table): bool
+    {
+        if ($table->l5rIsSet()) {
+            return $table->l5rEnabled();
+        }
+
+        $enabled = $this->readTableL5rFlag($table);
+        if ($table->exists) {
+            $table->l5r_enabled = $enabled;
+            $table->save();
+        }
+
+        return $enabled;
+    }
+
+    private function clearCopiedState(string $dest, string $engine): void
+    {
+        if ($engine === VttTable::ENGINE_MODE_2) {
+            $dataDir = $dest.DIRECTORY_SEPARATOR.'data';
+            File::ensureDirectoryExists($dataDir);
+            foreach (['state.json', 'presence.json'] as $file) {
+                $path = $dataDir.DIRECTORY_SEPARATOR.$file;
+                if (File::exists($path)) {
+                    File::delete($path);
+                }
+            }
+
+            return;
+        }
+
+        $dataDir = $dest.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'data';
+        File::ensureDirectoryExists($dataDir);
+        foreach (['state.json', 'rolls.json'] as $file) {
+            $path = $dataDir.DIRECTORY_SEPARATOR.$file;
+            if (File::exists($path)) {
+                File::delete($path);
+            }
+        }
+    }
+
+    private function readTableL5rFlag(VttTable $table): bool
+    {
+        $envPath = $table->absolutePath().DIRECTORY_SEPARATOR.'.env';
+        if (! File::isFile($envPath)) {
+            return false;
+        }
+
+        foreach (File::lines($envPath) as $line) {
+            $line = trim($line);
+            if ($line === '' || str_starts_with($line, '#')) {
+                continue;
+            }
+            [$key, $value] = array_pad(explode('=', $line, 2), 2, '');
+            if (trim($key) !== 'VTT_ENABLE_L5R') {
+                continue;
+            }
+            $raw = strtolower(trim($value, " \t\"'"));
+
+            return $raw === 'true' || $raw === '1';
+        }
+
+        return false;
     }
 
     private function envAssign(string $key, string $value): string
@@ -176,29 +272,6 @@ class TableProvisioner
         } while (VttTable::query()->where('slug', $slug)->exists());
 
         return $slug;
-    }
-
-    private function sourceEnableL5r(): string
-    {
-        $envPath = $this->sourcePath().DIRECTORY_SEPARATOR.'.env';
-        if (! File::isFile($envPath)) {
-            return 'false';
-        }
-
-        foreach (File::lines($envPath) as $line) {
-            $line = trim($line);
-            if ($line === '' || str_starts_with($line, '#')) {
-                continue;
-            }
-            [$key, $value] = array_pad(explode('=', $line, 2), 2, '');
-            if (trim($key) === 'VTT_ENABLE_L5R') {
-                $raw = strtolower(trim($value, " \t\"'"));
-
-                return ($raw === 'true' || $raw === '1') ? 'true' : 'false';
-            }
-        }
-
-        return 'false';
     }
 
     private function isEmptyDirectory(string $path): bool

@@ -24,7 +24,7 @@
 /public/vtt/global/**/*.gif
 /public/vtt/global/**/*.webp
 /public/vtt/global/**/*.bmp
-/current-source/backend/vendor/
+/current-source/mode_1/backend/vendor/
 /database/database.sqlite
 /database/database.sqlite-*
 /storage/*.key

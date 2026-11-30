@@ -23,7 +23,8 @@ class StorageQuotaTest extends TestCase
         parent::setUp();
 
         $this->tempRoot = storage_path('framework/testing/vtt-quota-'.uniqid('', true));
-        $source = $this->tempRoot.DIRECTORY_SEPARATOR.'source';
+        $sourceRoot = $this->tempRoot.DIRECTORY_SEPARATOR.'source';
+        $source = $sourceRoot.DIRECTORY_SEPARATOR.'mode_1';
         $tables = $this->tempRoot.DIRECTORY_SEPARATOR.'tables';
 
         File::ensureDirectoryExists($source.DIRECTORY_SEPARATOR.'assets');
@@ -37,7 +38,7 @@ class StorageQuotaTest extends TestCase
         File::put($source.DIRECTORY_SEPARATOR.'.env', "VTT_ENABLE_L5R=false\n");
 
         config([
-            'vtt.source_path' => $source,
+            'vtt.source_path' => $sourceRoot,
             'vtt.tables_path' => $tables,
             'vtt.max_tables' => 3,
             'vtt.max_table_upload_mb' => 50,

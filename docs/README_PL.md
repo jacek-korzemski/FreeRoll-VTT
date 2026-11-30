@@ -108,7 +108,7 @@ W katalogu głównym projektu uruchom **jeden** z poniższych skryptów:
 - `scripts/build.bat` – interaktywne budowanie (komunikaty po angielsku, domyślny język UI: **en**)
 - `scripts/build_pl.bat` – interaktywne budowanie (komunikaty po polsku, domyślny język UI: **pl**)
 
-Skrypt zbiera ustawienia wdrożenia (hasła, ścieżka, język, L5R, CORS), uruchamia `npm run build`, `composer install --no-dev` w backendzie, składa katalog `build/mode_1/` i kopiuje paczkę do `table-manager/current-source/`.
+Skrypt zbiera ustawienia wdrożenia (hasła, ścieżka, język, L5R, CORS), uruchamia `npm run build`, `composer install --no-dev` w backendzie, składa katalog `build/mode_1/` i kopiuje paczkę do `table-manager/current-source/mode_1/`. Paczka JS zawsze zawiera moduł L5R. Odpowiedź o L5R zapisuje tylko `VTT_ENABLE_L5R` w samodzielnym `build/mode_1/.env`. `scripts/build_mode2.bat` składa tak samo stół z widgetami do `current-source/mode_2/`.
 
 Wszystkie ustawienia wdrożenia trafiają do **`build/mode_1/.env`** (patrz [`deploy.env.example`](../tables/mode_1/deploy.env.example)). Paczka frontendu jest niezależna od ścieżki i języka – `index.php` czyta `.env` w runtime.
 
@@ -142,7 +142,7 @@ Aby później zmienić hasła lub ścieżkę, edytuj `build/mode_1/.env` na serw
 
 ## Table Manager (wiele stołów, konta użytkowników)
 
-[Table Manager](../table-manager/) to panel Laravel + Livewire + SQLite. Użytkownicy się rejestrują, zakładają do **3 stołów** na konto (domyślnie **50 MB** wgranych materiałów na stół, czyli **150 MB** na konto) i grają pod `/vtt/user/<username>/<slug>/`. Każdy stół to pełna kopia paczki VTT z `table-manager/current-source/` (ten sam pomysł co `scripts/clone.bat`).
+[Table Manager](../table-manager/) to panel Laravel + Livewire + SQLite. Użytkownicy się rejestrują, zakładają do **3 stołów** na konto (domyślnie **50 MB** wgranych materiałów na stół, czyli **150 MB** na konto) i grają pod `/vtt/user/<username>/<slug>/`. Każdy stół to pełna kopia jednej paczki: `table-manager/current-source/mode_1/` (klasyczny) albo `current-source/mode_2/` (widgety). Wyboru nie da się później zmienić.
 
 Wybierz ten wariant, gdy chcesz jeden hosting z wieloma pokojami zamiast ręcznego wgrywania `build/mode_1/` na każdą sesję.
 
@@ -158,9 +158,9 @@ Wybierz ten wariant, gdy chcesz jeden hosting z wieloma pokojami zamiast ręczne
 
 Table Manager **nie** odpala `npm run build` ani `composer install` przy tworzeniu stołu. Paczka VTT musi być już złożona.
 
-1. W **katalogu głównym** repozytorium FreeRoll odpal `scripts/build.bat` albo `scripts/build_pl.bat` (Node.js + Composer).
-2. Skrypt zapisuje `build/mode_1/` **i** kopiuje go do `table-manager/current-source/` (zostawia `current-source/README.md`).
-3. W `current-source/` powinny być m.in.:
+1. W **katalogu głównym** repozytorium FreeRoll odpal `scripts/build.bat` albo `scripts/build_pl.bat` (Node.js + Composer) oraz `scripts/build_mode2.bat` dla stołu z widgetami.
+2. Skrypty zapisują `build/mode_1/` i `build/mode_2/`, a potem kopiują je do `table-manager/current-source/mode_1/` i `current-source/mode_2/` (`current-source/README.md` zostaje). Commit źródeł któregokolwiek stołu buduje obie paczki i podbija `VERSION`.
+3. W `current-source/mode_1/` powinny być m.in.:
    - `index.php`
    - `assets/index.js`
    - `backend/api.php`
@@ -169,10 +169,11 @@ Table Manager **nie** odpala `npm run build` ani `composer install` przy tworzen
    - `backend/include/telemetry.php`
    - `backend/include/storage-quota.php`
    - `deploy-env.php`
+4. W `current-source/mode_2/` powinny być `index.php`, `api.php`, `app/index.js`, `widgets/dice.html`, `widgets/l5r/` i `VERSION`.
 
-Flaga L5R jest dziedziczona z `current-source/.env` (`VTT_ENABLE_L5R`). Żeby nowe stoły miały L5R, zbuduj paczkę z włączonym L5R.
+Nowy stół startuje z wyłączonym L5R. Admin włącza je per stół w `/admin`. Flaga siedzi w `.env` tego stołu. Aktualizacja stołu jej nie zmienia. Obie paczki mają kod L5R w środku, więc przełącznik działa, gdy stół jest już na nowej paczce.
 
-Jeśli pominiesz automatyczne kopiowanie, wklej **zawartość** katalogu `build/mode_1/` (nie sam folder) do `table-manager/current-source/`.
+Jeśli pominiesz automatyczne kopiowanie, wklej **zawartość** `build/mode_1/` do `table-manager/current-source/mode_1/`, a `build/mode_2/` do `current-source/mode_2/`. Do paczki mode_2 doklej `widgets/l5r`, nawet gdy samodzielny build wyciął obrazki.
 
 ### 2. Zainstaluj Table Manager
 
@@ -252,7 +253,7 @@ Potem otwórz w przeglądarce **`/admin`** (wpisz adres ręcznie; w publicznym U
 
 Panel pokazuje wszystkie stoły, **hasła VTT** (gracz/MG, nie hasła kont), wgrane pliki, `state.json` / `rolls.json` oraz telemetrię (logowania, sesje obecności, interakcje).
 
-Telemetrię zapisuje instancja VTT w `backend/data/telemetry/`. Stoły z **starej** paczki (sprzed tych plików w buildzie) nie będą miały statystyk, dopóki nie przebudujesz `current-source/` i nie **utworzysz nowego stołu** (albo nie skopiujesz do istniejącego katalogu nowych `index.php`, `backend/api.php` i `backend/include/telemetry.php`).
+Telemetrię zapisuje instancja VTT w `backend/data/telemetry/`. Stoły z **starej** paczki (sprzed tych plików w buildzie) nie będą miały statystyk, dopóki nie przebudujesz `current-source/mode_1/` i nie **utworzysz nowego stołu** (albo nie skopiujesz do istniejącego katalogu nowych `index.php`, `backend/api.php` i `backend/include/telemetry.php`).
 
 ### Podgląd lokalny
 
@@ -261,7 +262,7 @@ cd table-manager
 php artisan serve
 ```
 
-Wbudowany serwer PHP serwuje `public/`, więc `/vtt/user/...` działa, o ile `current-source/` jest wgrane.
+Wbudowany serwer PHP serwuje `public/`, więc `/vtt/user/...` działa, o ile `current-source/mode_1/` i `current-source/mode_2/` są wgrane.
 
 Więcej szczegółów: [`table-manager/README.md`](../table-manager/README.md).
 

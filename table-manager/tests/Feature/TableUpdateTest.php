@@ -29,7 +29,8 @@ class TableUpdateTest extends TestCase
         parent::setUp();
 
         $this->tempRoot = storage_path('framework/testing/vtt-update-'.uniqid('', true));
-        $this->source = $this->tempRoot.DIRECTORY_SEPARATOR.'source';
+        $sourceRoot = $this->tempRoot.DIRECTORY_SEPARATOR.'source';
+        $this->source = $sourceRoot.DIRECTORY_SEPARATOR.'mode_1';
         $tables = $this->tempRoot.DIRECTORY_SEPARATOR.'tables';
 
         File::ensureDirectoryExists($this->source.DIRECTORY_SEPARATOR.'assets');
@@ -59,7 +60,7 @@ class TableUpdateTest extends TestCase
         ], JSON_UNESCAPED_UNICODE));
 
         config([
-            'vtt.source_path' => $this->source,
+            'vtt.source_path' => $sourceRoot,
             'vtt.tables_path' => $tables,
             'vtt.max_tables' => 3,
         ]);
@@ -117,6 +118,61 @@ class TableUpdateTest extends TestCase
 
         $this->assertSame($before, $this->snapshot($dir));
         $this->assertFileDoesNotExist($dir.DIRECTORY_SEPARATOR.'assets'.DIRECTORY_SEPARATOR.'old-chunk.js');
+    }
+
+    public function test_mode_2_update_replaces_code_and_keeps_player_files(): void
+    {
+        $package = dirname($this->source).DIRECTORY_SEPARATOR.'mode_2';
+        File::ensureDirectoryExists($package.DIRECTORY_SEPARATOR.'app');
+        File::ensureDirectoryExists($package.DIRECTORY_SEPARATOR.'widgets');
+        File::put($package.DIRECTORY_SEPARATOR.'index.php', "<?php echo 'mode2-index';\n");
+        File::put($package.DIRECTORY_SEPARATOR.'api.php', "<?php echo 'mode2-api';\n");
+        File::put($package.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'index.js', "mode2-js\n");
+        File::put($package.DIRECTORY_SEPARATOR.'widgets'.DIRECTORY_SEPARATOR.'dice.html', '<div>dice</div>');
+        File::put($package.DIRECTORY_SEPARATOR.'VERSION', "4\n");
+        File::put($package.DIRECTORY_SEPARATOR.'.htaccess', "Options -Indexes\n");
+
+        $user = User::factory()->create(['username' => 'widget-owner']);
+        $table = $user->vttTables()->create([
+            'name' => 'Widget',
+            'slug' => 'widgetslug1',
+            'player_password' => 'player-secret',
+            'gm_password' => 'gm-secret',
+            'language' => 'pl',
+            'color_template' => 'crimson',
+            'global_assets' => false,
+            'engine' => 'mode_2',
+            'l5r_enabled' => true,
+        ]);
+        $table->setRelation('user', $user);
+
+        $dir = $table->absolutePath();
+        File::ensureDirectoryExists($dir.DIRECTORY_SEPARATOR.'app');
+        File::ensureDirectoryExists($dir.DIRECTORY_SEPARATOR.'data');
+        File::ensureDirectoryExists($dir.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.'notes');
+        $env = "VTT_PASSWORD=player-secret\nVTT_ENABLE_L5R=true\n";
+        File::put($dir.DIRECTORY_SEPARATOR.'.env', $env);
+        File::put($dir.DIRECTORY_SEPARATOR.'api.php', "<?php echo 'old-api';\n");
+        File::put($dir.DIRECTORY_SEPARATOR.'index.php', "<?php echo 'old-index';\n");
+        File::put($dir.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'index.js', "old-js\n");
+        File::put($dir.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'old-chunk.js', "old-chunk\n");
+        File::put($dir.DIRECTORY_SEPARATOR.'data'.DIRECTORY_SEPARATOR.'state.json', '{"version":9}');
+        File::put($dir.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.'notes'.DIRECTORY_SEPARATOR.'hero.png', 'hero');
+        File::put($dir.DIRECTORY_SEPARATOR.'VERSION', "1\n");
+
+        app(TableUpdater::class)->update($table);
+
+        $this->assertSame($env, File::get($dir.DIRECTORY_SEPARATOR.'.env'));
+        $this->assertSame('{"version":9}', File::get($dir.DIRECTORY_SEPARATOR.'data'.DIRECTORY_SEPARATOR.'state.json'));
+        $this->assertSame('hero', File::get($dir.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.'notes'.DIRECTORY_SEPARATOR.'hero.png'));
+        $this->assertSame("<?php echo 'mode2-api';\n", File::get($dir.DIRECTORY_SEPARATOR.'api.php'));
+        $this->assertSame("<?php echo 'mode2-index';\n", File::get($dir.DIRECTORY_SEPARATOR.'index.php'));
+        $this->assertSame("mode2-js\n", File::get($dir.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'index.js'));
+        $this->assertFileDoesNotExist($dir.DIRECTORY_SEPARATOR.'app'.DIRECTORY_SEPARATOR.'old-chunk.js');
+        $this->assertDirectoryExists($dir.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.'templates');
+        $this->assertSame(4, app(TableUpdater::class)->installedVersion($table));
+        $this->assertTrue($table->fresh()->l5rEnabled());
+        $this->assertSame('mode_2', $table->fresh()->engine);
     }
 
     public function test_interrupted_swap_restores_code_and_keeps_state(): void

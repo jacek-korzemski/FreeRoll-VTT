@@ -12,6 +12,10 @@ function matchesTypes(entry, types) {
   })
 }
 
+function isGlobalPath(path) {
+  return path === 'global' || String(path || '').startsWith('global/')
+}
+
 function formatSize(n) {
   if (n > 1048576) return (n / 1048576).toFixed(1) + ' MB'
   if (n > 1024) return Math.round(n / 1024) + ' KB'
@@ -53,6 +57,7 @@ export default function AssetBrowser({ mode = 'manage', types = [], onPick, onCl
   }
 
   const dirs = entries.filter((e) => e.type === 'dir')
+  const readOnly = isGlobalPath(dir)
   const inDir = entries.filter((e) => {
     const parent = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/')) : ''
     return parent === dir
@@ -92,7 +97,7 @@ export default function AssetBrowser({ mode = 'manage', types = [], onPick, onCl
         onDrop={(e) => {
           e.preventDefault()
           setDragOver(false)
-          if (e.dataTransfer.files.length) upload(Array.from(e.dataTransfer.files))
+          if (!readOnly && e.dataTransfer.files.length) upload(Array.from(e.dataTransfer.files))
         }}
       >
         <div className="modal-head">
@@ -104,9 +109,9 @@ export default function AssetBrowser({ mode = 'manage', types = [], onPick, onCl
             ))}
           </span>
           <span className="spacer" />
-          <button type="button" onClick={mkdir}>{t('newFolder')}</button>
-          <button type="button" className="primary" disabled={busy} onClick={() => fileInput.current.click()}>{t('upload')}</button>
-          <input ref={fileInput} type="file" multiple hidden onChange={(e) => { upload(Array.from(e.target.files)); e.target.value = '' }} />
+          {!readOnly && <button type="button" onClick={mkdir}>{t('newFolder')}</button>}
+          {!readOnly && <button type="button" className="primary" disabled={busy} onClick={() => fileInput.current.click()}>{t('upload')}</button>}
+          {!readOnly && <input ref={fileInput} type="file" multiple hidden onChange={(e) => { upload(Array.from(e.target.files)); e.target.value = '' }} />}
           <button type="button" onClick={onClose}>{t('close')}</button>
         </div>
 
@@ -121,7 +126,7 @@ export default function AssetBrowser({ mode = 'manage', types = [], onPick, onCl
             <div key={d.path} className="asset-row is-dir" onClick={() => setDir(d.path)}>
               <span className="asset-icon">{'\u{1F4C1}'}</span>
               <span className="asset-name">{d.name}</span>
-              {mode === 'manage' && <button type="button" onClick={(e) => { e.stopPropagation(); remove(d) }}>{t('delete')}</button>}
+              {mode === 'manage' && !isGlobalPath(d.path) && <button type="button" onClick={(e) => { e.stopPropagation(); remove(d) }}>{t('delete')}</button>}
             </div>
           ))}
           {files.map((f) => (
@@ -141,7 +146,7 @@ export default function AssetBrowser({ mode = 'manage', types = [], onPick, onCl
                 <>
                   <button type="button" title={t('copyPath')} onClick={() => navigator.clipboard && navigator.clipboard.writeText(f.path)}>{'\u29C9'}</button>
                   <a className="btn" href={assetUrl(f.path)} target="_blank" rel="noreferrer">{'\u2197'}</a>
-                  <button type="button" onClick={() => remove(f)}>{t('delete')}</button>
+                  {!isGlobalPath(f.path) && <button type="button" onClick={() => remove(f)}>{t('delete')}</button>}
                 </>
               )}
             </div>
@@ -150,7 +155,7 @@ export default function AssetBrowser({ mode = 'manage', types = [], onPick, onCl
         </div>
 
         <div className="modal-foot muted">
-          {t('dropHint')} {'\u00B7'} {t('allowed')}: {info.allowed.join(', ')} {info.maxBytes ? `(max ${Math.round(info.maxBytes / 1048576)} MB)` : ''}
+          {readOnly ? t('sharedReadOnly') : t('dropHint')} {'\u00B7'} {t('allowed')}: {info.allowed.join(', ')} {info.maxBytes ? `(max ${Math.round(info.maxBytes / 1048576)} MB)` : ''}
           {dirs.length === 0 && ''}
         </div>
       </div>

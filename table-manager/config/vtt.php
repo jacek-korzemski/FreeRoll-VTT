@@ -9,6 +9,7 @@ return [
 
     'max_user_upload_mb' => env('VTT_USER_UPLOAD_QUOTA_MB'),
 
+    // Parent of the mode_1/ and mode_2/ packages. A table copies source_path/{engine}.
     'source_path' => env('VTT_SOURCE_PATH', base_path('current-source')),
 
     'tables_path' => env('VTT_TABLES_PATH', public_path('vtt/user')),

@@ -20,7 +20,8 @@ class TableDiskReaderTest extends TestCase
         parent::setUp();
 
         $this->tempRoot = storage_path('framework/testing/vtt-disk-'.uniqid('', true));
-        $source = $this->tempRoot.DIRECTORY_SEPARATOR.'source';
+        $sourceRoot = $this->tempRoot.DIRECTORY_SEPARATOR.'source';
+        $source = $sourceRoot.DIRECTORY_SEPARATOR.'mode_1';
         $tables = $this->tempRoot.DIRECTORY_SEPARATOR.'tables';
 
         File::ensureDirectoryExists($source.DIRECTORY_SEPARATOR.'assets');
@@ -34,7 +35,7 @@ class TableDiskReaderTest extends TestCase
         File::put($source.DIRECTORY_SEPARATOR.'.env', "VTT_ENABLE_L5R=true\n");
 
         config([
-            'vtt.source_path' => $source,
+            'vtt.source_path' => $sourceRoot,
             'vtt.tables_path' => $tables,
             'vtt.max_tables' => 3,
         ]);
@@ -118,5 +119,41 @@ class TableDiskReaderTest extends TestCase
         $this->assertTrue($reader->deleteAsset($table, 'tokens/hero.png'));
         $this->assertNull($reader->resolveAssetPath($table, 'tokens/hero.png'));
         $this->assertNull($reader->resolveAssetPath($table, '../.env'));
+    }
+
+    public function test_widget_table_lists_files_and_resets_its_own_state(): void
+    {
+        $user = User::factory()->create(['username' => 'widget-disk']);
+        $table = $user->vttTables()->create([
+            'name' => 'Widget',
+            'slug' => 'widgetdisk1',
+            'player_password' => 'p',
+            'gm_password' => 'g',
+            'language' => 'pl',
+            'engine' => 'mode_2',
+            'l5r_enabled' => false,
+        ]);
+        $table->setRelation('user', $user);
+
+        $dir = $table->absolutePath();
+        File::ensureDirectoryExists($dir.DIRECTORY_SEPARATOR.'data');
+        File::ensureDirectoryExists($dir.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.'notes');
+        File::put($dir.DIRECTORY_SEPARATOR.'data'.DIRECTORY_SEPARATOR.'state.json', '{"version":3}');
+        File::put($dir.DIRECTORY_SEPARATOR.'data'.DIRECTORY_SEPARATOR.'presence.json', '{}');
+        File::put($dir.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.'notes'.DIRECTORY_SEPARATOR.'hero.png', 'png');
+
+        $reader = app(TableDiskReader::class);
+        $assets = $reader->listAssets($table);
+        $this->assertSame(['notes/hero.png'], array_column($assets, 'relative'));
+        $this->assertSame(3, $reader->assetUsageBytes($table));
+        $this->assertTrue($reader->readStateFile($table, 'state.json')['exists']);
+        $this->assertFalse($reader->readStateFile($table, 'rolls.json')['exists']);
+
+        $reader->resetGameState($table);
+
+        $this->assertFileDoesNotExist($dir.DIRECTORY_SEPARATOR.'data'.DIRECTORY_SEPARATOR.'state.json');
+        $this->assertFileDoesNotExist($dir.DIRECTORY_SEPARATOR.'data'.DIRECTORY_SEPARATOR.'presence.json');
+        $this->assertFileExists($dir.DIRECTORY_SEPARATOR.'files'.DIRECTORY_SEPARATOR.'notes'.DIRECTORY_SEPARATOR.'hero.png');
+        $this->assertNull($reader->resolveAssetPath($table, '../data/state.json'));
     }
 }

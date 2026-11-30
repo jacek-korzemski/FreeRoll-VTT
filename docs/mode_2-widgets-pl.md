@@ -137,7 +137,7 @@ Prywatne prefiksy kluczy (wymuszane przez serwer):
 
 | Wywołanie | Znaczenie |
 |---|---|
-| `VTT.assets.url(ścieżka)` | URL do `<img src>` itp. Ścieżka względem `files/`. |
+| `VTT.assets.url(ścieżka)` | URL do `<img src>` itp. Ścieżka względem `files/`. `global/map`, `global/tokens` i `global/backgrounds` to wspólna biblioteka (tylko odczyt), gdy stół ma włączone globalne assety. |
 | `VTT.assets.read(ścieżka, 'text' \| 'json')` | Obietnica z zawartością pliku. |
 | `VTT.assets.pick({ types: ['image'] })` | Otwiera przeglądarkę plików, zwraca ścieżkę albo `null`. Tylko MG. Typy: `image`, `html`, `json`, `pdf`. |
 | `VTT.assets.list()` | Obietnica z listą plików. Tylko MG. |
@@ -292,6 +292,6 @@ W trybie dev nie ma logowania (brak `.env` i klient z localhost). Przycisk w pra
 
 Schemat kolorów dev (oba stoły) to `VTT_COLOR_SCHEME` w `/.env` w korzeniu repo: 1 karmazyn, 2 żar, 3 las, 4 ocean, 5 fiolet. Nieznana cyfra oznacza karmazyn. Kości L5R w widgecie kości włącza `VTT_ENABLE_L5R=true` w tym samym pliku.
 
-Produkcja: uruchom `scripts\build_mode2.bat` (czyta `VTT_ENABLE_L5R` i przy `true` kopiuje obrazki kości L5R), edytuj `build\mode_2\.env` (`VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, opcjonalnie `VTT_COLOR_TEMPLATE`: `crimson` (domyślny), `ember`, `forest`, `ocean` lub `violet`, te same motywy co w mode_1), wgraj zawartość `build/mode_2/` (PHP 7.4+). `data/` i `files/` muszą być zapisywalne. Stan, rzuty i wgrane pliki zostają w `data/` i `files/`.
+Produkcja: uruchom `scripts\build_mode2.bat`. `BUILD_ENABLE_L5R=true` (albo odpowiedź `true`) zostawia obrazki kości w `build/mode_2/widgets/l5r` i dopisuje `VTT_ENABLE_L5R` do `build\mode_2\.env`. Edytuj tam `VTT_PASSWORD`, `VTT_GM_PASSWORD`, `VTT_LANGUAGE`, opcjonalnie `VTT_COLOR_TEMPLATE` (`crimson`, `ember`, `forest`, `ocean`, `violet`) oraz, dla wspólnej biblioteki, `VTT_GLOBAL_ASSETS=1` i `VTT_GLOBAL_ASSETS_PATH`. Wgraj zawartość `build/mode_2/` (PHP 7.4+). `data/` i `files/` muszą być zapisywalne. Stan, rzuty i wgrane pliki zostają w `data/` i `files/`.
 
-mode_2 jest na razie samodzielny: nie jest częścią Table Managera i nie rusza `VERSION` ani `current-source`.
+Table Manager kopiuje tę paczkę do `current-source/mode_2` i zawsze dokłada `widgets/l5r`. Commit źródeł mode_2 podbija wspólny `VERSION` i przebudowuje też mode_1. Na stole z panelu L5R włącza admin, a globalne assety właściciel przy tworzeniu albo w ustawieniach stołu.

@@ -93,6 +93,180 @@ function vtt2L5rEnabled()
     return is_dir(__DIR__ . '/widgets/l5r');
 }
 
+function vtt2GlobalAssetTypes()
+{
+    return ['map', 'tokens', 'backgrounds'];
+}
+
+function vtt2GlobalImageExtensions()
+{
+    return ['png', 'jpg', 'jpeg', 'gif', 'webp'];
+}
+
+function vtt2GlobalAssetsEnabled(array $env)
+{
+    $raw = strtolower(trim((string)(isset($env['VTT_GLOBAL_ASSETS']) ? $env['VTT_GLOBAL_ASSETS'] : '')));
+    return $raw === '1' || $raw === 'true' || $raw === 'yes';
+}
+
+/** Env stołu. W dev (brak lokalnego .env) czyta /.env repo, tak jak L5R. */
+function vtt2GlobalEnv()
+{
+    $env = vtt2Env();
+    if ($env === [] && !is_file(__DIR__ . '/.env')) {
+        return vtt2ParseEnvFile(dirname(__DIR__, 2) . '/.env');
+    }
+    return $env;
+}
+
+/**
+ * Katalog biblioteki, gdy flaga jest włączona i ścieżka istnieje.
+ * Ustawiona, ale nieistniejąca ścieżka nie spada na katalog deweloperski.
+ * Brak ścieżki i brak lokalnego .env może wskazać table-manager/public/vtt/global.
+ *
+ * @param array<string, string>|null $env
+ * @return string|null
+ */
+function vtt2GlobalRoot($env = null)
+{
+    if ($env === null) {
+        $env = vtt2GlobalEnv();
+    }
+    if (!vtt2GlobalAssetsEnabled($env)) {
+        return null;
+    }
+    $configured = trim((string)(isset($env['VTT_GLOBAL_ASSETS_PATH']) ? $env['VTT_GLOBAL_ASSETS_PATH'] : ''));
+    if ($configured !== '') {
+        $real = realpath($configured);
+        if ($real === false || !is_dir($real)) {
+            return null;
+        }
+        return $real;
+    }
+    if (is_file(__DIR__ . '/.env')) {
+        return null;
+    }
+    $fallback = realpath(dirname(__DIR__, 2) . '/table-manager/public/vtt/global');
+    if ($fallback === false || !is_dir($fallback)) {
+        return null;
+    }
+    return $fallback;
+}
+
+function vtt2IsGlobalRel($path)
+{
+    $path = str_replace('\\', '/', (string)$path);
+    $path = trim($path, '/');
+    return $path === 'global' || strpos($path, 'global/') === 0;
+}
+
+/**
+ * @param array<string, string>|null $env
+ * @return string|null Absolutna ścieżka pliku obrazka albo null.
+ */
+function vtt2ResolveGlobalFile($relative, $env = null)
+{
+    $root = vtt2GlobalRoot($env);
+    if ($root === null) {
+        return null;
+    }
+    $relative = str_replace('\\', '/', (string)$relative);
+    $relative = trim($relative, '/');
+    if (strpos($relative, 'global/') === 0) {
+        $relative = substr($relative, strlen('global/'));
+    }
+    if ($relative === '' || strpos($relative, '..') !== false) {
+        return null;
+    }
+    $parts = explode('/', $relative);
+    if (count($parts) < 2 || !in_array($parts[0], vtt2GlobalAssetTypes(), true)) {
+        return null;
+    }
+    foreach ($parts as $part) {
+        if ($part === '' || $part === '.' || $part === '..' || $part[0] === '.') {
+            return null;
+        }
+    }
+    $ext = strtolower(pathinfo($relative, PATHINFO_EXTENSION));
+    if (!in_array($ext, vtt2GlobalImageExtensions(), true)) {
+        return null;
+    }
+    $full = $root . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
+    $real = realpath($full);
+    if ($real === false || !is_file($real)) {
+        return null;
+    }
+    $prefix = rtrim($root, '/\\') . DIRECTORY_SEPARATOR;
+    if (strpos($real, $prefix) !== 0) {
+        return null;
+    }
+    return $real;
+}
+
+/**
+ * @param array<string, string>|null $env
+ * @return list<array<string, mixed>>
+ */
+function vtt2ListGlobalEntries($env = null)
+{
+    $root = vtt2GlobalRoot($env);
+    if ($root === null) {
+        return [];
+    }
+    $out = [
+        ['path' => 'global', 'name' => 'global', 'type' => 'dir', 'readonly' => true],
+    ];
+    foreach (vtt2GlobalAssetTypes() as $type) {
+        $dir = $root . DIRECTORY_SEPARATOR . $type;
+        if (!is_dir($dir)) {
+            continue;
+        }
+        $out[] = ['path' => 'global/' . $type, 'name' => $type, 'type' => 'dir', 'readonly' => true];
+        vtt2WalkGlobal($dir, 'global/' . $type, $out);
+    }
+    return $out;
+}
+
+/**
+ * @param list<array<string, mixed>> $out
+ */
+function vtt2WalkGlobal($dir, $relPrefix, &$out)
+{
+    $items = @scandir($dir);
+    if ($items === false) {
+        return;
+    }
+    sort($items, SORT_NATURAL | SORT_FLAG_CASE);
+    foreach ($items as $item) {
+        if ($item === '.' || $item === '..' || $item === '' || $item[0] === '.') {
+            continue;
+        }
+        $full = $dir . DIRECTORY_SEPARATOR . $item;
+        $rel = $relPrefix . '/' . $item;
+        if (is_dir($full)) {
+            $out[] = ['path' => $rel, 'name' => $item, 'type' => 'dir', 'readonly' => true];
+            vtt2WalkGlobal($full, $rel, $out);
+            continue;
+        }
+        if (!is_file($full)) {
+            continue;
+        }
+        $ext = strtolower(pathinfo($item, PATHINFO_EXTENSION));
+        if (!in_array($ext, vtt2GlobalImageExtensions(), true)) {
+            continue;
+        }
+        $out[] = [
+            'path' => $rel,
+            'name' => $item,
+            'type' => 'file',
+            'ext' => $ext,
+            'size' => filesize($full),
+            'mtime' => filemtime($full),
+            'readonly' => true,
+        ];
+    }
+}
+
 function vtt2StartSession()
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -1570,6 +1744,14 @@ function vtt2Dispatch()
                 exit;
 
             case 'asset-file':
+                $relRaw = str_replace('\\', '/', (string)($_GET['path'] ?? ''));
+                if (vtt2IsGlobalRel($relRaw)) {
+                    $globalPath = vtt2ResolveGlobalFile($relRaw);
+                    if ($globalPath === null) {
+                        throw new Vtt2Error('Brak pliku', 404);
+                    }
+                    vtt2ServeFile($globalPath, vtt2ExtOf($globalPath));
+                }
                 $rel = vtt2SafeRel($_GET['path'] ?? '');
                 $ext = vtt2ExtOf($rel);
                 $path = vtt2FilePath($rel);
@@ -1590,12 +1772,15 @@ function vtt2Dispatch()
                     throw new Vtt2Error('Tylko MG', 403);
                 }
                 vtt2Ensure();
-                vtt2Json(['success' => true, 'entries' => vtt2ListFiles(), 'allowed' => VTT2_ALLOWED_EXT, 'maxBytes' => VTT2_MAX_UPLOAD_BYTES]);
+                vtt2Json(['success' => true, 'entries' => array_merge(vtt2ListFiles(), vtt2ListGlobalEntries()), 'allowed' => VTT2_ALLOWED_EXT, 'maxBytes' => VTT2_MAX_UPLOAD_BYTES]);
 
             case 'asset-upload':
                 vtt2RequirePost();
                 if (!$isGm) {
                     throw new Vtt2Error('Tylko MG', 403);
+                }
+                if (vtt2IsGlobalRel((string)($_POST['dir'] ?? ''))) {
+                    throw new Vtt2Error('Biblioteka globalna jest tylko do odczytu', 403);
                 }
                 vtt2Json(['success' => true, 'path' => vtt2HandleUpload()]);
 
@@ -1605,6 +1790,9 @@ function vtt2Dispatch()
                     throw new Vtt2Error('Tylko MG', 403);
                 }
                 $body = vtt2ReadBody();
+                if (vtt2IsGlobalRel((string)($body['path'] ?? ''))) {
+                    throw new Vtt2Error('Biblioteka globalna jest tylko do odczytu', 403);
+                }
                 $rel = vtt2SafeRel($body['path'] ?? '');
                 vtt2Ensure();
                 if (!is_dir(vtt2FilePath($rel)) && !@mkdir(vtt2FilePath($rel), 0775, true)) {
@@ -1618,6 +1806,9 @@ function vtt2Dispatch()
                     throw new Vtt2Error('Tylko MG', 403);
                 }
                 $body = vtt2ReadBody();
+                if (vtt2IsGlobalRel((string)($body['path'] ?? ''))) {
+                    throw new Vtt2Error('Biblioteka globalna jest tylko do odczytu', 403);
+                }
                 $rel = vtt2SafeRel($body['path'] ?? '');
                 if (!file_exists(vtt2FilePath($rel))) {
                     throw new Vtt2Error('Brak pliku', 404);

@@ -11,7 +11,7 @@
 | Path | What it is |
 |------|------------|
 | `tables/mode_1/` | Classic table: React frontend + PHP backend (this is what Table Manager ships) |
-| `tables/mode_2/` | Widget desktop table (separate, standalone) |
+| `tables/mode_2/` | Widget desktop table (also packaged as `current-source/mode_2`) |
 | `table-manager/` | Laravel panel: accounts, table provisioning |
 | `scripts/` | Build, clone and helper scripts (`scripts/build.bat`, `scripts/clone.bat`) |
 | `docs/` | All documentation except this README |
@@ -124,7 +124,7 @@ In the project root run **one** of:
 - `scripts/build.bat` – interactive build script (prompts in English, default UI language: **en**)
 - `scripts/build_pl.bat` – interactive build script (prompts in Polish, default UI language: **pl**)
 
-The script will ask you for deployment settings (passwords, base path, UI language, L5R, CORS). It then runs `npm run build`, `composer install --no-dev` in the backend, assembles `build/mode_1/`, and copies the package to `table-manager/current-source/`.
+The script will ask you for deployment settings (passwords, base path, UI language, L5R, CORS). It then runs `npm run build`, `composer install --no-dev` in the backend, assembles `build/mode_1/`, and copies the package to `table-manager/current-source/mode_1/`. The JavaScript bundle always contains the L5R module. The L5R answer only sets `VTT_ENABLE_L5R` in the standalone `build/mode_1/.env`. `scripts/build_mode2.bat` does the same for the widget table and `current-source/mode_2/`.
 
 All deployment settings are stored in **`build/mode_1/.env`** (see [`deploy.env.example`](tables/mode_1/deploy.env.example)). The frontend bundle is path‑ and language‑agnostic; `index.php` reads `.env` at runtime.
 
@@ -158,7 +158,7 @@ To change passwords or base path later, edit `build/mode_1/.env` on the server (
 
 ## Table Manager (many tables, user accounts)
 
-[Table Manager](table-manager/) is a Laravel + Livewire + SQLite panel. Users sign up, create up to **3 tables** each, and play at `/vtt/user/<username>/<slug>/`. Each table is a full copy of the VTT package from `table-manager/current-source/` (same idea as `scripts/clone.bat`).
+[Table Manager](table-manager/) is a Laravel + Livewire + SQLite panel. Users sign up, create up to **3 tables** each, and play at `/vtt/user/<username>/<slug>/`. Each table is a full copy of one VTT package from `table-manager/current-source/mode_1/` (classic) or `current-source/mode_2/` (widgets). The choice is permanent.
 
 Use this when you want a shared host with many rooms instead of uploading `build/mode_1/` by hand for every session.
 
@@ -174,9 +174,9 @@ Use this when you want a shared host with many rooms instead of uploading `build
 
 Table Manager does **not** run `npm run build` or `composer install` when a user creates a table. The VTT bundle must already be complete.
 
-1. In the **FreeRoll repo root** run `scripts/build.bat` or `scripts/build_pl.bat` (Node.js + Composer).
-2. The script writes `build/mode_1/` **and** copies it to `table-manager/current-source/` (it keeps `current-source/README.md`).
-3. Confirm `current-source/` contains at least:
+1. In the **FreeRoll repo root** run `scripts/build.bat` or `scripts/build_pl.bat` (Node.js + Composer), and `scripts/build_mode2.bat` for the widget table.
+2. The scripts write `build/mode_1/` and `build/mode_2/`, then copy them to `table-manager/current-source/mode_1/` and `current-source/mode_2/` (`current-source/README.md` stays put). A commit of either table's sources builds both packages and bumps `VERSION`.
+3. Confirm `current-source/mode_1/` contains at least:
    - `index.php`
    - `assets/index.js`
    - `backend/api.php`
@@ -184,10 +184,11 @@ Table Manager does **not** run `npm run build` or `composer install` when a user
    - `backend/src/Ttrpg/`
    - `backend/include/telemetry.php`
    - `deploy-env.php`
+4. Confirm `current-source/mode_2/` contains `index.php`, `api.php`, `app/index.js`, `widgets/dice.html`, `widgets/l5r/` and `VERSION`.
 
-The L5R flag is inherited from `current-source/.env` (`VTT_ENABLE_L5R`). Build with L5R enabled if you want that module on every new table.
+New tables start with L5R off. An admin turns it on per table in `/admin`. The flag lives in that table's `.env`. Updating the table leaves the flag as it is. Both packages ship the L5R code, so the switch can take effect after the table is on the new package.
 
-If you skip the automatic copy, paste the **contents** of `build/mode_1/` (not the folder itself) into `table-manager/current-source/`.
+If you skip the automatic copy, paste the **contents** of `build/mode_1/` into `table-manager/current-source/mode_1/`, and `build/mode_2/` into `current-source/mode_2/`. Copy `widgets/l5r` into the mode_2 package even when the standalone build omitted the images.
 
 ### 2. Install Table Manager
 
@@ -265,7 +266,7 @@ Then open **`/admin`** in the browser (type the address yourself; there is no li
 
 The admin panel can list all tables, show **VTT table passwords** (player/GM, not account passwords), browse uploaded files, inspect `state.json` / `rolls.json`, and view telemetry (logins, presence sessions, interactions).
 
-Telemetry is written by the VTT instance into `backend/data/telemetry/`. Tables created from an **old** package (before the telemetry files were part of the build) will show empty stats until you rebuild `current-source/` and create a **new** table (or copy the new `index.php`, `backend/api.php`, and `backend/include/telemetry.php` into an existing table folder).
+Telemetry is written by the VTT instance into `backend/data/telemetry/`. Tables created from an **old** package (before the telemetry files were part of the build) will show empty stats until you rebuild `current-source/mode_1/` and create a **new** table (or copy the new `index.php`, `backend/api.php`, and `backend/include/telemetry.php` into an existing table folder).
 
 ### Local preview
 
@@ -274,7 +275,7 @@ cd table-manager
 php artisan serve
 ```
 
-The built-in PHP server uses `public/` as the docroot, so `/vtt/user/...` works if `current-source/` is populated.
+The built-in PHP server uses `public/` as the docroot, so `/vtt/user/...` works if `current-source/mode_1/` and `current-source/mode_2/` are populated.
 
 More detail: [`table-manager/README.md`](table-manager/README.md).
 

@@ -11,6 +11,8 @@
         <span class="mx-2">·</span>
         Owner: <span class="text-gray-200">{{ $table->user->username }}</span> ({{ $table->user->email }})
         <span class="mx-2">·</span>
+        Tryb: <span class="text-gray-200">{{ $table->engineLabel() }}</span>
+        <span class="mx-2">·</span>
         <a href="{{ $table->publicUrl() }}" target="_blank" rel="noopener noreferrer" class="text-vtt-accent hover:text-vtt-accent-hover">Otwórz stół</a>
     </x-content-panel>
 
@@ -60,10 +62,12 @@
             <h2 class="text-sm font-semibold text-white">Stan gry</h2>
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('admin.download.json', [$table, 'state']) }}" class="text-sm text-vtt-accent hover:text-vtt-accent-hover">Pobierz state.json</a>
-                <a href="{{ route('admin.download.json', [$table, 'rolls']) }}" class="text-sm text-vtt-accent hover:text-vtt-accent-hover">Pobierz rolls.json</a>
+                @unless ($table->isWidgetTable())
+                    <a href="{{ route('admin.download.json', [$table, 'rolls']) }}" class="text-sm text-vtt-accent hover:text-vtt-accent-hover">Pobierz rolls.json</a>
+                @endunless
             </div>
         </div>
-        <p class="mt-2 text-xs text-gray-500">state.json {{ $state['exists'] ? 'mtime '.date('Y-m-d H:i', $state['mtime']) : 'brak' }} · rolls.json {{ $rolls['exists'] ? 'mtime '.date('Y-m-d H:i', $rolls['mtime']) : 'brak' }}</p>
+        <p class="mt-2 text-xs text-gray-500">state.json {{ $state['exists'] ? 'mtime '.date('Y-m-d H:i', $state['mtime']) : 'brak' }}@unless ($table->isWidgetTable()) · rolls.json {{ $rolls['exists'] ? 'mtime '.date('Y-m-d H:i', $rolls['mtime']) : 'brak' }}@endunless</p>
         <pre class="mt-3 max-h-64 overflow-auto rounded-md bg-black/40 p-3 text-xs text-gray-300">{{ $state['raw'] !== '' ? $state['raw'] : '(pusty)' }}</pre>
         @if ($confirmingReset)
             <div class="mt-4 space-y-2">
@@ -74,6 +78,20 @@
         @else
             <x-warning-button type="button" class="mt-4" wire:click="$set('confirmingReset', true)">Resetuj stan gry</x-warning-button>
         @endif
+    </section>
+
+    <section class="rounded-xl border border-white/10 bg-vtt-panel/90 p-5">
+        <h2 class="text-sm font-semibold text-white">Wsparcie L5R</h2>
+        <p class="mt-2 text-sm text-gray-400">Flaga siedzi w .env stołu. Aktualizacja stołu jej nie zmienia. Na stole sprzed paczki z wbudowanym modułem efekt widać po „Aktualizuj stół”.</p>
+        <form wire:submit="saveL5r" class="mt-4 space-y-3">
+            <label class="inline-flex items-center gap-2 text-sm text-gray-200" for="l5rEnabled">
+                <input wire:model="l5rEnabled" id="l5rEnabled" type="checkbox" class="rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-blue-600 shadow-sm focus:ring-blue-500 dark:focus:ring-blue-600 dark:focus:ring-offset-gray-800">
+                <span>Włącz kości i karty L5R na tym stole</span>
+            </label>
+            <div>
+                <x-primary-button type="submit">Zapisz L5R</x-primary-button>
+            </div>
+        </form>
     </section>
 
     <section class="rounded-xl border border-white/10 bg-vtt-panel/90 p-5">

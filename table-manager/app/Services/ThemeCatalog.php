@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\VttTable;
 use Illuminate\Support\Facades\File;
 
 class ThemeCatalog
@@ -10,7 +11,9 @@ class ThemeCatalog
 
     public function sourcePath(): string
     {
-        return rtrim($this->sourcePath ?? (string) config('vtt.source_path'), '/\\');
+        $root = rtrim($this->sourcePath ?? (string) config('vtt.source_path'), '/\\');
+
+        return $root.DIRECTORY_SEPARATOR.VttTable::ENGINE_MODE_1;
     }
 
     /**

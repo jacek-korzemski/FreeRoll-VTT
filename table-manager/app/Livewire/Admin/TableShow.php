@@ -22,10 +22,21 @@ class TableShow extends Component
 
     public string $uploadQuotaMb = '';
 
-    public function mount(VttTable $table): void
+    public bool $l5rEnabled = false;
+
+    public function mount(VttTable $table, TableProvisioner $provisioner): void
     {
         $this->table = $table->load('user');
+        $this->l5rEnabled = $provisioner->resolveL5rEnabled($this->table);
         $this->fillLimitFields();
+    }
+
+    public function saveL5r(TableProvisioner $provisioner): void
+    {
+        $provisioner->setL5rEnabled($this->table->load('user'), $this->l5rEnabled);
+        $this->table->refresh()->load('user');
+        $this->l5rEnabled = $this->table->l5rEnabled();
+        session()->flash('admin_status', 'Wsparcie L5R zapisane.');
     }
 
     public function saveLimits(TableProvisioner $provisioner): void

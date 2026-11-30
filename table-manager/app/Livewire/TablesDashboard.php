@@ -27,6 +27,8 @@ class TablesDashboard extends Component
 
     public string $color_template = 'crimson';
 
+    public string $engine = VttTable::ENGINE_MODE_1;
+
     public bool $global_assets = false;
 
     public ?int $editingId = null;
@@ -80,6 +82,12 @@ class TablesDashboard extends Component
     public function createTable(TableProvisioner $provisioner): void
     {
         $validated = $this->validate($this->createRules());
+
+        if (! $provisioner->sourceIsReady($validated['engine'])) {
+            $this->addError('engine', 'Paczka tego trybu nie jest złożona.');
+
+            return;
+        }
 
         try {
             $provisioner->create(Auth::user(), $validated);
@@ -189,15 +197,20 @@ class TablesDashboard extends Component
         $tables = $user->vttTables()->with('user')->latest()->get();
         $max = $user->maxTables();
         $storage = $quota->snapshotForTables($user, $tables);
-        $available = $updater->sourceVersion();
-        $sourceReady = $provisioner->sourceIsReady();
+        $enginesReady = [
+            VttTable::ENGINE_MODE_1 => $provisioner->sourceIsReady(VttTable::ENGINE_MODE_1),
+            VttTable::ENGINE_MODE_2 => $provisioner->sourceIsReady(VttTable::ENGINE_MODE_2),
+        ];
+        $sourceReady = $enginesReady[VttTable::ENGINE_MODE_1] || $enginesReady[VttTable::ENGINE_MODE_2];
         $versions = [];
         foreach ($tables as $table) {
+            $engine = $table->engineName();
+            $available = $updater->sourceVersion($engine);
             $installed = $updater->installedVersion($table);
             $versions[$table->id] = [
                 'installed' => $installed,
                 'available' => $available,
-                'updateAvailable' => $sourceReady && $available > $installed,
+                'updateAvailable' => $provisioner->sourceIsReady($engine) && $available > $installed,
             ];
         }
 
@@ -207,7 +220,8 @@ class TablesDashboard extends Component
             'max' => $max,
             'canCreate' => $tables->count() < $max,
             'sourceReady' => $sourceReady,
-            'sourcePath' => $provisioner->sourcePath(),
+            'enginesReady' => $enginesReady,
+            'sourcePath' => $provisioner->sourceRoot(),
             'colorThemes' => array_values(app(ThemeCatalog::class)->catalog()['themes']),
             'storage' => $storage,
             'versions' => $versions,
@@ -234,6 +248,8 @@ class TablesDashboard extends Component
             'language.in' => 'Wybierz język: polski lub angielski.',
             'color_template.required' => 'Wybierz szablon kolorystyczny.',
             'color_template.in' => 'Wybierz szablon kolorystyczny z listy.',
+            'engine.required' => 'Wybierz tryb stołu.',
+            'engine.in' => 'Wybierz tryb stołu.',
             'edit_player_password.required' => 'Podaj hasło gracza.',
             'edit_player_password.min' => 'Podaj hasło gracza.',
             'edit_player_password.max' => 'Hasło gracza może mieć maksymalnie :max znaków.',
@@ -260,6 +276,7 @@ class TablesDashboard extends Component
             'gm_password' => $this->passwordRules(),
             'language' => ['required', Rule::in(['en', 'pl'])],
             'color_template' => ['required', Rule::in($this->themeIds())],
+            'engine' => ['required', Rule::in([VttTable::ENGINE_MODE_1, VttTable::ENGINE_MODE_2])],
             'global_assets' => ['boolean'],
         ];
     }

@@ -7,4 +7,4 @@ Dwie gotowe paczki stołu. Table Manager kopiuje wybraną do `public/vtt/user/<u
 
 Obie paczki mają moduł L5R w środku. O włączeniu na konkretnym stole decyduje `VTT_ENABLE_L5R` w jego `.env`, ustawiane z panelu admina. Wybór `mode_1` albo `mode_2` przy tworzeniu stołu jest trwały.
 
-Na serwerze FTP `backend/vendor` mode_1 nie wgrywa się z gita. Po pierwszym wdrożeniu tego układu przenieś `current-source/backend/vendor` do `current-source/mode_1/backend/vendor` i usuń płaskie resztki (`index.php`, `backend/`, `assets/`) bezpośrednio w `current-source/`.
+GitHub Actions uruchamia Composer dla mode_1 i wgrywa `current-source/mode_1/backend/vendor`. Katalogu `vendor/` panelu Laravel ten krok nie rusza. Stare płaskie resztki w `current-source/` (`index.php`, `backend/`, `assets/`) FTP zostawia — można je usunąć ręcznie.

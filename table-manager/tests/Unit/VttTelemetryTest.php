@@ -13,7 +13,7 @@ class VttTelemetryTest extends TestCase
         parent::setUp();
         $this->dir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'vtt-tel-'.uniqid('', true);
         mkdir($this->dir, 0777, true);
-        require_once dirname(__DIR__, 2).DIRECTORY_SEPARATOR.'..'.DIRECTORY_SEPARATOR.'backend'.DIRECTORY_SEPARATOR.'include'.DIRECTORY_SEPARATOR.'telemetry.php';
+        require_once dirname(__DIR__, 2).'/../tables/mode_1/backend/include/telemetry.php';
         vttTelemetrySetDir($this->dir);
         $_SERVER['HTTP_X_VTT_CLIENT_ID'] = 'client-test-12345';
         $_SERVER['REMOTE_ADDR'] = '127.0.0.1';

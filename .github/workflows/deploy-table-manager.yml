@@ -2,7 +2,8 @@
 # Deploy Table Manager to FTP. Both VTT packages are already in git
 # (table-manager/current-source/mode_1 and mode_2). Husky pre-commit bumps
 # VERSION, then scripts/build.bat and scripts/build_mode2.bat refresh them.
-# CI only builds Table Manager CSS/JS and uploads.
+# CI builds Table Manager CSS/JS, installs the mode_1 Composer vendor
+# (that directory is not in git), and uploads.
 #
 # Deploy runs when the uploaded tree can change (table-manager/**, mode_1 or
 # mode_2 sources that feed current-source, deploy tooling). docs/ and
@@ -20,12 +21,12 @@
 # An empty/missing secret leaves the server value alone. true turns on the
 # public marketing pages; false keeps the login screen.
 #
-# vendor/ and current-source/mode_1/backend/vendor/ are NOT uploaded — keep them
-# on the server (FileZilla) after Composer / build.bat. FTP does not delete
-# files that left the repo. After the move into mode_1/ and mode_2/, move the
-# server's current-source/backend/vendor to current-source/mode_1/backend/vendor
-# once, then remove the old flat leftovers in current-source/ (index.php,
-# backend/, assets/). FTP also leaves public/vtt/user/, production .env, and
+# table-manager/vendor/ (Laravel) is NOT uploaded — keep it on the server.
+# current-source/mode_1/backend/vendor/ IS uploaded: CI installs it just
+# before the sync, because the classic-table package check needs
+# backend/vendor/autoload.php. FTP does not delete files that left the repo,
+# so old flat leftovers in current-source/ (index.php, backend/, assets/) can
+# be removed by hand. FTP also leaves public/vtt/user/, production .env, and
 # SQLite alone. The SEO step below is the only edit to .env.
 
 name: Deploy Table Manager
@@ -75,6 +76,20 @@ jobs:
           npm run build
           rm -rf node_modules tests
 
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          coverage: none
+          tools: composer:v2
+
+      - name: Install mode_1 package vendor
+        working-directory: table-manager/current-source/mode_1/backend
+        run: |
+          composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+          printf '%s\n' 'Order Allow,Deny' 'Deny from all' > vendor/.htaccess
+          test -f vendor/autoload.php
+
       - name: Upload Table Manager via FTP
         uses: SamKirkland/FTP-Deploy-Action@v4.4.0
         with:
@@ -95,7 +110,6 @@ jobs:
             **/node_modules/**
             vendor
             vendor/**
-            **/vendor/**
             .env
             .env.backup
             .env.production

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\Admin\Dashboard;
 use App\Models\User;
+use App\Services\Admin\SchemaRepair;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
@@ -145,5 +146,20 @@ class AdminPanelTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertTrue(Schema::hasColumn('vtt_tables', 'color_template'));
+    }
+
+    public function test_schema_repair_adds_engine_columns_without_artisan_migrate(): void
+    {
+        Schema::table('vtt_tables', function (Blueprint $table) {
+            $table->dropColumn(['engine', 'l5r_enabled']);
+        });
+        $this->assertFalse(Schema::hasColumn('vtt_tables', 'engine'));
+        $this->assertFalse(Schema::hasColumn('vtt_tables', 'l5r_enabled'));
+
+        $notes = app(SchemaRepair::class)->ensure();
+
+        $this->assertTrue(Schema::hasColumn('vtt_tables', 'engine'));
+        $this->assertTrue(Schema::hasColumn('vtt_tables', 'l5r_enabled'));
+        $this->assertNotSame([], $notes);
     }
 }

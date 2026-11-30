@@ -49,7 +49,7 @@ Domyślnie `SEO=false`: adres `/` to logowanie, tak jak dotychczas. `SEO=true` w
 
 Table Manager **nie** odpala `npm run build` ani `composer install` przy tworzeniu stołu. Paczka musi być już złożona. Obie paczki zawierają moduł L5R. Nowy stół ma L5R wyłączone. Admin włącza je na stronie stołu w `/admin`. Flaga zostaje w `.env` stołu, więc „Aktualizuj stół” jej nie kasuje.
 
-Po wdrożeniu FTP przenieś raz `current-source/backend/vendor` do `current-source/mode_1/backend/vendor` i usuń płaskie pliki zostawione w `current-source/` (`index.php`, `backend/`, `assets/`). FTP nie kasuje starych plików i nie wgrywa `vendor/`.
+Deploy FTP sam uruchamia Composer i wgrywa `current-source/mode_1/backend/vendor`. Katalog `vendor/` Laravela zostaje na serwerze. FTP nie kasuje plików usuniętych z repozytorium, więc stare płaskie resztki w `current-source/` (`index.php`, `backend/`, `assets/`) można usunąć ręcznie.
 
 ## Apache
 

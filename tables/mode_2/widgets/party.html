@@ -12,32 +12,34 @@
   .strip-wrap {
     flex: 1; min-height: 0; min-width: 0;
     display: flex; flex-wrap: wrap; align-items: stretch; align-content: flex-start;
-    gap: 6px; padding: 5px 8px; overflow-x: hidden; overflow-y: auto;
+    gap: 8px; padding: 10px 12px; overflow-x: hidden; overflow-y: auto;
   }
   .empty { margin: auto; color: var(--dim); font-size: 13px; text-align: center; padding: 0 16px; }
   .member {
     flex: 1 1 168px; min-width: min(168px, 100%); max-width: 100%; box-sizing: border-box;
-    background: var(--panel); border: 1px solid var(--border); border-radius: 7px;
-    padding: 5px 9px; display: flex; flex-direction: column; justify-content: center; gap: 3px;
+    background: linear-gradient(180deg, rgba(var(--panel-alt-rgb), 0.65) 0%, rgba(var(--bg-deep-rgb), 0.85) 100%);
+    border: 1px solid rgba(var(--text-strong-rgb), 0.1); border-radius: 10px;
+    padding: 8px 11px; display: flex; flex-direction: column; justify-content: center; gap: 5px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 4px 12px rgba(0,0,0,0.28);
   }
-  .member.is-down { border-color: var(--danger); background: rgba(239,68,68,.1); }
+  .member.is-down { border-color: rgba(var(--danger-rgb), 0.65); background: rgba(var(--danger-rgb), 0.12); }
   .m-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
   .m-nick { font-weight: 700; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .m-pp { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); color: var(--dim); white-space: nowrap; flex: 0 0 auto; }
+  .m-pp { font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(var(--bg-deep-rgb), 0.72); border: 1px solid rgba(var(--text-strong-rgb), 0.1); color: var(--dim); white-space: nowrap; flex: 0 0 auto; }
   .m-pp b { color: var(--text); }
   .m-hp-row { display: flex; align-items: center; gap: 6px; }
-  .hp-bar { flex: 1; height: 7px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .hp-bar { flex: 1; height: 6px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
   .hp-fill { height: 100%; border-radius: 999px; transition: width .2s, background .2s; }
   .hp-txt { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .m-status { font-size: 11px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .m-status.has { color: #fbbf24; font-weight: 600; }
-  .cfg-btn { flex: 0 0 auto; align-self: flex-start; padding: 5px 7px; font-size: 13px; background: var(--panel); }
-  .drawer { position: fixed; inset: 0; background: var(--bg); z-index: 30; display: flex; flex-direction: column; overflow: hidden; }
-  .d-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--border); background: var(--panel); font-weight: 700; }
-  .d-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
-  .d-row { display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; flex-wrap: wrap; }
-  .d-row input[type="text"], .d-row input[type="number"] { padding: 2px 5px; font-size: 12px; }
-  .btn-accent { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .cfg-btn { flex: 0 0 auto; align-self: flex-start; padding: 6px 8px; font-size: 13px; border-radius: 8px; }
+  .drawer { position: fixed; inset: 0; background: var(--bg-deep); z-index: 30; display: flex; flex-direction: column; overflow: hidden; }
+  .d-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.08); background: rgba(var(--panel-rgb), 0.75); font-weight: 700; }
+  .d-body { flex: 1; min-height: 0; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .d-row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: rgba(var(--panel-rgb), 0.65); border: 1px solid rgba(var(--text-strong-rgb), 0.08); border-radius: 8px; font-size: 12px; flex-wrap: wrap; }
+  .d-row input[type="text"], .d-row input[type="number"] { padding: 3px 6px; font-size: 12px; }
+  .btn-accent { background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 76%, #000) 100%); color: var(--accent-text); border-color: rgba(var(--accent-hover-rgb), 0.72); font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
 </style>
 </head>
 <body>

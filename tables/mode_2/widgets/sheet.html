@@ -9,11 +9,11 @@
 <style>
   html, body { height: 100%; }
   body { display: flex; flex-direction: column; padding: 0; }
-  #top { display: flex; gap: 6px; padding: 6px; border-bottom: 1px solid var(--border); background: var(--panel); align-items: center; }
+  #top { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.07); background: rgba(var(--panel-rgb), 0.55); align-items: center; }
   #top select { flex: 1; min-width: 0; }
-  #sheet { flex: 1; overflow: auto; padding: 8px; }
+  #sheet { flex: 1; overflow: auto; padding: 10px; }
   #msg { color: var(--dim); padding: 20px; text-align: center; }
-  #fate { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-top: 1px solid var(--border); background: var(--panel); min-height: 44px; }
+  #fate { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid rgba(var(--text-strong-rgb), 0.07); background: rgba(var(--panel-rgb), 0.55); min-height: 44px; }
   #fate .label { font-weight: 600; white-space: nowrap; }
   #coins { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
   #coins img { width: 28px; height: 28px; cursor: grab; touch-action: none; user-select: none; -webkit-user-drag: none; }

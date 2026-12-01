@@ -3,10 +3,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { t } from '../../lang'
 import { getImageSrc } from '../../utils/sidebarHelpers'
+import { normalizeCardLayout } from '../../utils/narrativeLayout'
 import NarrativeCardLibraryModal from './NarrativeCardLibraryModal'
 
 function NarrativeCard({
   card,
+  variant = 'row',
+  featured = false,
   imageSrc,
   isGameMaster,
   handed,
@@ -21,20 +24,14 @@ function NarrativeCard({
   const [title, setTitle] = useState(card.title || '')
   const [body, setBody] = useState(card.body || '')
   const [focused, setFocused] = useState(false)
-  const imageRef = useRef(null)
-  const [natural, setNatural] = useState({ w: 0, h: 0, src: '' })
   const [lightbox, setLightbox] = useState(false)
+  const [lightboxClosing, setLightboxClosing] = useState(false)
   const [saved, setSaved] = useState(false)
   const savedTimer = useRef(null)
-  const zoomable = natural.src === imageSrc && (natural.w > 320 || natural.h > 320)
+  const zoomable = !!imageSrc
 
-  const rememberSize = (node) => {
-    if (!node || !imageSrc) return
-    setNatural({
-      w: node.naturalWidth || 0,
-      h: node.naturalHeight || 0,
-      src: imageSrc,
-    })
+  const closeLightbox = () => {
+    setLightboxClosing(true)
   }
 
   useEffect(() => {
@@ -46,14 +43,22 @@ function NarrativeCard({
 
   useEffect(() => {
     setLightbox(false)
-    const node = imageRef.current
-    if (node?.complete) rememberSize(node)
+    setLightboxClosing(false)
   }, [imageSrc])
+
+  useEffect(() => {
+    if (!lightbox || !lightboxClosing) return undefined
+    const timer = window.setTimeout(() => {
+      setLightbox(false)
+      setLightboxClosing(false)
+    }, 200)
+    return () => window.clearTimeout(timer)
+  }, [lightbox, lightboxClosing])
 
   useEffect(() => {
     if (!lightbox) return undefined
     const onKey = (event) => {
-      if (event.key === 'Escape') setLightbox(false)
+      if (event.key === 'Escape') closeLightbox()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -87,26 +92,33 @@ function NarrativeCard({
 
   return (
     <article
-      className={`narrative-card ${card.visible ? '' : 'is-hidden'}`}
+      className={`narrative-card narrative-card--${variant}${featured ? ' is-featured' : ''} ${card.visible ? '' : 'is-hidden'}`}
       data-id={card.id}
     >
-      {imageSrc ? (
-        <img
-          ref={imageRef}
-          className={`narrative-card-image${zoomable ? ' is-zoomable' : ''}`}
-          src={imageSrc}
-          alt=""
-          draggable={false}
-          onLoad={(event) => rememberSize(event.currentTarget)}
-          onClick={() => {
-            if (zoomable) setLightbox(true)
-          }}
-        />
-      ) : (
-        <div className="narrative-card-image narrative-card-image-empty" />
-      )}
+      <div className="narrative-card-art">
+        {imageSrc ? (
+          <img
+            className="narrative-card-image is-zoomable"
+            src={imageSrc}
+            alt=""
+            draggable={false}
+            onClick={() => {
+              if (zoomable) {
+                setLightboxClosing(false)
+                setLightbox(true)
+              }
+            }}
+          />
+        ) : (
+          <div className="narrative-card-image narrative-card-image-empty" />
+        )}
+      </div>
       {lightbox && imageSrc ? createPortal(
-        <div className="adventure-lightbox" onClick={() => setLightbox(false)} role="presentation">
+        <div
+          className={`narrative-lightbox${lightboxClosing ? ' is-closing' : ''}`}
+          onClick={closeLightbox}
+          role="presentation"
+        >
           <img src={imageSrc} alt="" />
         </div>,
         document.body,
@@ -126,7 +138,7 @@ function NarrativeCard({
             />
             <textarea
               className="narrative-body"
-              rows={6}
+              rows={variant === 'row' ? 6 : 3}
               maxLength={4000}
               value={body}
               placeholder={t('scenes.cardBody')}
@@ -185,6 +197,7 @@ function cardIsHanded(card, handedCards, sceneId) {
 
 function NarrativeBoard({
   cards,
+  layout = 'row',
   background,
   isGameMaster,
   selectedAsset,
@@ -201,9 +214,12 @@ function NarrativeBoard({
   onToggleHand,
   onLibraryChanged,
 }) {
+  const cardLayout = normalizeCardLayout(layout)
   const [hideAll, setHideAll] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
+  const [page, setPage] = useState(0)
   const listRef = useRef(null)
+  const filmstripRef = useRef(null)
   const positionsRef = useRef(null)
   const canAddSelection = !!(
     selectedAsset?.src
@@ -213,6 +229,32 @@ function NarrativeBoard({
     ? { backgroundImage: `url("${getImageSrc(background.src, basePath)}")` }
     : undefined
 
+  useEffect(() => {
+    setPage(0)
+  }, [sceneId])
+
+  useEffect(() => {
+    setPage((prev) => {
+      if (cards.length === 0) return 0
+      return Math.min(prev, cards.length - 1)
+    })
+  }, [cards.length])
+
+  useEffect(() => {
+    if (cardLayout !== 'codex') return undefined
+    const strip = filmstripRef.current
+    const node = strip?.querySelector('.is-active')
+    if (!strip || !node) return undefined
+    const left = node.offsetLeft
+    const right = left + node.offsetWidth
+    if (left < strip.scrollLeft) {
+      strip.scrollLeft = left
+    } else if (right > strip.scrollLeft + strip.clientWidth) {
+      strip.scrollLeft = right - strip.clientWidth
+    }
+    return undefined
+  }, [page, cardLayout, cards.length])
+
   useLayoutEffect(() => {
     const first = positionsRef.current
     positionsRef.current = null
@@ -221,10 +263,12 @@ function NarrativeBoard({
     nodes.forEach((node) => {
       const prev = first.get(node.dataset.id)
       if (!prev) return
-      const dy = prev.top - node.getBoundingClientRect().top
-      if (!dy) return
+      const box = node.getBoundingClientRect()
+      const dx = prev.left - box.left
+      const dy = prev.top - box.top
+      if (!dx && !dy) return
       node.style.transition = 'none'
-      node.style.transform = `translateY(${dy}px)`
+      node.style.transform = `translate(${dx}px, ${dy}px)`
       node.getBoundingClientRect()
       node.style.transition = 'transform 220ms ease'
       node.style.transform = ''
@@ -239,18 +283,95 @@ function NarrativeBoard({
     if (listRef.current) {
       const first = new Map()
       listRef.current.querySelectorAll('.narrative-card').forEach((node) => {
-        first.set(node.dataset.id, node.getBoundingClientRect())
+        const box = node.getBoundingClientRect()
+        first.set(node.dataset.id, { left: box.left, top: box.top })
       })
       positionsRef.current = first
     }
     const order = cards.slice()
     const [moved] = order.splice(index, 1)
     order.splice(next, 0, moved)
+    if (cardLayout === 'codex') {
+      const newIndex = order.findIndex((card) => card.id === cardId)
+      if (newIndex >= 0) setPage(newIndex)
+    }
     onReorder(order)
   }
 
+  const renderCard = (card, index, variant, featured = false) => (
+    <NarrativeCard
+      key={card.id}
+      card={card}
+      variant={variant}
+      featured={featured}
+      imageSrc={card.src ? getImageSrc(card.src, basePath) : ''}
+      isGameMaster={isGameMaster}
+      handed={cardIsHanded(card, handedCards, sceneId)}
+      canMoveUp={index > 0}
+      canMoveDown={index < cards.length - 1}
+      onUpdate={onUpdate}
+      onRemove={onRemove}
+      onMove={moveCard}
+      onSave={onSave}
+      onToggleHand={() => onToggleHand?.({
+        handed: !cardIsHanded(card, handedCards, sceneId),
+        cardId: card.id,
+      })}
+    />
+  )
+
+  let board = null
+  if (cards.length > 0 && cardLayout === 'codex') {
+    const shown = cards[page]
+    board = (
+      <div className="narrative-codex" ref={listRef}>
+        {shown ? renderCard(shown, page, 'page') : null}
+        <div className="narrative-filmstrip" ref={filmstripRef}>
+          {cards.map((card, index) => {
+            const thumb = card.src ? getImageSrc(card.src, basePath) : ''
+            return (
+              <button
+                key={card.id}
+                type="button"
+                className={`narrative-filmstrip-item${index === page ? ' is-active' : ''}${card.visible ? '' : ' is-hidden'}`}
+                onClick={() => setPage(index)}
+                title={card.title || t('scenes.unnamed')}
+              >
+                {thumb ? (
+                  <img src={thumb} alt="" draggable={false} />
+                ) : (
+                  <span className="narrative-filmstrip-empty" />
+                )}
+                <span>{card.title || t('scenes.unnamed')}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+    )
+  } else if (cards.length > 0 && cardLayout === 'spotlight') {
+    const rest = cards.slice(1)
+    board = (
+      <div className={`narrative-spotlight${rest.length ? '' : ' is-solo'}`} ref={listRef}>
+        {renderCard(cards[0], 0, 'portrait', true)}
+        {rest.length > 0 && (
+          <div className="narrative-rail">
+            {rest.map((card, index) => renderCard(card, index + 1, 'compact'))}
+          </div>
+        )}
+      </div>
+    )
+  } else if (cards.length > 0) {
+    const variant = cardLayout === 'portrait' ? 'portrait' : 'row'
+    board = (
+      <div className="narrative-list" data-layout={cardLayout} ref={listRef}>
+        {cards.map((card, index) => renderCard(card, index, variant))}
+      </div>
+    )
+  }
+
   return (
-    <div className="narrative-board">
+    <div className={`narrative-board narrative-board--${cardLayout}`}>
       <div className="narrative-scene-bg" style={backgroundStyle} />
       <div className="narrative-scroll">
         <div className="narrative-toolbar">
@@ -281,27 +402,7 @@ function NarrativeBoard({
         {hideAll ? null : (
           <>
             {cards.length === 0 && <p className="board-hint">{t('scenes.noCards')}</p>}
-            <div className="narrative-list" ref={listRef}>
-              {cards.map((card, index) => (
-                <NarrativeCard
-                  key={card.id}
-                  card={card}
-                  imageSrc={card.src ? getImageSrc(card.src, basePath) : ''}
-                  isGameMaster={isGameMaster}
-                  handed={cardIsHanded(card, handedCards, sceneId)}
-                  canMoveUp={index > 0}
-                  canMoveDown={index < cards.length - 1}
-                  onUpdate={onUpdate}
-                  onRemove={onRemove}
-                  onMove={moveCard}
-                  onSave={onSave}
-                  onToggleHand={() => onToggleHand?.({
-                    handed: !cardIsHanded(card, handedCards, sceneId),
-                    cardId: card.id,
-                  })}
-                />
-              ))}
-            </div>
+            {board}
           </>
         )}
       </div>

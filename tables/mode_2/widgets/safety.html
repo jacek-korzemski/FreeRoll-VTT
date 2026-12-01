@@ -14,7 +14,9 @@
   .cards { display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: center; }
   .sbtn {
     display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 10px;
-    border: 2px solid var(--border); background: var(--panel); text-align: left; width: 100%;
+    border: 1px solid rgba(var(--text-strong-rgb), 0.12);
+    background: linear-gradient(180deg, rgba(var(--panel-alt-rgb), 0.6) 0%, rgba(var(--bg-deep-rgb), 0.85) 100%);
+    text-align: left; width: 100%;
     transition: transform .1s, border-color .15s, background .15s;
   }
   .sbtn:active { transform: scale(.985); }
@@ -32,11 +34,11 @@
   .sbtn.tone-ff .ico { background: rgba(56,189,248,.2); color: #38bdf8; }
   .sbtn.tone-ff:hover:not(:disabled) { border-color: #38bdf8; background: rgba(56,189,248,.12); }
   .note-row input { width: 100%; font-size: 12px; padding: 5px 8px; }
-  .gm-bar { border-top: 1px solid var(--border); padding: 8px 10px; background: var(--panel); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .gm-bar { border-top: 1px solid rgba(var(--text-strong-rgb), 0.07); padding: 8px 10px; background: rgba(var(--panel-rgb), 0.55); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
   .gm-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .gm-row select { flex: 1; font-size: 12px; }
-  .active-box { border: 1px solid var(--accent); background: rgba(233,69,96,.12); border-radius: 8px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
-  .btn-resume { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
+  .active-box { border: 1px solid rgba(var(--accent-rgb), 0.7); background: rgba(var(--accent-rgb), 0.14); border-radius: 9px; padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .btn-resume { background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 76%, #000) 100%); color: var(--accent-text); border-color: rgba(var(--accent-hover-rgb), 0.72); font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,0.35); }
 </style>
 </head>
 <body>

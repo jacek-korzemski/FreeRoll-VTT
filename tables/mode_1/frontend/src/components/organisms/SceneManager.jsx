@@ -1,6 +1,7 @@
 // @appgraff screen.panel-scenes
 import { useState, useCallback } from 'react'
 import { t } from '../../lang'
+import { NARRATIVE_LAYOUTS, normalizeCardLayout } from '../../utils/narrativeLayout'
 import BackgroundSection from './BackgroundSection'
 
 const SCENE_TYPES = ['tactical', 'combat', 'narrative']
@@ -185,6 +186,19 @@ function SceneManager({
                       ))}
                     </select>
                   </label>
+                  {type === 'narrative' && (
+                    <label className="scene-edit-field">
+                      <span>{t('scenes.layout')}</span>
+                      <select
+                        value={normalizeCardLayout(scene.cardLayout)}
+                        onChange={(e) => onUpdateScene(scene.id, { cardLayout: e.target.value })}
+                      >
+                        {NARRATIVE_LAYOUTS.map((value) => (
+                          <option key={value} value={value}>{t(`scenes.layout_${value}`)}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   {type === 'combat' && isView && (
                     <label className="scene-edit-check">
                       <input

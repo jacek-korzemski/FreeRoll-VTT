@@ -77,8 +77,8 @@ export const CELL_TARGET = 112
 export const CELL_SLACK = 15
 /** Na wąskim ekranie kratka nie spada do 97 px. Dwie kratki mają pomieścić rząd kości. */
 export const CELL_NARROW = 168
-export const GRID_GAP = 6
-export const GRID_PAD = 6
+export const GRID_GAP = 12
+export const GRID_PAD = 12
 export const GRID_MAX = 24
 export const TABLET_MIN = 768
 

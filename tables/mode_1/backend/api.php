@@ -263,6 +263,13 @@ function isSceneType($type) {
     return $type === 'tactical' || $type === 'combat' || $type === 'narrative';
 }
 
+function narrativeLayout($value) {
+    if ($value === 'columns' || $value === 'portrait' || $value === 'codex' || $value === 'spotlight') {
+        return $value;
+    }
+    return 'row';
+}
+
 function retainGridPieces($items) {
     if (!is_array($items)) {
         return [];
@@ -349,6 +356,87 @@ function clipTurn($value, $fallback) {
     return $n;
 }
 
+function normalizeInitiative(array $scene) {
+    $ids = [];
+    $known = [];
+    foreach ($scene['combatants'] ?? [] as $combatant) {
+        if (!is_array($combatant)) {
+            continue;
+        }
+        $id = isset($combatant['id']) ? (string)$combatant['id'] : '';
+        if ($id === '' || isset($known[$id])) {
+            continue;
+        }
+        $known[$id] = true;
+        $ids[] = $id;
+    }
+    $order = [];
+    $seen = [];
+    $raw = $scene['initiativeOrder'] ?? null;
+    if (is_array($raw)) {
+        foreach ($raw as $id) {
+            $id = (string)$id;
+            if ($id === '' || !isset($known[$id]) || isset($seen[$id])) {
+                continue;
+            }
+            $order[] = $id;
+            $seen[$id] = true;
+        }
+    }
+    foreach ($ids as $id) {
+        if (!isset($seen[$id])) {
+            $order[] = $id;
+        }
+    }
+    $mark = isset($scene['initiativeMark']) ? (string)$scene['initiativeMark'] : '';
+    if ($mark === '' || !in_array($mark, $order, true)) {
+        $mark = $order[0] ?? null;
+    }
+    return ['order' => $order, 'mark' => $mark];
+}
+
+function applyInitiative(array &$scene, array $order, $mark) {
+    $scene['initiativeOrder'] = array_values($order);
+    $scene['initiativeMark'] = ($mark === null || $mark === '') ? null : (string)$mark;
+}
+
+function stepInitiative(array $order, $mark, $turn, $direction) {
+    $turn = clipTurn($turn, 1);
+    if (count($order) === 0) {
+        return ['order' => $order, 'mark' => $mark, 'turn' => $turn];
+    }
+    if ($direction < 0) {
+        $first = $order[0];
+        $last = array_pop($order);
+        array_unshift($order, $last);
+        if ($first === $mark && $turn > 1) {
+            $turn = clipTurn($turn - 1, 1);
+        }
+        return ['order' => array_values($order), 'mark' => $mark, 'turn' => $turn];
+    }
+    $first = array_shift($order);
+    $order[] = $first;
+    $order = array_values($order);
+    if ($mark === null || $mark === '' || !in_array($mark, $order, true)) {
+        $mark = $order[0];
+    }
+    if ($order[0] === $mark) {
+        $turn = clipTurn($turn + 1, 1);
+    }
+    return ['order' => $order, 'mark' => $mark, 'turn' => $turn];
+}
+
+function isInitiativePermutation(array $ids, array $expected) {
+    if (count($ids) !== count($expected)) {
+        return false;
+    }
+    $left = array_values($ids);
+    $right = array_values($expected);
+    sort($left, SORT_STRING);
+    sort($right, SORT_STRING);
+    return $left === $right;
+}
+
 function createEmptyScene($name = 'New Scene') {
     return [
         'id' => 'scene_' . generateId(),
@@ -357,12 +445,15 @@ function createEmptyScene($name = 'New Scene') {
         'hideHp' => false,
         'turn' => 1,
         'turnMax' => 10,
+        'initiativeOrder' => [],
+        'initiativeMark' => null,
         'background' => null,
         'fogOfWar' => ['enabled' => false, 'data' => null],
         'mapElements' => [],
         'tokens' => [],
         'combatants' => [],
-        'cards' => []
+        'cards' => [],
+        'cardLayout' => 'row',
     ];
 }
 
@@ -384,6 +475,7 @@ function sceneListForClient(array $state) {
             'id' => $scene['id'],
             'name' => $scene['name'] ?? '',
             'type' => $type,
+            'cardLayout' => narrativeLayout($scene['cardLayout'] ?? null),
             'playerVisible' => ($scene['id'] === $playerId),
         ];
     }
@@ -1789,6 +1881,7 @@ try {
                             'id' => $newScene['id'],
                             'name' => $newScene['name'],
                             'type' => 'tactical',
+                            'cardLayout' => 'row',
                             'playerVisible' => false,
                         ],
                         'version' => $state['version']
@@ -1903,6 +1996,9 @@ try {
                         if (isset($input['type'])) {
                             $scene['type'] = isSceneType($input['type']) ? $input['type'] : 'tactical';
                         }
+                        if (isset($input['cardLayout'])) {
+                            $scene['cardLayout'] = narrativeLayout($input['cardLayout']);
+                        }
                         if (array_key_exists('hideHp', $input)) {
                             $scene['hideHp'] = (bool)$input['hideHp'];
                         }
@@ -1945,6 +2041,7 @@ try {
                             'id' => $updated['id'],
                             'name' => $updated['name'],
                             'type' => $updated['type'] ?? 'tactical',
+                            'cardLayout' => narrativeLayout($updated['cardLayout'] ?? null),
                             'playerVisible' => ($updated['id'] === ($state['activeSceneId'] ?? '')),
                         ],
                         'hideHp' => !empty($updated['hideHp']),
@@ -1979,6 +2076,7 @@ try {
                             'id' => $newScene['id'],
                             'name' => $newScene['name'],
                             'type' => $newScene['type'] ?? 'tactical',
+                            'cardLayout' => narrativeLayout($newScene['cardLayout'] ?? null),
                             'playerVisible' => false,
                         ],
                         'version' => $state['version']
@@ -1986,14 +2084,32 @@ try {
                     break;
 
                 case 'add-combatant':
-                    requireGameMaster();
                     $state = getState();
                     $activeScene = getActiveScene($state);
                     if (!$activeScene) {
                         echo json_encode(['success' => false, 'error' => 'Scene not found']);
                         break;
                     }
-                    $side = ($input['side'] ?? '') === 'player' ? 'player' : 'enemy';
+                    $src = clipSrc($input['src'] ?? '');
+                    if ($src === '') {
+                        echo json_encode(['success' => false, 'error' => 'Missing token']);
+                        break;
+                    }
+                    $isGm = isGameMaster();
+                    $x = clipPercent(array_key_exists('x', $input) ? $input['x'] : null);
+                    $y = clipPercent(array_key_exists('y', $input) ? $input['y'] : null);
+                    if (!$isGm) {
+                        if ($x === null || $x < 50) {
+                            http_response_code(403);
+                            echo json_encode(['success' => false, 'error' => 'Forbidden']);
+                            break;
+                        }
+                        $side = 'player';
+                    } elseif ($x !== null) {
+                        $side = $x < 50 ? 'enemy' : 'player';
+                    } else {
+                        $side = ($input['side'] ?? '') === 'player' ? 'player' : 'enemy';
+                    }
                     $sameSide = 0;
                     $roster = is_array($activeScene['combatants'] ?? null) ? $activeScene['combatants'] : [];
                     foreach ($roster as $existing) {
@@ -2005,25 +2121,46 @@ try {
                             $sameSide++;
                         }
                     }
+                    if ($x === null) {
+                        $x = $side === 'player' ? 62 : 8;
+                    }
+                    if ($y === null) {
+                        $y = min(68, 12 + ($sameSide * 28));
+                    }
+                    $hp = clipHp(array_key_exists('hp', $input) ? $input['hp'] : null);
+                    $maxHp = clipHp(array_key_exists('maxHp', $input) ? $input['maxHp'] : null);
+                    if (!$isGm && !empty($activeScene['hideHp'])) {
+                        $hp = null;
+                        $maxHp = null;
+                    }
                     $combatant = [
                         'id' => generateId(),
                         'assetId' => clipSrc($input['assetId'] ?? ''),
-                        'src' => clipSrc($input['src'] ?? ''),
+                        'src' => $src,
                         'name' => clipPlainText($input['name'] ?? '', 80),
                         'side' => $side,
-                        'x' => $side === 'player' ? 62 : 8,
-                        'y' => min(68, 12 + ($sameSide * 28)),
+                        'x' => $x,
+                        'y' => $y,
                         'notes' => clipPlainText($input['notes'] ?? '', 2000),
-                        'hp' => clipHp(array_key_exists('hp', $input) ? $input['hp'] : null),
-                        'maxHp' => clipHp(array_key_exists('maxHp', $input) ? $input['maxHp'] : null),
+                        'hp' => $hp,
+                        'maxHp' => $maxHp,
                     ];
                     if (!isset($activeScene['combatants']) || !is_array($activeScene['combatants'])) {
                         $activeScene['combatants'] = [];
                     }
                     $activeScene['combatants'][] = $combatant;
+                    $queued = normalizeInitiative($activeScene);
+                    applyInitiative($activeScene, $queued['order'], $queued['mark']);
                     updateActiveScene($state, $activeScene);
                     $state = saveState($state);
-                    echo json_encode(['success' => true, 'combatant' => $combatant, 'version' => $state['version']]);
+                    echo json_encode([
+                        'success' => true,
+                        'combatant' => $combatant,
+                        'initiativeOrder' => $queued['order'],
+                        'initiativeMark' => $queued['mark'],
+                        'turn' => clipTurn($activeScene['turn'] ?? 1, 1),
+                        'version' => $state['version'],
+                    ]);
                     break;
 
                 case 'update-combatant':
@@ -2102,14 +2239,105 @@ try {
                     requireGameMaster();
                     $state = getState();
                     $activeScene = getActiveScene($state);
+                    if (!$activeScene) {
+                        echo json_encode(['success' => false, 'error' => 'Scene not found']);
+                        break;
+                    }
                     $combatantId = $input['id'] ?? '';
                     $activeScene['combatants'] = array_values(array_filter(
                         $activeScene['combatants'] ?? [],
                         fn($c) => is_array($c) && ($c['id'] ?? '') !== $combatantId
                     ));
+                    $queued = normalizeInitiative($activeScene);
+                    applyInitiative($activeScene, $queued['order'], $queued['mark']);
                     updateActiveScene($state, $activeScene);
                     $state = saveState($state);
-                    echo json_encode(['success' => true, 'version' => $state['version']]);
+                    echo json_encode([
+                        'success' => true,
+                        'initiativeOrder' => $queued['order'],
+                        'initiativeMark' => $queued['mark'],
+                        'turn' => clipTurn($activeScene['turn'] ?? 1, 1),
+                        'version' => $state['version'],
+                    ]);
+                    break;
+
+                case 'initiative-step':
+                    requireGameMaster();
+                    $state = getState();
+                    $activeScene = getActiveScene($state);
+                    if (!$activeScene) {
+                        echo json_encode(['success' => false, 'error' => 'Scene not found']);
+                        break;
+                    }
+                    $direction = intval($input['direction'] ?? 0);
+                    if ($direction !== 1 && $direction !== -1) {
+                        echo json_encode(['success' => false, 'error' => 'Bad direction']);
+                        break;
+                    }
+                    $queued = normalizeInitiative($activeScene);
+                    if (count($queued['order']) === 0) {
+                        echo json_encode([
+                            'success' => true,
+                            'initiativeOrder' => [],
+                            'initiativeMark' => null,
+                            'turn' => clipTurn($activeScene['turn'] ?? 1, 1),
+                            'version' => $state['version'] ?? 0,
+                        ]);
+                        break;
+                    }
+                    $stepped = stepInitiative($queued['order'], $queued['mark'], $activeScene['turn'] ?? 1, $direction);
+                    applyInitiative($activeScene, $stepped['order'], $stepped['mark']);
+                    $activeScene['turn'] = $stepped['turn'];
+                    updateActiveScene($state, $activeScene);
+                    $state = saveState($state);
+                    echo json_encode([
+                        'success' => true,
+                        'initiativeOrder' => $stepped['order'],
+                        'initiativeMark' => $stepped['mark'],
+                        'turn' => $stepped['turn'],
+                        'version' => $state['version'],
+                    ]);
+                    break;
+
+                case 'initiative-reorder':
+                    requireGameMaster();
+                    $state = getState();
+                    $activeScene = getActiveScene($state);
+                    if (!$activeScene) {
+                        echo json_encode(['success' => false, 'error' => 'Scene not found']);
+                        break;
+                    }
+                    $rawIds = $input['ids'] ?? null;
+                    if (!is_array($rawIds)) {
+                        echo json_encode(['success' => false, 'error' => 'Bad order']);
+                        break;
+                    }
+                    $ids = [];
+                    $seenIds = [];
+                    foreach ($rawIds as $id) {
+                        $id = (string)$id;
+                        if ($id === '' || isset($seenIds[$id])) {
+                            $ids = null;
+                            break;
+                        }
+                        $seenIds[$id] = true;
+                        $ids[] = $id;
+                    }
+                    $queued = normalizeInitiative($activeScene);
+                    if (!is_array($ids) || !isInitiativePermutation($ids, $queued['order'])) {
+                        echo json_encode(['success' => false, 'error' => 'Bad order']);
+                        break;
+                    }
+                    applyInitiative($activeScene, $ids, $queued['mark']);
+                    updateActiveScene($state, $activeScene);
+                    $state = saveState($state);
+                    echo json_encode([
+                        'success' => true,
+                        'initiativeOrder' => $ids,
+                        'initiativeMark' => $queued['mark'],
+                        'turn' => clipTurn($activeScene['turn'] ?? 1, 1),
+                        'version' => $state['version'],
+                    ]);
                     break;
 
                 case 'add-card':
@@ -2633,6 +2861,8 @@ try {
                     $activeScene['mapElements'] = [];
                     $activeScene['tokens'] = [];
                     $activeScene['combatants'] = [];
+                    $activeScene['initiativeOrder'] = [];
+                    $activeScene['initiativeMark'] = null;
                     $activeScene['cards'] = [];
                     updateActiveScene($state, $activeScene);
                     $state = saveState($state);

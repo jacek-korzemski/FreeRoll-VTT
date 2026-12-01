@@ -108,7 +108,9 @@ if (!$authed):
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    background: linear-gradient(135deg, var(--color-bg) 0%, var(--color-panel) 100%);
+    background:
+      radial-gradient(ellipse 80% 50% at 50% 0%, rgba(var(--color-accent-rgb), 0.1), transparent 65%),
+      linear-gradient(180deg, var(--color-bg-deep) 0%, var(--color-bg-deeper) 100%);
     min-height: 100vh;
     display: flex;
     align-items: center;
@@ -116,12 +118,12 @@ body {
     color: var(--color-text-strong);
 }
 .login-container {
-    background: rgba(255, 255, 255, 0.05);
+    background: linear-gradient(180deg, rgba(var(--color-panel-alt-rgb), 0.92) 0%, rgba(var(--color-bg-deep-rgb), 0.98) 100%);
     padding: 2rem 3rem;
-    border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    border-radius: 14px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 28px rgba(var(--color-accent-rgb), 0.1), inset 0 1px 0 rgba(var(--color-text-strong-rgb), 0.08);
     backdrop-filter: blur(10px);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(var(--color-accent-rgb), 0.3);
     text-align: center;
     max-width: 400px;
     width: 90%;
@@ -154,16 +156,18 @@ input::placeholder { color: var(--color-text-dim); }
 .gm-checkbox label { cursor: pointer; font-size: 0.9rem; color: var(--color-text-muted); }
 button {
     padding: 0.875rem;
-    background: var(--color-accent);
+    background: linear-gradient(180deg, var(--color-accent) 0%, color-mix(in srgb, var(--color-accent) 76%, #000) 100%);
     color: var(--color-text-strong);
-    border: none;
+    border: 1px solid rgba(var(--color-accent-hover-rgb), 0.72);
     border-radius: 8px;
     font-size: 1rem;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.2s, transform 0.1s;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 4px 14px rgba(var(--color-accent-rgb), 0.32);
+    transition: filter 0.2s, transform 0.1s;
 }
-button:hover { background: var(--color-accent-hover); }
+button:hover { filter: brightness(1.08); }
 button:active { transform: scale(0.98); }
 .dice { font-size: 3rem; margin-bottom: 1rem; }
 </style>

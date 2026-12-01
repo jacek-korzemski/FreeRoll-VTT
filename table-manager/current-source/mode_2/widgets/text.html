@@ -9,11 +9,11 @@
 <style>
   html, body { height: 100%; }
   body { display: flex; flex-direction: column; padding: 0; }
-  #bar { display: none; gap: 4px; padding: 6px; border-bottom: 1px solid var(--border); flex-wrap: wrap; background: var(--panel); }
+  #bar { display: none; gap: 4px; padding: 8px 10px; border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.07); flex-wrap: wrap; background: rgba(var(--panel-rgb), 0.55); align-items: center; }
   body.can-edit #bar { display: flex; }
-  #bar button { min-width: 28px; }
-  #bar input[type=color] { width: 30px; height: 26px; padding: 0; }
-  #ed { flex: 1; overflow: auto; padding: 12px 14px; outline: none; font-size: 15px; line-height: 1.5; }
+  #bar button { min-width: 28px; padding: 4px 7px; font-size: 12px; }
+  #bar input[type=color] { width: 30px; height: 28px; padding: 2px; border-radius: 7px; }
+  #ed { flex: 1; overflow: auto; padding: 14px 16px; outline: none; font-size: 15px; line-height: 1.5; }
   #ed:empty::before { content: attr(data-placeholder); color: var(--dim); }
   #ed h1 { font-size: 1.6em; margin: .4em 0; } #ed h2 { font-size: 1.3em; margin: .4em 0; } #ed h3 { font-size: 1.1em; margin: .4em 0; }
   #ed blockquote { margin: .5em 0; padding-left: 12px; border-left: 3px solid var(--accent); color: var(--dim); }

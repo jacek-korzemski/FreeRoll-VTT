@@ -8,17 +8,22 @@
 </script>
 <style>
   html, body { height: 100%; }
-  body { display: flex; flex-direction: column; padding: 6px; gap: 6px; overflow: hidden; }
-  #tools, #src { display: flex; flex-wrap: wrap; gap: 4px; }
-  #tools button, #src button { font-size: 12px; }
-  #tools button.on, #src button.on { border-color: var(--accent); background: var(--panel2); }
-  #crumbs { display: flex; flex-wrap: wrap; gap: 2px; font-size: 12px; }
-  #crumbs button { padding: 1px 4px; }
-  #list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 4px; }
-  .row { display: flex; gap: 8px; align-items: center; padding: 4px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
-  .row:hover { background: var(--panel2); }
-  .row.sel { border-color: var(--accent); }
-  .row img { width: 40px; height: 40px; object-fit: contain; background: #000; border-radius: 4px; pointer-events: none; }
+  body { display: flex; flex-direction: column; padding: 10px; gap: 8px; overflow: hidden; }
+  #tools, #src { display: flex; flex-wrap: wrap; gap: 5px; }
+  #tools button, #src button { font-size: 12px; padding: 4px 10px; border-radius: 7px; }
+  #tools button.on, #src button.on {
+    border-color: rgba(var(--accent-rgb), 0.85);
+    background: rgba(var(--accent-rgb), 0.16);
+    color: var(--accent-text);
+    box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.18);
+  }
+  #crumbs { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+  #crumbs button { padding: 3px 8px; border-radius: 6px; }
+  #list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
+  .row { display: flex; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; transition: background .15s, border-color .15s; }
+  .row:hover { background: rgba(var(--text-strong-rgb), 0.06); }
+  .row.sel { border-color: rgba(var(--accent-rgb), 0.75); background: rgba(var(--accent-rgb), 0.12); }
+  .row img { width: 40px; height: 40px; object-fit: contain; background: rgba(0,0,0,0.5); border-radius: 5px; pointer-events: none; }
   .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
   .muted { color: var(--dim); font-size: 12px; padding: 8px 2px; }
 </style>

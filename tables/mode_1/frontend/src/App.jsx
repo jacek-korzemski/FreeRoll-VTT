@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef, startTransition } from 'react
 import { Sidebar, Grid, DicePanel, BottomPanel, RollSnackbarContainer, AdventurePanel } from './components'
 import CombatBoard from './components/organisms/CombatBoard'
 import NarrativeBoard from './components/organisms/NarrativeBoard'
+import { resolveInitiative, stepInitiative } from './utils/combatInitiative'
 import DebugOverlay from './components/atoms/DebugOverlay'
 import { 
   createEmptyFog, 
@@ -13,6 +14,7 @@ import {
 import { ASSET_BASE, API_BASE, ENABLE_L5R } from '../config'
 import { t } from './lang'
 import { getTableItem, removeTableItem, setTableItem } from './utils/tableStorage'
+import { normalizeCardLayout } from './utils/narrativeLayout'
 
 function assetListQuery(source, path) {
   const sourceQuery = source === 'global' ? '&source=global' : ''
@@ -32,9 +34,12 @@ function App() {
   const [bottomPanelTab, setBottomPanelTab] = useState(null)
   const [activeSceneId, setActiveSceneId] = useState(null)
   const [sceneType, setSceneType] = useState('tactical')
+  const [cardLayout, setCardLayout] = useState('row')
   const [hideHp, setHideHp] = useState(false)
   const [turn, setTurn] = useState(1)
   const [combatants, setCombatants] = useState([])
+  const [initiativeOrder, setInitiativeOrder] = useState([])
+  const [initiativeMark, setInitiativeMark] = useState(null)
   const [cards, setCards] = useState([])
   const [background, setBackground] = useState(null)
   const [mapElements, setMapElements] = useState([])
@@ -80,6 +85,11 @@ function App() {
   const versionRef = useRef(0)
   const activeSceneIdRef = useRef(null)
   const sceneTypeRef = useRef('tactical')
+  const combatantsRef = useRef([])
+  const initiativeOrderRef = useRef([])
+  const initiativeMarkRef = useRef(null)
+  const turnRef = useRef(1)
+  const initiativeLockRef = useRef(false)
   const fogEditModeRef = useRef(false)
   const pollInFlightRef = useRef(false)
   const gridContainerRef = useRef(null)
@@ -113,6 +123,10 @@ function App() {
   activeSceneIdRef.current = activeSceneId
   sceneTypeRef.current = sceneType
   fogEditModeRef.current = fogEditMode
+  combatantsRef.current = combatants
+  initiativeOrderRef.current = initiativeOrder
+  initiativeMarkRef.current = initiativeMark
+  turnRef.current = turn
 
   // Sprawdź rolę użytkownika na początku
   useEffect(() => {
@@ -176,9 +190,14 @@ function App() {
     if (!sceneData) return
     const nextType = normalizeSceneType(sceneData.type)
     setSceneType(nextType)
+    setCardLayout(normalizeCardLayout(sceneData.cardLayout))
     setHideHp(!!sceneData.hideHp)
     setTurn(Number(sceneData.turn) > 0 ? Number(sceneData.turn) : 1)
     setCombatants(Array.isArray(sceneData.combatants) ? sceneData.combatants : [])
+    setInitiativeOrder(Array.isArray(sceneData.initiativeOrder) ? sceneData.initiativeOrder : [])
+    setInitiativeMark(typeof sceneData.initiativeMark === 'string' && sceneData.initiativeMark !== ''
+      ? sceneData.initiativeMark
+      : null)
     setCards(Array.isArray(sceneData.cards) ? sceneData.cards : [])
     setBackground(sceneData.background || null)
     setMapElements(sceneData.mapElements || [])
@@ -605,6 +624,9 @@ useEffect(() => {
         }
         if (sceneId === activeSceneIdRef.current) {
           if (data.scene?.type) setSceneType(normalizeSceneType(data.scene.type))
+          if (data.scene && Object.prototype.hasOwnProperty.call(data.scene, 'cardLayout')) {
+            setCardLayout(normalizeCardLayout(data.scene.cardLayout))
+          }
           if (typeof data.hideHp === 'boolean') setHideHp(data.hideHp)
           if (typeof data.turn === 'number') setTurn(data.turn)
           if (Object.prototype.hasOwnProperty.call(patch, 'background')) {
@@ -1259,14 +1281,20 @@ useEffect(() => {
         side: payload.side,
         name: payload.name || '',
         notes: payload.notes || '',
-        hp: payload.hp,
-        maxHp: payload.maxHp,
+        hp: payload.hp ?? null,
+        maxHp: payload.maxHp ?? null,
+        x: payload.x,
+        y: payload.y,
       })
     })
       .then(res => res.json())
       .then(data => {
         if (data.success && data.combatant) {
-          setCombatants(prev => [...prev, data.combatant])
+          setCombatants(prev => prev.some(c => c.id === data.combatant.id) ? prev : [...prev, data.combatant])
+          if (Array.isArray(data.initiativeOrder)) setInitiativeOrder(data.initiativeOrder)
+          if (Object.prototype.hasOwnProperty.call(data, 'initiativeMark')) {
+            setInitiativeMark(data.initiativeMark || null)
+          }
           setVersion(data.version)
         }
       })
@@ -1302,10 +1330,87 @@ useEffect(() => {
       .then(data => {
         if (data.success) {
           setCombatants(prev => prev.filter(c => c.id !== combatantId))
+          if (Array.isArray(data.initiativeOrder)) setInitiativeOrder(data.initiativeOrder)
+          if (Object.prototype.hasOwnProperty.call(data, 'initiativeMark')) {
+            setInitiativeMark(data.initiativeMark || null)
+          }
           setVersion(data.version)
         }
       })
       .catch(console.error)
+  }, [])
+
+  const handleInitiativeStep = useCallback((direction) => {
+    if (initiativeLockRef.current) return
+    const resolved = resolveInitiative(
+      combatantsRef.current,
+      initiativeOrderRef.current,
+      initiativeMarkRef.current,
+    )
+    if (resolved.order.length === 0) return
+    const snapshot = {
+      order: initiativeOrderRef.current,
+      mark: initiativeMarkRef.current,
+      turn: turnRef.current,
+    }
+    const stepped = stepInitiative(resolved.order, resolved.mark, snapshot.turn, direction)
+    setInitiativeOrder(stepped.order)
+    setInitiativeMark(stepped.mark)
+    setTurn(stepped.turn)
+    initiativeLockRef.current = true
+    fetch(`${API_BASE}?action=initiative-step`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ direction })
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (!data.success) {
+          setInitiativeOrder(snapshot.order)
+          setInitiativeMark(snapshot.mark)
+          setTurn(snapshot.turn)
+          return
+        }
+        if (Array.isArray(data.initiativeOrder)) setInitiativeOrder(data.initiativeOrder)
+        if (Object.prototype.hasOwnProperty.call(data, 'initiativeMark')) {
+          setInitiativeMark(data.initiativeMark || null)
+        }
+        if (typeof data.turn === 'number') setTurn(data.turn)
+        if (typeof data.version === 'number') setVersion(data.version)
+      })
+      .catch(() => {
+        setInitiativeOrder(snapshot.order)
+        setInitiativeMark(snapshot.mark)
+        setTurn(snapshot.turn)
+      })
+      .finally(() => {
+        initiativeLockRef.current = false
+      })
+  }, [])
+
+  const handleInitiativeReorder = useCallback((ids) => {
+    const snapshot = initiativeOrderRef.current
+    setInitiativeOrder(ids)
+    fetch(`${API_BASE}?action=initiative-reorder`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ ids })
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (!data.success) {
+          setInitiativeOrder(snapshot)
+          return
+        }
+        if (Array.isArray(data.initiativeOrder)) setInitiativeOrder(data.initiativeOrder)
+        if (Object.prototype.hasOwnProperty.call(data, 'initiativeMark')) {
+          setInitiativeMark(data.initiativeMark || null)
+        }
+        if (typeof data.version === 'number') setVersion(data.version)
+      })
+      .catch(() => setInitiativeOrder(snapshot))
   }, [])
 
   const applyHandoutResult = useCallback((data) => {
@@ -1767,18 +1872,20 @@ useEffect(() => {
             hideHp={hideHp}
             background={background}
             turn={turn}
+            initiativeOrder={resolveInitiative(combatants, initiativeOrder, initiativeMark).order}
             isGameMaster={isGameMaster}
             basePath={ASSET_BASE}
-            apiBase={API_BASE}
-            globalAssets={globalAssets}
             onAdd={handleAddCombatant}
             onUpdate={handleUpdateCombatant}
             onRemove={handleRemoveCombatant}
             onSetTurn={handleSetTurn}
+            onStep={handleInitiativeStep}
+            onReorder={handleInitiativeReorder}
           />
         ) : sceneType === 'narrative' ? (
           <NarrativeBoard
             cards={cards}
+            layout={cardLayout}
             background={background}
             isGameMaster={isGameMaster}
             selectedAsset={selectedAsset}

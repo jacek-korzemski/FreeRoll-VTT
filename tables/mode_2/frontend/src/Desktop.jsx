@@ -3,10 +3,39 @@ import WidgetFrame from './WidgetFrame.jsx'
 import { t } from './i18n.js'
 import {
   placeWithPush, diffGrids, cellSize, boardSize, gridRect, gridExtent, paintedCols,
-  CELL_TARGET, GRID_GAP, GRID_MAX,
+  CELL_TARGET, GRID_GAP, GRID_PAD, GRID_MAX,
 } from './layout.js'
 
 const DRAG_THRESHOLD = 4
+
+function IconEye({ off }) {
+  return off ? (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+      <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+      <line x1="1" y1="1" x2="23" y2="23" />
+    </svg>
+  ) : (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  )
+}
+
+function IconLock({ locked }) {
+  return locked ? (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+    </svg>
+  ) : (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+      <path d="M7 11V7a5 5 0 0 1 9.9-1" />
+    </svg>
+  )
+}
 
 function Chrome({ widget, isGm, maximized, onMin, onMax, onUpdate, onRemove, onPlacementStart }) {
   const canEditInfo = widget.editable
@@ -23,17 +52,27 @@ function Chrome({ widget, isGm, maximized, onMin, onMax, onUpdate, onRemove, onP
           if (title && title.trim()) onUpdate(widget.id, { title: title.trim() })
         } : undefined}
       >
-        {widget.title}
+        <span className="widget-title-text">{widget.title}</span>
         {isGm && !widget.visible && <em className="badge">{t('hiddenBadge')}</em>}
       </span>
       <span className="widget-buttons" onPointerDown={(e) => e.stopPropagation()}>
         {isGm ? (
           <>
-            <button type="button" title={widget.visible ? t('show') : t('hide')} onClick={() => onUpdate(widget.id, { visible: !widget.visible })}>
-              {widget.visible ? '\u{1F441}' : '\u{1F648}'}
+            <button
+              type="button"
+              className={'wb-eye' + (!widget.visible ? ' is-off' : '')}
+              title={widget.visible ? t('show') : t('hide')}
+              onClick={() => onUpdate(widget.id, { visible: !widget.visible })}
+            >
+              <IconEye off={!widget.visible} />
             </button>
-            <button type="button" title={widget.editable ? t('unlocked') : t('locked')} onClick={() => onUpdate(widget.id, { editable: !widget.editable })}>
-              {widget.editable ? '\u{1F513}' : '\u{1F512}'}
+            <button
+              type="button"
+              className={'wb-lock' + (!widget.editable ? ' is-locked' : '')}
+              title={widget.editable ? t('unlocked') : t('locked')}
+              onClick={() => onUpdate(widget.id, { editable: !widget.editable })}
+            >
+              <IconLock locked={!widget.editable} />
             </button>
             <button
               type="button"
@@ -47,15 +86,15 @@ function Chrome({ widget, isGm, maximized, onMin, onMax, onUpdate, onRemove, onP
             </button>
           </>
         ) : (
-          <span className="lock-info" title={canEditInfo ? t('unlockedInfo') : t('lockedInfo')}>
-            {canEditInfo ? '\u{1F513}' : '\u{1F512}'}
+          <span className={'lock-info' + (!canEditInfo ? ' is-locked' : '')} title={canEditInfo ? t('unlockedInfo') : t('lockedInfo')}>
+            <IconLock locked={!canEditInfo} />
           </span>
         )}
         <button type="button" title={t('minimize')} onClick={() => onMin(widget)}>{'\u2013'}</button>
-          <button type="button" title={maximized ? t('restore') : t('maximize')} onClick={() => onMax(widget.id, widget)}>
+        <button type="button" title={maximized ? t('restore') : t('maximize')} onClick={() => onMax(widget.id, widget)}>
           {maximized ? '\u2750' : '\u25A1'}
         </button>
-        {isGm && <button type="button" title={t('remove')} onClick={() => { if (window.confirm(t('removeConfirm'))) onRemove(widget.id) }}>{'\u2715'}</button>}
+        {isGm && <button type="button" className="wb-close" title={t('remove')} onClick={() => { if (window.confirm(t('removeConfirm'))) onRemove(widget.id) }}>{'\u2715'}</button>}
       </span>
     </div>
   )
@@ -414,7 +453,7 @@ export default function Desktop({
     <div ref={scrollRef} className="desktop-scroll">
       <div
         className={'desktop' + (live ? ' is-live' : '') + (placing ? ' is-editing' : '')}
-        style={{ width: size.width, height: size.height, '--step': step + 'px', '--pad': '6px' }}
+        style={{ width: size.width, height: size.height, '--step': step + 'px', '--pad': GRID_PAD + 'px' }}
       >
         {state.widgets.filter((w) => !w.shelf).length === 0 && leaving.length === 0 && (
           <div className="desktop-empty">{isGm ? t('empty') : t('emptyPlayer')}</div>

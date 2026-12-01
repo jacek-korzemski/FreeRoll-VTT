@@ -10,44 +10,87 @@
   html, body { height: 100%; }
   body { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; }
   #app { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-  .dice-player-name { padding: 8px 10px 0; }
-  .dice-player-name input { width: 100%; padding: 0.45rem 0.6rem; border: 2px solid transparent; background: rgba(255,255,255,.05); }
-  .dice-player-name input:focus { outline: none; border-color: var(--accent); }
-  .dice-mode-switch { display: flex; margin: 8px 10px; }
-  .dice-mode-switch button { flex: 1; border-radius: 0; background: rgba(255,255,255,.05); }
-  .dice-mode-switch button + button { margin-left: -1px; }
-  .dice-mode-switch button:first-child { border-radius: 6px 0 0 6px; }
-  .dice-mode-switch button:last-child { border-radius: 0 6px 6px 0; }
-  .dice-mode-switch button.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; }
-  .dice-types { display: flex; gap: 4px; padding: 0 10px 8px; }
-  .dice-type-btn {
-    flex: 1 0 auto; min-width: max-content; padding: 0.45rem 0.35rem; background: rgba(255,255,255,.05);
-    border: 2px solid var(--dice-color, var(--dim)); border-radius: 6px; color: var(--dice-color);
-    font-size: 12px; font-weight: 700; white-space: nowrap;
+  .dice-player-name { padding: 10px 12px 0; }
+  .dice-player-name input { width: 100%; padding: 0.45rem 0.7rem; border: 1px solid rgba(var(--border-strong-rgb), 0.35); border-radius: 8px; background: rgba(var(--bg-deep-rgb), 0.7); }
+  .dice-player-name input:focus { outline: none; border-color: rgba(var(--accent-rgb), 0.8); }
+  .dice-mode-switch { display: flex; gap: 6px; margin: 8px 12px; }
+  .dice-mode-switch button {
+    flex: 1;
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 13px;
+    color: var(--text);
+    background: linear-gradient(180deg, rgba(var(--panel2-rgb), 0.86) 0%, rgba(var(--panel-rgb), 0.96) 100%);
+    border: 1px solid rgba(var(--text-strong-rgb), 0.12);
+    box-shadow: inset 0 1px 0 rgba(var(--text-strong-rgb), 0.06), 0 1px 3px rgba(0, 0, 0, 0.3);
   }
-  .dice-type-btn:hover { background: var(--dice-color); color: #fff; }
-  .dice-selected { min-height: 52px; margin: 0 10px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+  .dice-mode-switch button:hover:not(:disabled):not(.active) {
+    border-color: rgba(var(--accent-rgb), 0.6);
+    background: linear-gradient(180deg, rgba(var(--panel2-rgb), 1) 0%, rgba(var(--panel-alt-rgb), 0.98) 100%);
+    box-shadow: inset 0 1px 0 rgba(var(--text-strong-rgb), 0.1), 0 2px 8px rgba(var(--accent-rgb), 0.16);
+  }
+  .dice-mode-switch button.active {
+    background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 76%, #000) 100%);
+    color: var(--accent-text);
+    border-color: rgba(var(--accent-hover-rgb), 0.72);
+    font-weight: 600;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 12px rgba(var(--accent-rgb), 0.32);
+  }
+  .dice-mode-switch button.active:hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--accent-hover) 0%, var(--accent) 100%);
+    border-color: var(--accent-hover);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 16px rgba(var(--accent-rgb), 0.45);
+  }
+  .dice-types { display: flex; gap: 5px; padding: 0 12px 10px; }
+  .dice-type-btn {
+    flex: 1 0 auto; min-width: max-content; padding: 0.45rem 0.35rem;
+    background: color-mix(in srgb, var(--dice-color, #888) 10%, rgba(var(--bg-deep-rgb), 0.75));
+    border: 1px solid color-mix(in srgb, var(--dice-color, var(--dim)) 75%, transparent);
+    border-radius: 7px; color: var(--dice-color);
+    font-size: 12px; font-weight: 700; white-space: nowrap;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  }
+  .dice-type-btn:hover {
+    background: var(--dice-color); border-color: var(--dice-color); color: #fff;
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--dice-color) 40%, transparent);
+  }
+  .dice-selected { min-height: 54px; margin: 0 12px; padding: 9px; border: 1px solid rgba(var(--border-strong-rgb), 0.35); border-radius: 9px; background: rgba(var(--bg-deep-rgb), 0.55); }
   .dice-placeholder { color: var(--dim); font-size: 12px; text-align: center; font-style: italic; margin: 8px 0; }
   .dice-pool { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .die-chip {
-    padding: 4px 8px; background: var(--dice-color); color: #fff; border-radius: 4px;
-    font-size: 12px; font-weight: 700; cursor: pointer;
+    padding: 4px 8px; background: var(--dice-color); color: #fff; border-radius: 6px;
+    font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgba(0,0,0,0.3);
   }
-  .die-chip:hover { opacity: .75; }
-  .dice-modifier, .dice-actions, .l5r-actions { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+  .die-chip:hover { opacity: .82; }
+  .dice-modifier, .dice-actions, .l5r-actions { display: flex; align-items: center; gap: 8px; padding: 8px 12px; }
   .dice-modifier label { color: var(--dim); font-size: 12px; }
-  .modifier-controls, .l5r-counter { display: flex; align-items: center; gap: 4px; }
-  .modifier-controls button, .l5r-counter button { width: 28px; height: 28px; padding: 0; }
-  .modifier-controls input { width: 52px; text-align: center; }
+  .modifier-controls, .l5r-counter { display: flex; align-items: center; gap: 5px; }
+  .modifier-controls button, .l5r-counter button { width: 28px; height: 28px; padding: 0; border-radius: 7px; }
+  .modifier-controls input { width: 54px; text-align: center; }
   .roll-btn, .l5r-roll-btn, .l5r-keep-btn, .l5r-finish-btn, .l5r-explode-btn {
-    flex: 1; background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 700; padding: 8px;
+    flex: 1;
+    background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 76%, #000) 100%);
+    color: var(--accent-text);
+    border-color: rgba(var(--accent-hover-rgb), 0.72);
+    font-weight: 600; padding: 8px 12px; border-radius: 7px;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 12px rgba(var(--accent-rgb), 0.32);
   }
-  .clear-btn, .l5r-reset-btn, .l5r-skip-btn { background: transparent; color: var(--dim); }
-  .dice-history { display: flex; flex-direction: column; min-height: 0; flex: 1; border-top: 1px solid var(--border); }
-  .dice-history-header { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; }
-  .dice-history-header h3 { margin: 0; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
+  .roll-btn:disabled, .l5r-roll-btn:disabled, .l5r-keep-btn:disabled, .l5r-finish-btn:disabled, .l5r-explode-btn:disabled {
+    opacity: 0.75;
+  }
+  .roll-btn:hover:not(:disabled), .l5r-roll-btn:hover:not(:disabled), .l5r-keep-btn:hover:not(:disabled), .l5r-finish-btn:hover:not(:disabled), .l5r-explode-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--accent-hover) 0%, var(--accent) 100%);
+    border-color: var(--accent-hover);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 4px 16px rgba(var(--accent-rgb), 0.45);
+  }
+  .clear-btn, .l5r-reset-btn, .l5r-skip-btn { background: rgba(var(--panel-rgb), 0.6); color: var(--dim); }
+  .dice-history { display: flex; flex-direction: column; min-height: 0; flex: 1; border-top: 1px solid rgba(var(--text-strong-rgb), 0.08); margin-top: 2px; }
+  .dice-history-header { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; }
+  .dice-history-header h3 { margin: 0; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; color: var(--dim); font-weight: 600; }
   .history-list { overflow: auto; flex: 1; }
-  .history-item { padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  .history-item { padding: 8px 12px; border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.06); }
   .history-header { display: flex; gap: 6px; align-items: baseline; }
   .history-player { color: var(--accent); font-weight: 700; font-size: 13px; }
   .history-time, .history-badge { margin-left: auto; color: var(--dim); font-size: 11px; }
@@ -55,7 +98,18 @@
   .history-formula { color: var(--dim); font-size: 12px; margin-top: 2px; }
   .history-total { font-size: 16px; font-weight: 800; }
   .history-total .ok { color: var(--ok); } .history-total .fail { color: var(--danger); }
-  .l5r-setup, .l5r-rolled, .l5r-explode, .l5r-summary { padding: 0 10px 8px; }
+  .l5r-setup, .l5r-rolled, .l5r-explode, .l5r-summary { padding: 0 12px 8px; }
+  .l5r-setup { display: flex; flex-direction: column; align-items: stretch; }
+  .l5r-setup .l5r-roll-btn,
+  .fate-setup > .roll-btn {
+    width: 100%;
+    align-self: stretch;
+    flex: 0 0 auto;
+    display: flex;
+    justify-content: center;
+    box-sizing: border-box;
+    margin-top: 8px;
+  }
   .l5r-selector-row, .l5r-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
   .l5r-selector-label { display: flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; }
   .selector-die-icon, .l5r-die img { width: 36px; height: 36px; object-fit: contain; }
@@ -72,7 +126,8 @@
   .l5r-total .total-value { font-size: 18px; font-weight: 800; }
   .history-dice { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
   .history-dice img { width: 28px; height: 28px; }
-  .fate-setup { padding: 0 10px 8px; display: flex; flex-direction: column; gap: 8px; }
+  .fate-setup { padding: 0 12px 8px; display: flex; flex-direction: column; gap: 8px; }
+  .fate-setup .dice-modifier { padding: 2px 0; }
   .fate-faces { display: flex; flex-wrap: wrap; gap: 4px; }
   .fate-face {
     width: 28px; height: 28px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center;
@@ -453,7 +508,9 @@
       rolled = rolled.filter(function (d) { return !selKeep[d.id]; });
       kept = kept.concat(take);
       selKeep = {};
-      phase = take.some(function (d) { return d.explosive && !d.exploded; }) ? 'explode' : (rolled.length ? 'rolled' : 'kept');
+      // Kept dice with no pending explosion end the check. Leftovers are dropped.
+      // A new keep step only follows an explosion, which replaces the pool.
+      phase = take.some(function (d) { return d.explosive && !d.exploded; }) ? 'explode' : 'kept';
       render();
     });
     var finish = document.getElementById('finish-keep');

@@ -16,6 +16,9 @@
             <a href="{{ route('tutorial') }}" @class([$link, 'text-white' => $current === 'tutorial']) @if ($current === 'tutorial') aria-current="page" @endif>
                 Jak grać
             </a>
+            <a href="{{ route('widgets') }}" @class([$link, 'text-white' => $current === 'widgets']) @if ($current === 'widgets') aria-current="page" @endif>
+                Widgety
+            </a>
             <a href="{{ route('sheets') }}" @class([$link, 'text-white' => $current === 'sheets']) @if ($current === 'sheets') aria-current="page" @endif>
                 Karty postaci
             </a>
@@ -41,6 +44,7 @@
             </summary>
             <nav class="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-white/10 bg-vtt-panel p-2 shadow-xl" aria-label="Główne">
                 <a href="{{ route('tutorial') }}" class="{{ $link }} w-full" @if ($current === 'tutorial') aria-current="page" @endif>Jak grać</a>
+                <a href="{{ route('widgets') }}" class="{{ $link }} w-full" @if ($current === 'widgets') aria-current="page" @endif>Widgety</a>
                 <a href="{{ route('sheets') }}" class="{{ $link }} w-full" @if ($current === 'sheets') aria-current="page" @endif>Karty postaci</a>
                 <a href="{{ $github }}" class="{{ $link }} w-full" target="_blank" rel="noopener noreferrer">GitHub</a>
                 @auth

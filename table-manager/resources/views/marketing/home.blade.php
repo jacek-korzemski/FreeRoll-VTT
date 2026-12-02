@@ -20,7 +20,7 @@
                 Darmowy stół VTT do gier RPG online
             </h1>
             <p class="mt-5 text-lg leading-relaxed text-gray-200">
-                FreeRoll to wirtualny stół na sesję RPG. Mistrz Gry zakłada pokój, wysyła drużynie link i gracie na wspólnej mapie. Wystarczy przeglądarka: bez instalacji u graczy i bez osobnego programu.
+                FreeRoll to wirtualny stół na sesję RPG. Mistrz Gry zakłada pokój, wysyła drużynie link i gracie na wspólnej mapie albo na pulpicie widgetów. Wystarczy przeglądarka: bez instalacji u graczy i bez osobnego programu.
             </p>
             <div class="mt-8 flex flex-wrap gap-3">
                 @auth
@@ -37,6 +37,9 @@
                 @endauth
                 <a href="{{ route('tutorial') }}" class="inline-flex min-h-11 items-center rounded-md px-5 font-semibold text-white underline decoration-white/40 underline-offset-4">
                     Jak to działa
+                </a>
+                <a href="{{ route('widgets') }}" class="inline-flex min-h-11 items-center rounded-md px-5 font-semibold text-white underline decoration-white/40 underline-offset-4">
+                    Widgety
                 </a>
             </div>
         </div>
@@ -61,10 +64,35 @@
         </ol>
     </section>
 
+    <section class="mt-20" aria-labelledby="tryby">
+        <h2 id="tryby" class="text-3xl font-semibold text-white">Dwa stoły, jeden panel</h2>
+        <p class="mt-3 max-w-3xl text-lg text-gray-200">
+            Przy tworzeniu stołu wybierasz tryb. Zostaje na stałe. Oba tryby dzielą hasła, motyw kolorystyczny i globalne assety.
+        </p>
+        <div class="mt-8 grid gap-4 lg:grid-cols-2">
+            @foreach (\App\Support\MarketingCopy::modes() as $mode)
+                <article class="rounded-xl border border-white/10 bg-vtt-panel/95 p-5">
+                    <h3 class="text-xl font-semibold text-white">
+                        <a href="{{ $mode['href'] }}" class="underline decoration-white/30 underline-offset-4">{{ $mode['title'] }}</a>
+                    </h3>
+                    <p class="mt-3 leading-relaxed text-gray-200">{{ $mode['text'] }}</p>
+                    <ul class="mt-4 list-disc space-y-2 ps-5 text-gray-200">
+                        @foreach ($mode['points'] as $point)
+                            <li>{{ $point }}</li>
+                        @endforeach
+                    </ul>
+                    <div class="mt-6">
+                        <x-marketing.shot :shot="$mode['image']" />
+                    </div>
+                </article>
+            @endforeach
+        </div>
+    </section>
+
     <section class="mt-20" aria-labelledby="funkcje">
         <h2 id="funkcje" class="text-3xl font-semibold text-white">Co jest na stole</h2>
         <p class="mt-3 max-w-3xl text-lg text-gray-200">
-            Zestaw pod zwykłą sesję przy stole: mapa, która jest dla wszystkich ta sama, i narzędzia, których używasz w trakcie gry.
+            Klasyczny stół trzyma jedną scenę dla wszystkich. Pulpit widgetów układa obok siebie mapę, karty i własne moduły.
         </p>
         <ul class="mt-8 grid gap-4 sm:grid-cols-2">
             @foreach (\App\Support\MarketingCopy::features() as $feature)

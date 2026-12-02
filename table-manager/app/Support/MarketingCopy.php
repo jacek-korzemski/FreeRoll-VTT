@@ -10,7 +10,7 @@ class MarketingCopy
     {
         return [
             'title' => 'Darmowy stół VTT do gier RPG online | FreeRoll',
-            'description' => 'Darmowy stół VTT do gier RPG online: mapa, tokeny, mgła wojny, kości, notatki, przygoda MG i PDF. Graj w przeglądarce, bez instalacji u graczy. Załóż stół w minutę.',
+            'description' => 'Darmowy stół VTT do gier RPG online. Klasyczny stół ze scenami albo pulpit widgetów: mapa, kości, karty postaci i własne moduły. Graj w przeglądarce, bez instalacji u graczy.',
         ];
     }
 
@@ -18,7 +18,7 @@ class MarketingCopy
     {
         return [
             'title' => 'Jak zagrać na darmowym stole VTT | FreeRoll',
-            'description' => 'Tutorial FreeRoll: jak założyć darmowy stół VTT, wejść hasłem gracza lub MG i użyć mapy, tokenów, mgły wojny, podróży, narracji, walki, kości, przygody oraz pinga. Wystarczy przeglądarka.',
+            'description' => 'Tutorial FreeRoll: jak założyć stół, wybrać tryb klasyczny albo widgety, załączyć globalne assety i poprowadzić sesję. Mapa, mgła, przygoda albo pulpit modułów. Wystarczy przeglądarka.',
         ];
     }
 
@@ -26,7 +26,15 @@ class MarketingCopy
     {
         return [
             'title' => 'Karty postaci i szablony VTT | FreeRoll',
-            'description' => 'Karty postaci w darmowym stole VTT: pola, rzuty z karty i szablony HTML. MG składa je w edytorze albo wgrywa plik. Dane zostają w przeglądarce przy sesji RPG.',
+            'description' => 'Karty postaci w darmowym stole VTT: pola, rzuty i szablony HTML. Ten sam plik działa w notatniku klasycznego stołu i w widgecie karty na pulpicie. MG składa kartę w edytorze albo wgrywa plik.',
+        ];
+    }
+
+    public static function widgetsMeta(): array
+    {
+        return [
+            'title' => 'Widgety i moduły stołu VTT | FreeRoll',
+            'description' => 'Jak zbudować moduł na stole z widgetami: plik HTML, manifest i stan VTT. Rzut z karty, czytanie pól innego okna i wgranie przez Pliki oraz + Widget.',
         ];
     }
 
@@ -72,13 +80,50 @@ class MarketingCopy
             ],
             [
                 'title' => 'Utwórz stół',
-                'text' => 'Podajesz nazwę, hasło gracza, osobne hasło Mistrza Gry, język interfejsu i motyw kolorystyczny. Na koncie są trzy stoły, a na każdy 50 MB map, tokenów, teł i PDF-ów.',
+                'text' => 'Podajesz nazwę, hasła, język i motyw. Wybierasz klasyczny stół albo stół z widgetami i możesz załączyć globalne assety. Na koncie są trzy stoły, a na własne pliki 50 MB.',
                 'href' => route('tutorial').'#stol',
             ],
             [
                 'title' => 'Zaproś drużynę',
-                'text' => 'Wysyłasz link do stołu. Gracze wchodzą hasłem gracza, Ty hasłem MG. Od tej chwili wszyscy widzą tę samą scenę, bez instalowania programu.',
+                'text' => 'Wysyłasz link do stołu. Gracze wchodzą hasłem gracza, Ty hasłem MG. Wszyscy widzą tę samą scenę albo ten sam pulpit, bez instalowania programu.',
                 'href' => route('tutorial').'#logowanie',
+            ],
+        ];
+    }
+
+    /**
+     * @return list<array{title: string, text: string, href: string, points: list<string>, image: array{src: string, alt: string, width: int, height: int}}>
+     */
+    public static function modes(): array
+    {
+        return [
+            [
+                'title' => 'Klasyczny stół',
+                'text' => 'Jedna plansza dla całej drużyny. Sceny przełączasz okiem: mapa taktyczna, mapa bitewna albo scena narracyjna. Mgła, przygoda i notatniki zostają przy tej samej sesji.',
+                'href' => route('tutorial').'#mapa',
+                'points' => [
+                    'Siatka, tokeny, mgła wojny i ping',
+                    'Przygoda MG z linkami i rzutami w tekście',
+                    'Karty postaci w notatniku i przy tokenie',
+                ],
+                'image' => self::image(
+                    'mapa.webp',
+                    'Klasyczny stół FreeRoll: siatka, tło mapy i tokeny podczas sesji RPG.',
+                ),
+            ],
+            [
+                'title' => 'Stół z widgetami',
+                'text' => 'Pulpit z oknami, które MG układa sam. Mapa, kości, karta i własne moduły stoją obok siebie. Gotowy układ sesji przełącza drużynę jednym kliknięciem.',
+                'href' => route('widgets'),
+                'points' => [
+                    'Moduł to jeden plik HTML, bez budowania aplikacji',
+                    'Oczko pokazuje okno graczom, kłódka puszcza im zapis',
+                    'Ta sama karta postaci działa też tutaj',
+                ],
+                'image' => self::image(
+                    'widgety-pulpit.webp',
+                    'Pulpit widgetów FreeRoll: mapa, inicjatywa i tekst ułożone na siatce okien.',
+                ),
             ],
         ];
     }
@@ -93,13 +138,8 @@ class MarketingCopy
         return [
             [
                 'title' => 'Sceny',
-                'text' => 'Mapa taktyczna, podróż, narracja i walka to osobne sceny. MG podgląda jedną u siebie, a oko pokazuje drużynie tę, na której gracie.',
+                'text' => 'Mapa taktyczna, mapa bitewna i scena narracyjna to osobne sceny. MG podgląda jedną u siebie, a oko pokazuje drużynie tę, na której gracie.',
                 'href' => $tutorial.'#sceny',
-            ],
-            [
-                'title' => 'Mapa podróży',
-                'text' => 'Rysunek jest mapą, nie siatką. Token stawiasz na grafice, a widok przewija się tylko wtedy, gdy coś wychodzi poza ekran.',
-                'href' => $tutorial.'#podroz',
             ],
             [
                 'title' => 'Scena narracyjna',
@@ -107,7 +147,7 @@ class MarketingCopy
                 'href' => $tutorial.'#narracja',
             ],
             [
-                'title' => 'Walka',
+                'title' => 'Mapa bitewna',
                 'text' => 'Portrety na tle sceny. Klik otwiera imię, punkty życia i notatkę. MG prowadzi licznik tury, drużyna widzi numer.',
                 'href' => $tutorial.'#walka',
             ],
@@ -118,7 +158,7 @@ class MarketingCopy
             ],
             [
                 'title' => 'Tokeny i elementy mapy',
-                'text' => 'Postacie i przedmioty stawiasz na polach. Stół nie pozwala położyć dwóch rzeczy na jednym polu, a gumka szybko sprząta planszę.',
+                'text' => 'Postacie i przedmioty stawiasz na polach. Źródło Stół bierze pliki tego pokoju, Globalne wspólną bibliotekę. Edycja elementów obraca i skaluje to, co już stoi, a gumka sprząta planszę.',
                 'href' => $tutorial.'#tokeny',
             ],
             [
@@ -138,7 +178,7 @@ class MarketingCopy
             ],
             [
                 'title' => 'Przygoda',
-                'text' => 'Wpisy Mistrza Gry łączysz linkami. Klik w formułę rzuca kośćmi na stół, a całość da się otworzyć w osobnym oknie. Gracze tego nie widzą.',
+                'text' => 'Wpisy Mistrza Gry łączysz linkami. Klik w formułę rzuca kośćmi na stół, a całość da się otworzyć w osobnym oknie. Eksport i import przenoszą przygodę między sesjami. Gracze tego nie widzą.',
                 'href' => $tutorial.'#przygoda',
             ],
             [
@@ -161,6 +201,21 @@ class MarketingCopy
                 'text' => 'Ręczne albo czasowe. Mogą zostać u Ciebie albo pojawić się u wszystkich przy stole, na przykład jako runda albo pochodnia.',
                 'href' => $tutorial.'#panel',
             ],
+            [
+                'title' => 'Globalne assety',
+                'text' => 'Wspólna biblioteka map, tokenów i teł. Pliki zostają w bibliotece i nie wchodzą w limit 50 MB stołu. Włączasz je przy tworzeniu stołu albo później w jego ustawieniach.',
+                'href' => $tutorial.'#stol',
+            ],
+            [
+                'title' => 'Pulpit widgetów',
+                'text' => 'Drugi tryb stołu to siatka okien. MG dodaje moduły przyciskiem + Widget, pokazuje je drużynie oczkiem i zapisuje układy sesji.',
+                'href' => $tutorial.'#pulpit',
+            ],
+            [
+                'title' => 'Układy sesji',
+                'text' => 'Pigułka na górnym pasku, na przykład Narracja, Walka albo Mapa, przełącza wszystkim pozycję okien, oczko i kłódkę. Widgety spoza układu schodzą na półkę i trzymają swoje dane.',
+                'href' => $tutorial.'#uklady',
+            ],
         ];
     }
 
@@ -180,19 +235,35 @@ class MarketingCopy
             ],
             [
                 'q' => 'Czym różni się hasło gracza od hasła Mistrza Gry?',
-                'a' => 'Hasło gracza otwiera stół w trybie uczestnika: mapa, kości, notatki, PDF. Hasło MG dodaje mgłę wojny, sceny, wgrywanie plików, ping i przygodę. Oba hasła ustawiasz przy tworzeniu stołu i możesz je później zmienić w panelu.',
+                'a' => 'Hasło gracza otwiera stół uczestnika: mapa, kości, notatki, PDF. Hasło MG dodaje prowadzenie. Na klasycznym stole są to mgła, sceny, pliki, ping i przygoda. Na pulpicie: dodawanie widgetów, oczko, kłódka i układy. Oba hasła ustawiasz przy tworzeniu stołu i możesz je później zmienić w panelu.',
             ],
             [
                 'q' => 'Ile stołów mogę założyć?',
-                'a' => 'Domyślnie trzy na konto. Każdy ma własny adres, własne hasła i 50 MB na wgrane materiały: tokeny, elementy mapy, tła, szablony HTML i PDF.',
+                'a' => 'Domyślnie trzy na konto. Każdy ma własny adres, własne hasła i 50 MB na własne materiały: tokeny, elementy mapy, tła, szablony HTML i PDF. Globalna biblioteka, gdy ją załączysz, do tego limitu nie wchodzi.',
             ],
             [
                 'q' => 'Czy mogę postawić FreeRoll u siebie?',
-                'a' => 'Tak. Jedna paczka PHP to jeden pokój, a Table Manager obsługuje wiele stołów na jednym hostingu. Ta strona informacyjna włącza się tylko przy SEO=true. Własna instalacja domyślnie pokazuje sam ekran logowania.',
+                'a' => 'Tak. Jedna paczka PHP to jeden pokój, klasyczny albo z widgetami. Table Manager obsługuje wiele stołów na jednym hostingu i przy tworzeniu stołu pyta o tryb. Ta strona informacyjna włącza się tylko przy SEO=true. Własna instalacja domyślnie pokazuje sam ekran logowania.',
             ],
             [
                 'q' => 'Czy mogę użyć zwykłego hasła i głównego e-maila?',
                 'a' => 'Lepiej nie. FreeRoll to projekt hobbystyczny, prowadzony po godzinach. Załóż konto na adresie, którego nie używasz do banku i poczty, i wymyśl hasło tylko do tego stołu.',
+            ],
+            [
+                'q' => 'Czym różni się klasyczny stół od stołu z widgetami?',
+                'a' => 'Klasyczny stół to jedna plansza ze scenami, mgłą i przygodą MG. Stół z widgetami to pulpit okien: mapę, kości, kartę i własne moduły układasz obok siebie i zapisujesz jako układ sesji. Oba mają te same hasła, motyw i globalne assety.',
+            ],
+            [
+                'q' => 'Czy mogę później zmienić tryb stołu?',
+                'a' => 'Tryb wybierasz raz, przy tworzeniu stołu, i zostaje na stałe. Klasyczny stół i stół z widgetami to osobne aplikacje, więc drugi tryb to drugi stół na koncie.',
+            ],
+            [
+                'q' => 'Czym są globalne assety?',
+                'a' => 'To wspólna biblioteka map, tokenów i teł. Pliki nie są kopiowane na stół i nie wliczają się do limitu 50 MB. Zaznaczasz „Załącz globalne assety” przy tworzeniu stołu albo później w jego ustawieniach. Na klasycznym stole wybierasz źródło Stół albo Globalne. Na pulpicie ta sama biblioteka jest w widgecie Assety.',
+            ],
+            [
+                'q' => 'Czy stół aktualizuje się sam?',
+                'a' => 'Właściciel klika „Aktualizuj stół” w panelu, gdy paczka na serwerze jest nowsza. Logowanie tego nie robi. Zostają hasła, wgrane pliki i stan sesji. Podmienia się kod stołu.',
             ],
         ];
     }
@@ -207,8 +278,9 @@ class MarketingCopy
                 'id' => 'stol',
                 'title' => 'Załóż stół w panelu',
                 'paragraphs' => [
-                    'Po zalogowaniu widzisz swoje stoły i formularz „Nowy stół”. Wpisujesz nazwę, hasło gracza, hasło Mistrza Gry, język interfejsu (polski albo angielski) i szablon kolorystyczny.',
-                    'Każdy stół dostaje własny adres, w postaci /vtt/user/twoja-nazwa/…. Na koncie mieszczą się trzy takie pokoje. Limit wgranych plików to 50 MB na stół. Hasła zmienisz później przy stole, bez ruszania konta.',
+                    'Po zalogowaniu widzisz swoje stoły i formularz „Nowy stół”. Wpisujesz nazwę, hasło gracza, hasło Mistrza Gry, język interfejsu (polski albo angielski) i szablon kolorystyczny. Potem wybierasz tryb: klasyczny stół albo stół z widgetami. Tryb zostaje na stałe, bo to dwie osobne aplikacje.',
+                    'Checkbox „Załącz globalne assety” podpina wspólną bibliotekę map, tokenów i teł. Pliki zostają w bibliotece i nie wliczają się do limitu 50 MB. Da się to włączyć też później, w ustawieniach tego stołu.',
+                    'Każdy stół dostaje własny adres, w postaci /vtt/user/twoja-nazwa/…. Na koncie mieszczą się trzy takie pokoje. Limit własnych plików to 50 MB na stół. Hasła zmienisz później przy stole, bez ruszania konta.',
                 ],
                 'image' => self::image(
                     'panel-stol.webp',
@@ -243,8 +315,8 @@ class MarketingCopy
                 'id' => 'tokeny',
                 'title' => 'Tokeny i elementy mapy',
                 'paragraphs' => [
-                    'W bocznym panelu są dwie listy: elementy mapy (drzwi, meble, znaczniki) i tokeny postaci. Wybierasz zasób i stawiasz go na polu.',
-                    'Jedno pole przyjmuje jedną rzecz, więc tokeny nie wchodzą sobie na głowy. Gumka zdejmuje obiekty, tryb przesuwania poprawia ustawienie, a prawy przycisk myszy usuwa to, co stoi na polu.',
+                    'W bocznym panelu są dwie listy: elementy mapy (drzwi, meble, znaczniki) i tokeny postaci. Przy każdej jest źródło: Stół albo Globalne. Stół to pliki tego pokoju, także w folderach. Globalne to wspólna biblioteka, gdy załączyłeś ją w panelu.',
+                    'Jedno pole przyjmuje jedną rzecz, więc tokeny nie wchodzą sobie na głowy. Gumka zdejmuje obiekty. Edycja elementów przesuwa, obraca i skaluje to, co już stoi. Prawy przycisk myszy usuwa rzecz z pola.',
                 ],
                 'image' => self::image(
                     'tokeny.webp',
@@ -267,24 +339,12 @@ class MarketingCopy
                 'id' => 'sceny',
                 'title' => 'Sceny',
                 'paragraphs' => [
-                    'Jedna sesja to często kilka miejsc. MG dodaje scenę, zmienia jej nazwę, duplikuje albo usuwa. Ołówek otwiera typ: mapa taktyczna, walka, mapa podróży albo scena narracyjna. Zmiana typu nie kasuje tego, co już na scenie leży.',
+                    'Jedna sesja to często kilka miejsc. MG dodaje scenę, zmienia jej nazwę, duplikuje albo usuwa. Ołówek otwiera typ: mapa taktyczna, mapa bitewna albo scena narracyjna. Zmiana typu zostawia na scenie to, co już leży.',
                     'Klik w nazwę to podgląd tylko u Ciebie. Oko „Pokaż tę scenę graczom” przełącza widok drużyny. Gracze nie wybierają sceny sami. Mgła i siatka są przy mapie taktycznej. Tło da się ustawić przy każdym typie.',
                 ],
                 'image' => self::image(
                     'sceny.webp',
-                    'Edycja sceny w panelu MG: lista typów, mapa taktyczna, walka, mapa podróży i scena narracyjna, oraz oko, które pokazuje scenę graczom.',
-                ),
-            ],
-            [
-                'id' => 'podroz',
-                'title' => 'Mapa podróży',
-                'paragraphs' => [
-                    'Tło jest samą mapą i stoi na środku widoku. Paski przewijania pojawiają się dopiero, gdy rysunek albo token wychodzi poza ekran.',
-                    'Tokeny i elementy mapy stawiasz na grafice, nie na polach siatki. Lupa w bocznym panelu przybliża tylko Twój widok.',
-                ],
-                'image' => self::image(
-                    'podroz.webp',
-                    'Mapa podróży FreeRoll: rysunek lochu na środku, token postaci i element mapy na grafice, pasek przewijania z boku.',
+                    'Edycja sceny w panelu MG: typy mapa taktyczna, mapa bitewna i scena narracyjna oraz oko, które pokazuje scenę graczom.',
                 ),
             ],
             [
@@ -292,7 +352,7 @@ class MarketingCopy
                 'title' => 'Scena narracyjna',
                 'paragraphs' => [
                     'Tło wypełnia całą scenę. Kartę dodajesz z tokenu albo elementu mapy zaznaczonego w bocznym panelu. Obrazek siedzi obok tytułu i opisu. Większą grafikę otwiera klik.',
-                    'MG układa karty przyciskami „Przesuń w górę” i „Przesuń w dół” oraz ukrywa pojedynczą kartę. „Ukryj wszystko” chowa karty tylko na Twoim ekranie. Gracz widzi tytuł i opis. Długi tekst przewija się w karcie.',
+                    'MG układa karty przyciskami „Przesuń w górę” i „Przesuń w dół” oraz ukrywa pojedynczą kartę. „Ukryj wszystko” chowa karty tylko na Twoim ekranie. Układ kart to poziome, dwie kolumny, karty pionowe, kronika albo wyróżniona. Gracz widzi tytuł i opis. Długi tekst przewija się w karcie.',
                 ],
                 'image' => self::image(
                     'narracja.webp',
@@ -301,7 +361,7 @@ class MarketingCopy
             ],
             [
                 'id' => 'walka',
-                'title' => 'Walka',
+                'title' => 'Mapa bitewna',
                 'paragraphs' => [
                     'Tło wypełnia scenę. Zaznaczony token dodajesz jako wroga albo gracza. Na stole widać portret. Klik otwiera imię, punkty życia i notatkę. Imię wpisujesz sam, nie bierze się z nazwy tokenu. Otwarta jest jedna postać naraz.',
                     'Licznik tury jest na górze. MG zmienia numer, gracze widzą „Tura: n”. W edycji sceny opcja „Ukryj HP” chowa liczby życia.',
@@ -340,7 +400,7 @@ class MarketingCopy
                 'title' => 'Przygoda',
                 'paragraphs' => [
                     'Przycisk „Przygoda” jest na górze bocznego panelu i widzi go tylko Mistrz Gry. Otwiera wpisy zamiast mapy; sidebar, kości i dolny panel zostają. Strzałka obok nazwy, z etykietą „Otwórz w nowym oknie”, otwiera ten sam panel w osobnym oknie, na adresie stołu z ?view=adventure.',
-                    'Plus dodaje wpis. Zaznaczasz tekst i wybierasz „Link do wpisu”, żeby połączyć go z innym. Klik otwiera małe okno tylko do czytania; edycja zostaje w zakładce wpisu. Formuła w tekście, na przykład 2d6+2, staje się rzutem: klik idzie do tej samej historii kości co panel „Rzut kośćmi”. Obraz wstawiasz z elementu mapy, tokenu albo tła zaznaczonego w sidebarze. W osobnym oknie sidebara nie ma.',
+                    'Plus dodaje wpis. Zaznaczasz tekst i wybierasz „Link do wpisu”, żeby połączyć go z innym. Klik otwiera małe okno tylko do czytania; edycja zostaje w zakładce wpisu. Formuła w tekście, na przykład 2d6+2, staje się rzutem: klik idzie do tej samej historii kości co panel „Rzut kośćmi”. Obraz wstawiasz z elementu mapy, tokenu albo tła zaznaczonego w sidebarze. W osobnym oknie sidebara nie ma. Eksport zapisuje przygodę do pliku. Import wstawia paczkę na ten stół i zastępuje obecne wpisy.',
                 ],
                 'image' => self::image(
                     'przygoda.webp',
@@ -357,6 +417,54 @@ class MarketingCopy
                 'image' => self::image(
                     'ping.webp',
                     'Podświetlony ping na polu mapy, którym Mistrz Gry przywołuje widok graczy.',
+                ),
+            ],
+            [
+                'id' => 'pulpit',
+                'title' => 'Pulpit i pierwszy widget',
+                'paragraphs' => [
+                    'Stół z widgetami to jedna siatka okien. Każde okno to moduł: mapa, kości, karta, tekst. MG dodaje je przyciskiem „+ Widget”. Pusty pulpit podpowiada właśnie ten przycisk.',
+                    'Nowy widget staje najpierw w prawo. Przeciągasz go za nagłówek, a rozmiar zmieniasz prawą krawędzią, dolną krawędzią albo prawym dolnym rogiem. Gracze widzą pokazane okna w tym samym miejscu co Ty.',
+                ],
+                'image' => self::image(
+                    'widgety-pulpit.webp',
+                    'Pulpit widgetów FreeRoll z mapą, inicjatywą i tekstem na wspólnej siatce.',
+                ),
+            ],
+            [
+                'id' => 'oczko',
+                'title' => 'Oczko i kłódka',
+                'paragraphs' => [
+                    'W nagłówku widgetu MG ma oczko i kłódkę. Otwarte oczko pokazuje okno drużynie w tym samym miejscu siatki. Zamknięte chowa widget razem z danymi: gracze ich nie dostają.',
+                    'Otwarta kłódka pozwala graczom zapisywać dane tego okna. Zamknięta zostawia im odczyt. MG zapisuje zawsze. Przycisk @ pokazuje alias używany w formułach, na przykład @karta-a.str. Dwuklik w tytuł zmienia nazwę okna.',
+                ],
+                'image' => self::image(
+                    'widgety-pulpit.webp',
+                    'Nagłówki widgetów na pulpicie: oczko, kłódka i alias przy mapie, inicjatywie i tekście.',
+                ),
+            ],
+            [
+                'id' => 'uklady',
+                'title' => 'Układy i półka',
+                'paragraphs' => [
+                    'Pigułki na górnym pasku to gotowe układy, na przykład Narracja, Walka albo Mapa. Plus zapisuje bieżące rozmieszczenie pod nową nazwą. Klik w pigułkę przełącza wszystkich naraz. Układ pamięta pozycję każdego widgetu, oczko, kłódkę i rozmiar siatki. Gwiazdka przy nazwie znaczy, że pulpit zmienił się od zapisu.',
+                    'Widgety spoza wybranego układu schodzą na półkę. Zostają ich dane, gracze ich nie widzą i nie zajmują komórek, więc inny układ może użyć tego samego miejsca. MG widzi je jako pigułki na dole. Klik kładzie widget z powrotem. Minimalizacja i powiększenie na cały ekran zostają tylko na Twoim monitorze.',
+                ],
+                'image' => self::image(
+                    'widgety-uklad.webp',
+                    'Górny pasek stołu z widgetami: zapisane układy sesji i pigułki widgetów na półce.',
+                ),
+            ],
+            [
+                'id' => 'mapa-widgetow',
+                'title' => 'Mapa i assety na pulpicie',
+                'paragraphs' => [
+                    'Widgety Mapa i Assety składają scenę taktyczną obok innych okien. W Assetach przełączasz elementy albo tokeny oraz źródło Stół albo Globalne. Klik grafiki bierze ją do ręki, a upuszczenie stawia ją na mapie.',
+                    'Na mapie stawiasz tokeny i elementy, gumka je zdejmuje, edycja obraca i skaluje, a ping ściąga widok drużyny. Osobne narzędzia klasycznego stołu, czyli sceny narracji, walki i przygoda, zostają przy tamtym trybie.',
+                ],
+                'image' => self::image(
+                    'widgety-mapa.webp',
+                    'Widgety Mapa i Assety: biblioteka grafik ze źródłem Stół i Globalne oraz tokeny na planszy.',
                 ),
             ],
         ];
@@ -417,7 +525,7 @@ class MarketingCopy
             'name' => 'Jak zagrać na darmowym stole VTT FreeRoll',
             'description' => $meta['description'],
             'inLanguage' => 'pl-PL',
-            'totalTime' => 'PT15M',
+            'totalTime' => 'PT25M',
             'step' => array_map(function (array $step, int $index): array {
                 return [
                     '@type' => 'HowToStep',
@@ -433,7 +541,12 @@ class MarketingCopy
 
     public static function sheetsGuideUrl(): string
     {
-        return self::GITHUB.'/blob/main/TWORZENIE-SZABLONÓW.md';
+        return self::GITHUB.'/blob/main/docs/TWORZENIE-SZABLONÓW.md';
+    }
+
+    public static function widgetsGuideUrl(): string
+    {
+        return self::GITHUB.'/blob/main/docs/mode_2-widgets-pl.md';
     }
 
     /**
@@ -466,6 +579,42 @@ class MarketingCopy
             'inLanguage' => 'pl-PL',
             'url' => $url,
             'image' => self::sheetImages()['sheet']['src'],
+        ];
+    }
+
+    /**
+     * @return array{pulpit: array{src: string, alt: string, width: int, height: int}, plik: array{src: string, alt: string, width: int, height: int}, mapa: array{src: string, alt: string, width: int, height: int}}
+     */
+    public static function widgetImages(): array
+    {
+        return [
+            'pulpit' => self::image(
+                'widgety-pulpit.webp',
+                'Pulpit widgetów z kilkoma oknami: mapa, inicjatywa i tekst.',
+            ),
+            'plik' => self::image(
+                'widgety-plik.webp',
+                'Panel Pliki Mistrza Gry z folderem widgets i wgranym modułem HTML.',
+            ),
+            'mapa' => self::image(
+                'widgety-mapa.webp',
+                'Widget Assety ze źródłem Globalne obok mapy z postawionym tokenem.',
+            ),
+        ];
+    }
+
+    public static function widgetsSchema(): array
+    {
+        $meta = self::widgetsMeta();
+
+        return [
+            '@context' => 'https://schema.org',
+            '@type' => 'TechArticle',
+            'headline' => 'Jak zbudować widget na stole FreeRoll',
+            'description' => $meta['description'],
+            'inLanguage' => 'pl-PL',
+            'url' => route('widgets'),
+            'image' => self::widgetImages()['pulpit']['src'],
         ];
     }
 }

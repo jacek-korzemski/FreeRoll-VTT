@@ -19,7 +19,7 @@
 <meta property="og:image" content="{{ \App\Support\MarketingCopy::ogImage() }}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Darmowy stół VTT FreeRoll — mapa do gry RPG w przeglądarce">
+<meta property="og:image:alt" content="Darmowy stół VTT FreeRoll: klasyczna plansza albo pulpit widgetów w przeglądarce">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ $title }}">
 <meta name="twitter:description" content="{{ $description }}">

@@ -24,7 +24,7 @@
 
     <h1 class="mt-6 text-4xl font-semibold leading-tight text-white sm:text-5xl">Jak zagrać na darmowym stole VTT</h1>
     <p class="mt-5 max-w-3xl text-lg leading-relaxed text-gray-200">
-        Krótka ścieżka od pustego konta do sesji. Każdy krok odpowiada temu, co naprawdę widać w FreeRoll: najpierw panel stołów, potem sam stół.
+        Krótka ścieżka od pustego konta do sesji. Najpierw panel i wybór trybu, potem klasyczny stół albo pulpit widgetów.
     </p>
     </div>
 
@@ -53,6 +53,13 @@
                     Kartę postaci składa się z szablonu.
                     <a href="{{ route('sheets') }}" class="font-semibold text-white underline decoration-white/40 underline-offset-4">Jak zrobić kartę postaci</a>
                     opisuje edytor MG i pliki HTML.
+                </p>
+            @endif
+            @if ($step['id'] === 'pulpit')
+                <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
+                    Własny moduł to jeden plik HTML.
+                    <a href="{{ route('widgets') }}" class="font-semibold text-white underline decoration-white/40 underline-offset-4">Jak zbudować widget</a>
+                    opisuje manifest, stan i wgranie pliku.
                 </p>
             @endif
             <div class="mt-6">

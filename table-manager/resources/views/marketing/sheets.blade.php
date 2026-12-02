@@ -84,6 +84,17 @@
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
             <code class="text-blue-200">data-roll-label</code> to nazwa, którą drużyna widzi w historii, na przykład „Atletyka” albo „Atak: @weapon_name”. W edytorze to samo ustawiasz jako formułę rzutu i etykietę przy wierszu „Pole z przyciskiem rzutu”.
         </p>
+        <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
+            W tym samym wierszu edytor ma „Warunek sukcesu”. „Wynik ≤ wartość pola” zapisuje się jako <code class="text-blue-200">data-roll-check="lte"</code>, „Wynik ≥ wartość pola” jako <code class="text-blue-200">gte</code>. Liczba w polu obok przycisku jest progiem. Pusta albo nieliczbowa wartość pomija sprawdzenie i zostaje sam wynik. W pliku pisanym ręcznie pole i przycisk siedzą w tej samej komórce tabeli.
+        </p>
+        <pre class="mt-6 overflow-x-auto rounded-lg bg-black/40 p-4 text-sm leading-relaxed text-gray-100"><code>&lt;td&gt;
+  &lt;input data-field="tn" type="text" class="box xs" value="15"&gt;
+  &lt;button
+    data-roll="d20+@str_mod"
+    data-roll-check="gte"
+    data-roll-label="Atak"
+    class="roll-btn"&gt;🎲&lt;/button&gt;
+&lt;/td&gt;</code></pre>
     </article>
 
     <article id="styl-i-skrypt" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
@@ -121,6 +132,20 @@
         </p>
     </article>
 
+    <article id="pulpit" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
+        <h2 class="text-3xl font-semibold text-white">Ta sama karta na pulpicie</h2>
+        <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
+            Na stole z widgetami dodajesz okno „Karta postaci” i wybierasz szablon z listy. Działają <code class="text-blue-200">data-field</code>, <code class="text-blue-200">data-roll</code>, <code class="text-blue-200">data-roll-label</code>, <code class="text-blue-200">data-roll-check</code> oraz formuły <code class="text-blue-200">@pole</code>. Wartość pola trafia do danych widgetu pod tą samą nazwą, więc inne okno może ją przeczytać, na przykład <code class="text-blue-200">@{karta-a.str}</code>.
+        </p>
+        <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
+            Style z pliku zostają przy karcie. Skrypt szablonu na pulpicie odpada: <code class="text-blue-200">&lt;script&gt;</code>, <code class="text-blue-200">&lt;iframe&gt;</code> i <code class="text-blue-200">&lt;link&gt;</code> są wycinane. Warunek <code class="text-blue-200">data-roll-check</code> rozumie tam <code class="text-blue-200">lte</code> i <code class="text-blue-200">gte</code>. Nazwy pól <code class="text-blue-200">template</code> i <code class="text-blue-200">fate</code> są w tym widgecie zajęte.
+        </p>
+        <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
+            <a href="{{ route('widgets') }}" class="font-semibold text-white underline decoration-white/40 underline-offset-4">Jak zbudować widget</a>
+            opisuje manifest i stan okna, gdy karta ma rozmawiać z innymi modułami.
+        </p>
+    </article>
+
     <section class="mt-20 rounded-xl border border-white/10 bg-vtt-panel/95 p-6 sm:p-10" aria-labelledby="po-kartach">
         <h2 id="po-kartach" class="text-3xl font-semibold text-white">Wróć do stołu</h2>
         <p class="mt-3 max-w-3xl text-lg text-gray-200">
@@ -129,6 +154,9 @@
         <div class="mt-8 flex flex-wrap gap-3">
             <a href="{{ route('tutorial') }}#panel" class="inline-flex min-h-11 items-center rounded-md bg-blue-700 px-5 font-semibold text-white hover:bg-blue-600">
                 Notatki przy stole
+            </a>
+            <a href="{{ route('widgets') }}" class="inline-flex min-h-11 items-center rounded-md px-5 font-semibold text-white underline decoration-white/40 underline-offset-4">
+                Widgety
             </a>
             <a href="{{ route('home') }}" class="inline-flex min-h-11 items-center rounded-md px-5 font-semibold text-white underline decoration-white/40 underline-offset-4">
                 Strona główna

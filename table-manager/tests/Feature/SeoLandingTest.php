@@ -23,6 +23,7 @@ class SeoLandingTest extends TestCase
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 
         $this->get('/jak-grac')->assertNotFound();
+        $this->get('/widgety')->assertNotFound();
         $this->get('/karty-postaci')->assertNotFound();
         $this->get('/sitemap.xml')->assertNotFound();
 
@@ -62,6 +63,8 @@ class SeoLandingTest extends TestCase
             ->assertSee('https://github.com/jacek-korzemski/FreeRoll-VTT', false)
             ->assertSee('target="_blank"', false)
             ->assertSee('Jak grać', false)
+            ->assertSee('Widgety', false)
+            ->assertSee('Globalne assety', false)
             ->assertSee('Przygoda', false)
             ->assertDontSee('Zapamiętaj mnie', false)
             ->assertHeaderMissing('X-Robots-Tag');
@@ -85,6 +88,25 @@ class SeoLandingTest extends TestCase
 
         $this->assertSame(1, substr_count($tutorial->getContent(), '<h1'));
 
+        $widgets = $this->get('/widgety');
+
+        $widgets->assertOk()
+            ->assertSee('<h1', false)
+            ->assertSee('Jak zbudować widget', false)
+            ->assertSee('vtt-manifest', false)
+            ->assertSee('VTT.state', false)
+            ->assertSee('global/map', false)
+            ->assertSee('widgety-pulpit.webp', false)
+            ->assertSee('docs/mode_2-widgets-pl.md', false)
+            ->assertSee('target="_blank"', false)
+            ->assertDontSee('Legend of the Five Rings', false)
+            ->assertDontSee('L5R', false)
+            ->assertSee('TechArticle', false)
+            ->assertSee('<link rel="canonical" href="'.e(route('widgets')).'"', false)
+            ->assertHeaderMissing('X-Robots-Tag');
+
+        $this->assertSame(1, substr_count($widgets->getContent(), '<h1'));
+
         $sheets = $this->get('/karty-postaci');
 
         $sheets->assertOk()
@@ -94,6 +116,8 @@ class SeoLandingTest extends TestCase
             ->assertDontSee('L5R', false)
             ->assertSee('Stwórz w edytorze', false)
             ->assertSee('data-field', false)
+            ->assertSee('data-roll-check', false)
+            ->assertSee('docs/TWORZENIE-SZABLONÓW.md', false)
             ->assertSee('target="_blank"', false)
             ->assertSee('<link rel="canonical" href="'.e(route('sheets')).'"', false)
             ->assertHeaderMissing('X-Robots-Tag');
@@ -122,6 +146,7 @@ class SeoLandingTest extends TestCase
             ->assertHeader('Content-Type', 'application/xml; charset=UTF-8')
             ->assertSee(route('home'), false)
             ->assertSee(route('tutorial'), false)
+            ->assertSee(route('widgets'), false)
             ->assertSee(route('sheets'), false);
 
         $user = User::factory()->create();

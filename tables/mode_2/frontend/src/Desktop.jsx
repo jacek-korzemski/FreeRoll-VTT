@@ -7,6 +7,32 @@ import {
 } from './layout.js'
 
 const DRAG_THRESHOLD = 4
+const ZOOM_MS = 280
+const ZOOM_EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
+
+function rectOf(el) {
+  const r = el.getBoundingClientRect()
+  if (r.width < 1 || r.height < 1) return null
+  return { left: r.left, top: r.top, width: r.width, height: r.height }
+}
+
+// Jedna warstwa GPU: rozmiar layoutu zmienia się od razu, a klatki lecą tylko na transform.
+function startZoom(el, from) {
+  const to = rectOf(el)
+  if (!to) return null
+  const sx = from.width / to.width
+  const sy = from.height / to.height
+  const dx = from.left - to.left
+  const dy = from.top - to.top
+  if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(sx - 1) < 0.004 && Math.abs(sy - 1) < 0.004) return null
+  return el.animate(
+    [
+      { transformOrigin: '0 0', transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
+      { transformOrigin: '0 0', transform: 'none' },
+    ],
+    { id: 'widget-zoom', duration: ZOOM_MS, easing: ZOOM_EASE, fill: 'backwards' },
+  )
+}
 
 function IconEye({ off }) {
   return off ? (
@@ -133,6 +159,7 @@ export default function Desktop({
   const gridsRef = useRef(grids)
   const pendingFly = useRef(null)
   const zoomRef = useRef(null)
+  const [zooming, setZooming] = useState([])
   const panRef = useRef(null)
   const idsKey = state.widgets.map((w) => w.id).join('|')
   const { cols, rows } = state.layout
@@ -197,46 +224,67 @@ export default function Desktop({
   }, [ui.min, ui.max])
 
   const toggleMax = (id) => {
-    const el = document.querySelector(`[data-widget-shell="${id}"]`)
-    zoomRef.current = el ? { id, from: el.getBoundingClientRect() } : null
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduce) {
+      zoomRef.current = null
+      setZooming((cur) => (cur.length ? [] : cur))
+      onMax(id)
+      return
+    }
+    const jobs = []
+    const capture = (wid) => {
+      const el = document.querySelector(`[data-widget-shell="${wid}"]`)
+      const from = el ? rectOf(el) : null
+      if (from) jobs.push({ id: wid, from })
+    }
+    if (ui.max && ui.max !== id) capture(ui.max)
+    capture(id)
+    zoomRef.current = jobs
+    setZooming(jobs.map((job) => job.id))
     onMax(id)
   }
 
   useLayoutEffect(() => {
-    const job = zoomRef.current
-    if (!job || !job.from || job.from.width < 1) return undefined
+    if (!zooming.length) return undefined
+    const jobs = zoomRef.current
+    if (!jobs || !jobs.length) {
+      setZooming([])
+      return undefined
+    }
     zoomRef.current = null
-    const el = document.querySelector(`[data-widget-shell="${job.id}"]`)
-    if (!el) return undefined
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (reduce) return undefined
-    const to = el.getBoundingClientRect()
-    if (to.width < 1 || to.height < 1) return undefined
-    const sx = job.from.width / to.width
-    const sy = job.from.height / to.height
-    el.classList.add('is-zoom')
-    el.style.transition = 'none'
-    el.style.transformOrigin = '0 0'
-    el.style.transform = `translate(${job.from.left - to.left}px, ${job.from.top - to.top}px) scale(${sx}, ${sy})`
-    void el.offsetWidth
-    const raf1 = requestAnimationFrame(() => {
-      el.style.transition = ''
-      el.style.transform = ''
+    const anims = []
+    let pending = 0
+    const doneOne = () => {
+      pending -= 1
+      if (pending <= 0) setZooming([])
+    }
+    jobs.forEach((job) => {
+      const el = document.querySelector(`[data-widget-shell="${job.id}"]`)
+      if (!el) return
+      const anim = startZoom(el, job.from)
+      if (!anim) return
+      anims.push(anim)
+      pending += 1
+      const finish = () => {
+        if (anim._zoomDone) return
+        anim._zoomDone = true
+        doneOne()
+      }
+      anim.onfinish = finish
+      anim.oncancel = finish
     })
-    const done = (ev) => {
-      if (ev && ev.propertyName && ev.propertyName !== 'transform') return
-      el.classList.remove('is-zoom')
-      el.style.transform = ''
-      el.style.transformOrigin = ''
+    if (!pending) {
+      setZooming([])
+      return undefined
     }
-    el.addEventListener('transitionend', done)
-    const timer = setTimeout(done, 320)
     return () => {
-      cancelAnimationFrame(raf1)
-      clearTimeout(timer)
-      el.removeEventListener('transitionend', done)
+      anims.forEach((anim) => {
+        anim.onfinish = null
+        anim.oncancel = null
+        anim.cancel()
+      })
     }
-  }, [ui.max])
+  }, [ui.max, zooming])
 
   useEffect(() => {
     const root = scrollRef.current
@@ -422,6 +470,7 @@ export default function Desktop({
     if (placing && placing.id === w.id) cls.push(placing.ok ? 'is-placing is-dragging' : 'is-placing-bad is-dragging')
     if (fresh[w.id]) cls.push('is-enter')
     if (conceal === w.id) cls.push('is-conceal')
+    if (zooming.includes(w.id)) cls.push('is-zoom')
     return (
       <section key={w.id} className={cls.join(' ')} style={maximized ? undefined : rect} data-widget-shell={w.id}>
         <Chrome

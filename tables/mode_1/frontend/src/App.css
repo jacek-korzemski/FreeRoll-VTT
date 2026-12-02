@@ -8623,12 +8623,71 @@ label.ttrpg-btn-accent {
 }
 
 .narrative-card {
+  position: relative;
   gap: 0.75rem;
   align-items: stretch;
   padding: 0.75rem;
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: rgba(var(--color-panel-rgb), 0.8);
+}
+
+.narrative-card-grip {
+  position: absolute;
+  z-index: 3;
+  top: 0.4rem;
+  left: 0.4rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 4px;
+  background: rgba(12, 10, 18, 0.88);
+  color: var(--color-text-strong);
+  cursor: grab;
+  line-height: 0;
+}
+
+.narrative-card-grip:active {
+  cursor: grabbing;
+}
+
+.narrative-card-grip svg {
+  display: block;
+  fill: currentColor;
+  pointer-events: none;
+}
+
+.narrative-card.is-dragging,
+.narrative-filmstrip-item.is-dragging {
+  opacity: 0.4;
+}
+
+.narrative-card.drop-before,
+.narrative-filmstrip-item.drop-before {
+  box-shadow: inset 0 3px 0 var(--color-accent);
+}
+
+.narrative-card.drop-after,
+.narrative-filmstrip-item.drop-after {
+  box-shadow: inset 0 -3px 0 var(--color-accent);
+}
+
+.narrative-card.drop-x.drop-before,
+.narrative-filmstrip-item.drop-x.drop-before {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.narrative-card.drop-x.drop-after,
+.narrative-filmstrip-item.drop-x.drop-after {
+  box-shadow: inset -3px 0 0 var(--color-accent);
+}
+
+.narrative-card.is-drop-slot {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 
 .narrative-card--row {
@@ -8934,6 +8993,14 @@ label.ttrpg-btn-accent {
 
 .narrative-filmstrip-item.is-active {
   border-color: var(--color-accent);
+}
+
+.narrative-filmstrip-item.is-sortable {
+  cursor: grab;
+}
+
+.narrative-filmstrip-item.is-sortable:active {
+  cursor: grabbing;
 }
 
 .narrative-filmstrip-item.is-hidden {

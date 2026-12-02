@@ -4,26 +4,81 @@
 <meta charset="utf-8">
 <title>Map</title>
 <script type="application/json" id="vtt-manifest">
-{ "name": "Mapa", "size": [6, 5], "exports": ["bg", "cell", "tokens", "elements", "ping"], "accepts": ["map-asset"] }
+{ "name": "Mapa", "size": [6, 5], "exports": ["*"], "accepts": ["map-asset"] }
 </script>
 <style>
   html, body { height: 100%; }
-  body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-  #bar { display: flex; gap: 6px; padding: 8px 10px; border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.07); background: rgba(var(--panel-rgb), 0.55); flex-wrap: wrap; align-items: center; }
+  body { display: flex; flex-direction: column; padding: 0; overflow: hidden; position: relative; }
+  #bar {
+    display: flex; gap: 6px; padding: 8px 10px; flex-wrap: wrap; align-items: center; flex: none;
+    border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.07);
+    background: rgba(var(--panel-rgb), 0.55);
+  }
   #bar .edit { display: none; }
   body.can-edit #bar .edit { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
   #bar label { color: var(--dim); font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
   #bar input[type=number] { width: 58px; }
-  #view { flex: 1; overflow: auto; position: relative; background: rgba(var(--bg-deep-rgb), 0.85); }
+  .iconbar { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(0, 0, 0, 0.28); }
+  .iconbar button {
+    width: 30px; height: 30px; padding: 0; border-radius: 7px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .iconbar button.on {
+    color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.22);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.75);
+  }
+  #chip {
+    display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+    padding: 2px 4px 2px 8px; border-radius: 999px; font-size: 12px;
+    border: 1px solid rgba(var(--accent-rgb), 0.75);
+    background: rgba(var(--accent-rgb), 0.14);
+  }
+  #chip[hidden] { display: none; }
+  #chip .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+  #chip button {
+    width: 22px; height: 22px; padding: 0; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  #hint { color: var(--dim); font-size: 11px; flex: 1 1 180px; line-height: 1.3; }
+  #mapwrap { flex: 1; min-height: 0; position: relative; display: flex; }
+  #view {
+    flex: 1; min-width: 0; min-height: 0; overflow: auto; position: relative;
+    background: rgba(var(--bg-deep-rgb), 0.85);
+    cursor: grab; user-select: none; touch-action: none; overscroll-behavior: contain;
+    scrollbar-width: auto; scrollbar-color: rgba(var(--scrollbar-rgb), 0.55) transparent;
+  }
+  #view::-webkit-scrollbar { width: 12px; height: 12px; }
+  #view::-webkit-scrollbar-track { background: transparent; }
+  #view::-webkit-scrollbar-thumb {
+    background: rgba(var(--scrollbar-rgb), 0.45); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box;
+  }
+  #view::-webkit-scrollbar-thumb:hover { background: rgba(var(--scrollbar-rgb), 0.75); background-clip: padding-box; }
+  #view::-webkit-scrollbar-corner { background: transparent; }
+  #view.is-panning, body.space-pan #view { cursor: grabbing; }
+  body.space-pan #view:not(.is-panning) { cursor: grab; }
+  body.tool-place #view { cursor: copy; }
+  body.tool-erase-tokens #view, body.tool-erase-el #view, body.tool-ping #view { cursor: crosshair; }
+  body.tool-edit #view { cursor: default; }
+  body.has-tool:not(.can-edit):not(.space-pan) #view:not(.is-panning) { cursor: not-allowed; }
+  #view.is-hot { box-shadow: inset 0 0 0 2px var(--accent); }
+  #hot {
+    position: absolute; left: 8px; top: 8px; z-index: 4; pointer-events: none;
+    background: rgba(0, 0, 0, 0.72); color: #fff; border: 1px solid var(--accent);
+    border-radius: 6px; padding: 2px 8px; font-size: 12px; max-width: calc(100% - 24px);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #hot[hidden] { display: none; }
   #sizer { position: relative; }
-  #stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  #stage { position: absolute; left: 24px; top: 24px; transform-origin: 0 0; }
   #mapbg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; display: none; }
   #grid { position: absolute; inset: 0; pointer-events: none; }
   #pieces { position: absolute; inset: 0; }
   #ghost, #ping { position: absolute; pointer-events: none; z-index: 25; }
   .token, .map-el { position: absolute; transform: translate(-50%, -50%); touch-action: none; user-select: none; }
   .token { z-index: 10; cursor: default; }
-  body.can-edit .token.can-drag { cursor: grab; }
+  body.tool-idle .token.can-drag { cursor: grab; }
+  body.tool-place .token, body.tool-place .map-el { cursor: not-allowed; }
   .token.dragging { opacity: .85; z-index: 30; cursor: grabbing; }
   .token img.art { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; -webkit-user-drag: none; }
   .token-label { position: absolute; left: 50%; transform: translateX(-50%); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; line-height: 1.2; color: #fff; text-shadow: 0 1px 2px #000; pointer-events: none; }
@@ -34,7 +89,7 @@
   .token-ui, .token-edit, .token-confirm { position: absolute; left: 50%; transform: translateX(-50%); display: none; gap: 4px; z-index: 6; }
   .token:hover .token-ui, .token.open .token-ui, .token.editing .token-edit, .token.confirming .token-confirm { display: flex; }
   .token-ui { top: 2px; bottom: auto; }
-  .token-trash { position: absolute; left: 50%; top: auto; bottom: 2px; transform: translateX(-50%); display: none; z-index: 6; }
+  .token-trash { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); display: none; z-index: 6; }
   .token:hover .token-trash, .token.open .token-trash { display: block; }
   .token-edit { top: 50%; transform: translate(-50%, -50%); flex-direction: column; align-items: center; background: rgba(0,0,0,.55); padding: 4px; border-radius: 8px; }
   .token-confirm { top: 50%; transform: translate(-50%, -50%); flex-direction: column; align-items: center; background: rgba(0,0,0,.72); color: #fff; padding: 6px; border-radius: 8px; font-size: 12px; width: max-content; }
@@ -42,18 +97,18 @@
   .token button.danger { border-color: var(--danger); color: var(--danger); }
   .map-el { z-index: 2; pointer-events: none; transition: filter 0.15s, outline 0.15s; }
   .map-el img { display: block; width: auto; height: auto; max-width: none; pointer-events: none; -webkit-user-drag: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
-  body.tool-edit .map-el, body.tool-erase-el .map-el { pointer-events: auto; cursor: pointer; }
-  body.tool-edit .map-el img, body.tool-erase-el .map-el img { pointer-events: auto; cursor: pointer; }
-  body.tool-edit .map-el:hover {
-    filter: brightness(1.2);
-    outline: 3px solid var(--accent);
-    outline-offset: 2px;
-  }
+  body.tool-edit .map-el, body.tool-erase-el .map-el, body.tool-place .map-el { pointer-events: auto; }
+  body.tool-edit .map-el img, body.tool-erase-el .map-el img, body.tool-place .map-el img { pointer-events: auto; }
+  body.tool-edit .map-el { cursor: pointer; }
+  body.tool-edit .map-el:hover { filter: brightness(1.2); outline: 3px solid var(--accent); outline-offset: 2px; }
+  body.tool-erase-el .map-el { cursor: crosshair; }
+  body.tool-erase-el .map-el:hover { outline: 2px solid var(--danger); outline-offset: 2px; }
+  body.tool-ping .token, body.tool-ping .map-el { pointer-events: none; }
   .map-el.relocating { opacity: .35; }
   body.is-relocating #view { cursor: crosshair; }
-  body.is-relocating .map-el,
-  body.is-relocating .map-el img,
-  body.is-relocating .token { pointer-events: none; }
+  body.space-pan #view:not(.is-panning) { cursor: grab; }
+  #view.is-panning { cursor: grabbing; }
+  body.is-relocating .map-el, body.is-relocating .map-el img, body.is-relocating .token { pointer-events: none; }
   body.is-relocating .map-el:hover { outline: none; filter: none; }
   .map-el.menu-open { z-index: 28; filter: brightness(1.12); outline: none; }
   body.tool-edit .map-el.menu-open:hover { outline: none; }
@@ -98,7 +153,8 @@
     color: #fff; font-size: 22px; line-height: 1; pointer-events: none;
   }
   body.tool-erase-tokens .token { cursor: crosshair; }
-  body.tool-erase-tokens .token:hover .erase-mark { display: flex; }
+  body.tool-erase-tokens .token:hover .erase-mark,
+  body.tool-erase-el .map-el:hover .erase-mark { display: flex; }
   body.tool-erase-tokens .token:hover .token-ui,
   body.tool-erase-tokens .token:hover .token-trash,
   body.tool-erase-tokens .token.open .token-ui,
@@ -123,7 +179,10 @@
 </head>
 <body>
 <div id="bar">
-  <span class="edit">
+  <span class="edit iconbar" id="quick"></span>
+  <span id="chip" hidden></span>
+  <span id="hint"></span>
+  <span class="edit" id="scene">
     <button id="bg" type="button">Background</button>
     <button id="addToken" type="button">+ Token</button>
     <label><input type="checkbox" id="showGrid" checked> <span id="gridLabel">grid</span></label>
@@ -133,18 +192,21 @@
   <button id="zout" type="button" title="Zoom out">&minus;</button>
   <span id="info" style="color:var(--dim);font-size:12px"></span>
 </div>
-<div id="view"><div id="sizer"><div id="stage">
-  <img id="mapbg" alt="">
-  <div id="grid"></div>
-  <div id="pieces"></div>
-  <div id="ghost" hidden></div>
-  <div id="ping" hidden>
-    <span class="ping-dot"></span>
-    <span class="ping-ring"></span>
-    <span class="ping-ring d2"></span>
-    <span class="ping-ring d3"></span>
-  </div>
-</div></div></div>
+<div id="mapwrap">
+  <div id="view"><div id="sizer"><div id="stage">
+    <img id="mapbg" alt="">
+    <div id="grid"></div>
+    <div id="pieces"></div>
+    <div id="ghost" hidden></div>
+    <div id="ping" hidden>
+      <span class="ping-dot"></span>
+      <span class="ping-ring"></span>
+      <span class="ping-ring d2"></span>
+      <span class="ping-ring d3"></span>
+    </div>
+  </div></div></div>
+  <div id="hot" hidden></div>
+</div>
 <div id="note" hidden>
   <strong id="noteHead">Note</strong>
   <input id="note-title" type="text" maxlength="80">
@@ -154,22 +216,64 @@
     <button id="note-save" type="button">Save</button>
   </div>
 </div>
-
 <script>
 (function () {
   var STR = {
     pl: {
       background: 'Tło', addToken: '+ Token', grid: 'siatka', cell: 'kratka', bgFail: 'Nie udało się wczytać tła',
-      note: 'Notatka', save: 'Zapisz', close: 'Zamknij', duplicate: 'Duplikuj', remove: 'Usuń', edit: 'Edytuj',
-      upper: 'Nazwa u góry', lower: 'Nazwa u dołu', deleteAsk: 'Usunąć token?', yes: 'Tak', no: 'Nie',
-      move: 'Przesuń', rotCw: 'Obróć w prawo', rotCcw: 'Obróć w lewo', grow: 'Powiększ', shrink: 'Pomniejsz', delEl: 'Usuń element'
+      note: 'Notatka', save: 'Zapisz', close: 'Zamknij', upper: 'Nazwa u góry', lower: 'Nazwa u dołu',
+      deleteAsk: 'Usunąć token?', yes: 'Tak', no: 'Nie',
+      move: 'Przesuń', rotCw: 'Obróć w prawo', rotCcw: 'Obróć w lewo', grow: 'Powiększ', shrink: 'Pomniejsz', delEl: 'Usuń element',
+      select: 'Zaznacz i przesuwaj', eraseTokens: 'Gumka tokenów', eraseElements: 'Gumka elementów',
+      editElements: 'Edycja elementów', ping: 'Ping', placeElement: 'Element mapy', placeToken: 'Token', drop: 'Odłóż',
+      hintIdle: 'LPM: przesuń mapę · na tokenie: przenieś',
+      hintPlace: 'LPM: postaw · PPM / Esc: odłóż · Spacja: przesuń',
+      hintErase: 'LPM: usuń · PPM / Esc: odłóż · Spacja: przesuń',
+      hintEdit: 'LPM: menu elementu · PPM / Esc: odłóż · Spacja: przesuń',
+      hintPing: 'LPM: ping · PPM / Esc: odłóż · Spacja: przesuń',
+      hintLocked: 'Mapa jest zablokowana — narzędzie nie zadziała',
+      migrateFail: 'Nie udało się przenieść starych tokenów. Odśwież stół.'
     },
     en: {
       background: 'Background', addToken: '+ Token', grid: 'grid', cell: 'cell', bgFail: 'Background failed to load',
-      note: 'Note', save: 'Save', close: 'Close', duplicate: 'Duplicate', remove: 'Delete', edit: 'Edit',
-      upper: 'Name above', lower: 'Name below', deleteAsk: 'Delete this token?', yes: 'Yes', no: 'No',
-      move: 'Move', rotCw: 'Rotate clockwise', rotCcw: 'Rotate counter-clockwise', grow: 'Grow', shrink: 'Shrink', delEl: 'Delete element'
+      note: 'Note', save: 'Save', close: 'Close', upper: 'Name above', lower: 'Name below',
+      deleteAsk: 'Delete this token?', yes: 'Yes', no: 'No',
+      move: 'Move', rotCw: 'Rotate clockwise', rotCcw: 'Rotate counter-clockwise', grow: 'Grow', shrink: 'Shrink', delEl: 'Delete element',
+      select: 'Select and pan', eraseTokens: 'Erase tokens', eraseElements: 'Erase map elements',
+      editElements: 'Edit map elements', ping: 'Ping', placeElement: 'Map element', placeToken: 'Token', drop: 'Put away',
+      hintIdle: 'Left drag: pan · on a token: move it',
+      hintPlace: 'Left click: place · right click / Esc: put away · Space: pan',
+      hintErase: 'Left click: delete · right click / Esc: put away · Space: pan',
+      hintEdit: 'Left click: element menu · right click / Esc: put away · Space: pan',
+      hintPing: 'Left click: ping · right click / Esc: put away · Space: pan',
+      hintLocked: 'This map is locked, so the tool will not apply',
+      migrateFail: 'Could not move the old tokens. Reload the table.'
     }
+  };
+  var QUICK = [
+    { id: '', icon: 'select', key: 'select' },
+    { id: 'erase-token', icon: 'eraseToken', key: 'eraseTokens' },
+    { id: 'erase-element', icon: 'eraseElement', key: 'eraseElements' },
+    { id: 'edit-element', icon: 'edit', key: 'editElements' },
+    { id: 'ping', icon: 'ping', key: 'ping' }
+  ];
+  var ICONS = {
+    select: '<path d="M5 3.25 18.4 12.8l-5.3 1.15 2.35 5-2.1 1-2.35-5.05-3.9 4.1L5 3.25Z" fill="currentColor" stroke="none"/>',
+    eraseToken: '<circle cx="9.6" cy="10.7" r="6.4"/><circle cx="9.6" cy="8.3" r="1.5"/><path d="M6.5 13.5c.5-1.5 1.5-2.2 3.1-2.2s2.6.7 3.1 2.2"/><path d="m15.7 15.8 4.8 4.8m0-4.8-4.8 4.8"/>',
+    eraseElement: '<path d="m5.6 14.1 8.1-8.1a2 2 0 0 1 2.8 0l2.5 2.5a2 2 0 0 1 0 2.8l-8.1 8.1H7.2l-1.8-1.8a2.5 2.5 0 0 1 .2-3.5Z"/><path d="m9.4 10.3 6.3 6.3M8 21h11.5"/>',
+    edit: '<path d="M4.2 5h10.3v13.8H4.2z"/><path d="M6.8 8.2h4.7M6.8 11.2h3.1"/><path d="m13.1 15.8 5.45-5.45a1.7 1.7 0 0 1 2.4 2.4l-5.45 5.45-3.4 1z"/><path d="m17.2 11.7 2.4 2.4"/>',
+    ping: '<circle cx="12" cy="12" r="6.25"/><circle cx="12" cy="12" r="2.3"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2"/><circle cx="12" cy="12" r="0.7" fill="currentColor" stroke="none"/>',
+    element: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 15l4.5-3.5 2.5 2 3-2.2L20 16"/>',
+    token: '<circle cx="12" cy="8" r="3.2"/><path d="M6.5 19.5c1.2-2.8 3.1-4.2 5.5-4.2s4.3 1.4 5.5 4.2"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>'
+  };
+  var TOOL_KEY = {
+    'place-element': 'placeElement', 'place-token': 'placeToken', 'erase-token': 'eraseTokens',
+    'erase-element': 'eraseElements', 'edit-element': 'editElements', 'ping': 'ping'
+  };
+  var TOOL_ICON = {
+    'place-element': 'element', 'place-token': 'token', 'erase-token': 'eraseToken',
+    'erase-element': 'eraseElement', 'edit-element': 'edit', 'ping': 'ping'
   };
   var RING = [
     { id: 'rotateCw', angle: -54, icon: '\u21BB', key: 'rotCw' },
@@ -178,6 +282,7 @@
     { id: 'shrink', angle: 162, icon: '\u2212', key: 'shrink' },
     { id: 'rotateCcw', angle: 234, icon: '\u21BA', key: 'rotCcw' }
   ];
+  var PAD = 24;
 
   var view = document.getElementById('view');
   var stage = document.getElementById('stage');
@@ -191,10 +296,14 @@
   var bgSize = { w: 0, h: 0, src: '' };
   var bgFailed = false;
   var lastSize = { w: 1536, h: 1024 };
-  var dragging = null;
+  var nodes = {};
+  var pointerMode = 'idle';
+  var drag = null;
+  var pan = null;
+  var spaceDown = false;
+  var hover = false;
   var pointer = null;
   var dragHover = null;
-  var bound = {};
   var nat = {};
   var natPending = {};
   var editing = null;
@@ -205,20 +314,38 @@
   var noteFor = null;
   var pingTimer = 0;
   var pingSeen = 0;
+  var migrating = false;
+  var migrateAttempts = 0;
+  var migrateFailed = false;
 
   function tr(key) {
     var lang = (VTT.lang === 'pl') ? 'pl' : 'en';
     return (STR[lang] && STR[lang][key]) || STR.en[key] || key;
   }
+  function icon(name, size) {
+    var s = size || 16;
+    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  }
   function isGm() { return !!(VTT.me && VTT.me.role === 'gm'); }
   function cell() { return Math.max(16, parseInt(VTT.state.get('cell', 64), 10) || 64); }
-  function tokens() { var t = VTT.state.get('tokens', []); return Array.isArray(t) ? t : []; }
-  function elements() { var t = VTT.state.get('elements', []); return Array.isArray(t) ? t : []; }
-  function notesMap() {
-    var n = VTT.state.get('gm:notes', {});
-    return n && typeof n === 'object' && !Array.isArray(n) ? n : {};
+  function rawTool() { return VTT.tool.get() || null; }
+  function piecesLegacy() {
+    var all = VTT.state.all();
+    return ('tokens' in all) || ('elements' in all);
+  }
+  function canMutate() { return !!VTT.canEdit && !piecesLegacy(); }
+  function toolId() {
+    if (!canMutate()) return '';
+    var t = rawTool();
+    return t && t.id ? t.id : '';
+  }
+  function shownToolId() {
+    if (!VTT.canEdit) return '';
+    var t = rawTool();
+    return t && t.id ? t.id : '';
   }
   function newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function usableId(id) { return typeof id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(id); }
   function clampScale(v) {
     var n = Math.min(3, Math.max(0.2, Number(v) || 1));
     return Math.round(n * 10000) / 10000;
@@ -226,6 +353,140 @@
   function normRot(v) {
     var n = ((Number(v) || 0) % 360 + 360) % 360;
     return Math.round(n * 10000) / 10000;
+  }
+  function typingTarget(e) {
+    var t = e.target;
+    if (!t || !t.tagName) return false;
+    return t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable;
+  }
+
+  function collect(prefix) {
+    var all = VTT.state.all();
+    var out = [];
+    Object.keys(all).forEach(function (k) {
+      if (k.indexOf(prefix) !== 0) return;
+      var v = all[k];
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return;
+      if (!v.id) v.id = k.slice(prefix.length);
+      out.push(v);
+    });
+    out.sort(function (a, b) { return (Number(a.n) || 0) - (Number(b.n) || 0); });
+    return out;
+  }
+  function mergeLegacy(prefix, legacyKey) {
+    var keyed = collect(prefix);
+    var legacy = VTT.state.get(legacyKey, null);
+    if (!Array.isArray(legacy) || !legacy.length) return keyed;
+    if (!keyed.length) return legacy;
+    var seen = {};
+    keyed.forEach(function (o) { if (o && o.id) seen[o.id] = 1; });
+    var extra = [];
+    legacy.forEach(function (o) { if (o && o.id && !seen[o.id]) extra.push(o); });
+    return keyed.concat(extra);
+  }
+  function tokens() { return mergeLegacy('tok.', 'tokens'); }
+  function elements() { return mergeLegacy('el.', 'elements'); }
+  function byId(list, id) {
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
+    return null;
+  }
+  function tokenById(id) { return byId(tokens(), id); }
+  function elementById(id) { return byId(elements(), id); }
+  function tokenAt(x, y, ignoreId) {
+    return tokens().some(function (t) { return t && t.id !== ignoreId && t.x === x && t.y === y; });
+  }
+  function elementAt(x, y, ignoreId) {
+    return elements().some(function (e) { return e && e.id !== ignoreId && e.x === x && e.y === y; });
+  }
+  function nextN(list) {
+    var max = 0;
+    list.forEach(function (o) { if (o && Number(o.n) > max) max = Number(o.n); });
+    return max + 1;
+  }
+  function noteOf(id) {
+    var n = VTT.state.get('gm:note.' + id, null);
+    if (n && typeof n === 'object' && !Array.isArray(n)) return n;
+    var map = VTT.state.get('gm:notes', null);
+    if (map && typeof map === 'object' && !Array.isArray(map) && map[id]) return map[id];
+    return { title: '', text: '' };
+  }
+
+  function buildMigrateJob() {
+    var all = VTT.state.all();
+    var unset = [];
+    var expect = {};
+    var set = {};
+    var n;
+    if ('tokens' in all) {
+      unset.push('tokens');
+      expect.tokens = all.tokens;
+      n = 1;
+      if (Array.isArray(all.tokens)) {
+        all.tokens.forEach(function (t) {
+          if (!t || !usableId(t.id) || !t.src) return;
+          var key = 'tok.' + t.id;
+          if (key in all || key in set) return;
+          set[key] = {
+            id: t.id, src: String(t.src), x: t.x | 0, y: t.y | 0, size: clampScale(t.size || 1),
+            upperLabel: String(t.upperLabel || '').slice(0, 40), lowerLabel: String(t.lowerLabel || '').slice(0, 40), n: n++
+          };
+        });
+      }
+    }
+    if ('elements' in all) {
+      unset.push('elements');
+      expect.elements = all.elements;
+      n = 1;
+      if (Array.isArray(all.elements)) {
+        all.elements.forEach(function (el) {
+          if (!el || !usableId(el.id) || !el.src) return;
+          var key = 'el.' + el.id;
+          if (key in all || key in set) return;
+          set[key] = {
+            id: el.id, src: String(el.src), x: el.x | 0, y: el.y | 0,
+            scale: clampScale(el.scale || 1), rotation: normRot(el.rotation || 0), n: n++
+          };
+        });
+      }
+    }
+    if (isGm() && ('gm:notes' in all)) {
+      unset.push('gm:notes');
+      expect['gm:notes'] = all['gm:notes'];
+      var notes = all['gm:notes'];
+      if (notes && typeof notes === 'object' && !Array.isArray(notes)) {
+        Object.keys(notes).forEach(function (id) {
+          if (!usableId(id)) return;
+          var key = 'gm:note.' + id;
+          if (key in all || key in set) return;
+          var note = notes[id] || {};
+          set[key] = { title: String(note.title || '').slice(0, 80), text: String(note.text || '').slice(0, 8000) };
+        });
+      }
+    }
+    if (!unset.length) return null;
+    var job = { unset: unset, expect: expect };
+    if (Object.keys(set).length) job.set = set;
+    return job;
+  }
+  function migrateLegacy() {
+    if (!VTT.canEdit || migrating) return;
+    var job = buildMigrateJob();
+    if (!job) { migrateAttempts = 0; migrateFailed = false; return; }
+    if (migrateAttempts >= 3) return;
+    migrating = true;
+    migrateAttempts++;
+    VTT.state.commit(job).then(function () {
+      migrating = false;
+      migrateAttempts = 0;
+      migrateFailed = false;
+      render();
+    }, function (err) {
+      migrating = false;
+      console.warn('[map] migracja', err);
+      migrateFailed = migrateAttempts >= 3;
+      render();
+      if (migrateAttempts < 3) migrateLegacy();
+    });
   }
 
   function stageSize() {
@@ -242,14 +503,6 @@
     });
     return { w: w, h: h };
   }
-
-  function occupied(x, y, ignoreId) {
-    var hit = false;
-    tokens().forEach(function (t) { if (t.id !== ignoreId && t.x === x && t.y === y) hit = true; });
-    elements().forEach(function (e) { if (e.id !== ignoreId && e.x === x && e.y === y) hit = true; });
-    return hit;
-  }
-
   function cellFromPoint(x, y) {
     var rect = stage.getBoundingClientRect();
     var sx = (x - rect.left) / zoom;
@@ -258,24 +511,10 @@
     var c = cell();
     return { x: Math.floor(sx / c), y: Math.floor(sy / c) };
   }
-
-  function activeBoard() {
-    var best = null;
-    Object.keys(bound).forEach(function (alias) {
-      var row = bound[alias];
-      if (!best || (row.rev || 0) >= (best.rev || 0)) best = row;
-    });
-    return best || { tool: '', selected: null, rev: 0 };
+  function onScrollbar(e) {
+    var rect = view.getBoundingClientRect();
+    return (e.clientX - rect.left) > view.clientWidth + 1 || (e.clientY - rect.top) > view.clientHeight + 1;
   }
-
-  function canDragTokens(board) {
-    if (!VTT.canEdit || editing || confirming) return false;
-    if (!board || !board.tool) return true;
-    if (board.tool === 'erase-tokens' || board.tool === 'erase-elements' || board.tool === 'edit-elements' || board.tool === 'ping') return false;
-    if ((board.tool === 'map' || board.tool === 'token') && board.selected && board.selected.src) return false;
-    return true;
-  }
-
   function needNat(src) {
     if (!src || nat[src]) return nat[src] || null;
     if (natPending[src]) return null;
@@ -322,25 +561,23 @@
     img.src = VTT.assets.url(src);
   }
 
-  function placePiece(type, src, pos, extra) {
-    if (!pos || !src) return false;
-    var ignore = extra && extra.ignoreId;
-    if (occupied(pos.x, pos.y, ignore)) return false;
+  function placePiece(type, src, pos) {
+    if (!canMutate() || !pos || !src) return false;
     if (type === 'token') {
-      var token = {
-        id: newId('t'), src: src, x: pos.x, y: pos.y, size: 1,
-        upperLabel: '', lowerLabel: ''
-      };
-      VTT.state.set('tokens', tokens().concat([token]));
+      if (tokenAt(pos.x, pos.y, null)) return false;
+      var id = newId('t');
+      VTT.state.set('tok.' + id, {
+        id: id, src: src, x: pos.x, y: pos.y, size: 1, upperLabel: '', lowerLabel: '', n: nextN(tokens())
+      });
       return true;
     }
-    var el = { id: newId('e'), src: src, x: pos.x, y: pos.y, scale: 1, rotation: 0 };
-    if (extra && extra.scale) el.scale = extra.scale;
-    if (extra && extra.rotation) el.rotation = extra.rotation;
-    VTT.state.set('elements', elements().concat([el]));
+    if (elementAt(pos.x, pos.y, null)) return false;
+    var eid = newId('e');
+    VTT.state.set('el.' + eid, {
+      id: eid, src: src, x: pos.x, y: pos.y, scale: 1, rotation: 0, n: nextN(elements())
+    });
     return true;
   }
-
   function nearestFree(x, y) {
     var c = cell();
     var maxX = Math.max(0, Math.floor(lastSize.w / c) - 1);
@@ -352,69 +589,58 @@
           if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
           nx = x + dx; ny = y + dy;
           if (nx < 0 || ny < 0 || nx > maxX || ny > maxY) continue;
-          if (!occupied(nx, ny, null)) return { x: nx, y: ny };
+          if (!tokenAt(nx, ny, null)) return { x: nx, y: ny };
         }
       }
     }
     return null;
   }
-
   function removeToken(id) {
-    var set = { tokens: tokens().filter(function (t) { return t.id !== id; }) };
-    if (isGm()) {
-      var notes = notesMap();
-      if (notes[id]) {
-        delete notes[id];
-        set['gm:notes'] = notes;
-      }
-    }
     if (editing && editing.id === id) editing = null;
     if (confirming === id) confirming = null;
     if (noteFor === id) closeNote();
-    VTT.state.set(set);
+    var keys = ['tok.' + id];
+    if (isGm() && VTT.state.get('gm:note.' + id, undefined) !== undefined) keys.push('gm:note.' + id);
+    VTT.state.unset(keys);
   }
-
   function duplicateToken(t) {
     var spot = nearestFree(t.x, t.y);
-    if (!spot) return;
+    if (!spot || !canMutate()) return;
     var id = newId('t');
-    var copy = {
+    var set = {};
+    set['tok.' + id] = {
       id: id, src: t.src, x: spot.x, y: spot.y, size: t.size || 1,
-      upperLabel: t.upperLabel || '', lowerLabel: t.lowerLabel || ''
+      upperLabel: t.upperLabel || '', lowerLabel: t.lowerLabel || '', n: nextN(tokens())
     };
-    var set = { tokens: tokens().concat([copy]) };
     if (isGm()) {
-      var notes = notesMap();
-      if (notes[t.id]) notes[id] = { title: notes[t.id].title || '', text: notes[t.id].text || '' };
-      set['gm:notes'] = notes;
+      var note = noteOf(t.id);
+      if (note.title || note.text) set['gm:note.' + id] = { title: note.title || '', text: note.text || '' };
     }
     VTT.state.set(set);
   }
-
   function patchElement(id, patch) {
-    VTT.state.set('elements', elements().map(function (e) {
-      return e.id === id ? Object.assign({}, e, patch) : e;
-    }));
+    var cur = elementById(id);
+    if (!cur || !canMutate()) return;
+    VTT.state.set('el.' + id, Object.assign({}, cur, patch));
   }
-
   function removeElement(id) {
     if (menuFor === id) menuFor = null;
     if (relocating && relocating.id === id) relocating = null;
-    VTT.state.set('elements', elements().filter(function (e) { return e.id !== id; }));
+    VTT.state.unset('el.' + id);
   }
-
   function commitRelocate(pos) {
-    if (!relocating) return;
-    if (!pos || occupied(pos.x, pos.y, relocating.id)) return;
+    if (!relocating || !pos || !canMutate()) return;
+    if (elementAt(pos.x, pos.y, relocating.id)) return;
     var id = relocating.id;
+    var cur = elementById(id);
     relocating = null;
     menuFor = null;
-    patchElement(id, { x: pos.x, y: pos.y });
+    if (!cur) { render(); return; }
+    VTT.state.set('el.' + id, Object.assign({}, cur, { x: pos.x, y: pos.y }));
   }
-
   function openNote(token) {
     noteFor = token.id;
-    var n = notesMap()[token.id] || { title: '', text: '' };
+    var n = noteOf(token.id);
     document.getElementById('note-title').value = n.title || '';
     document.getElementById('note-text').value = n.text || '';
     document.getElementById('noteHead').textContent = tr('note');
@@ -425,174 +651,194 @@
     document.getElementById('note').hidden = true;
   }
   function saveNote() {
-    if (!noteFor || !isGm()) return;
-    var notes = notesMap();
+    if (!noteFor || !isGm() || !canMutate()) return;
     var title = document.getElementById('note-title').value.slice(0, 80);
     var text = document.getElementById('note-text').value.slice(0, 8000);
-    if (!title && !text) delete notes[noteFor];
-    else notes[noteFor] = { title: title, text: text };
-    VTT.state.set('gm:notes', notes);
+    if (!title && !text) VTT.state.unset('gm:note.' + noteFor);
+    else VTT.state.set('gm:note.' + noteFor, { title: title, text: text });
     closeNote();
   }
-
   function btn(label, className, onClick) {
     var b = document.createElement('button');
     b.type = 'button';
     b.title = label;
-    b.textContent = className === 'icon' ? label : label;
-    if (className && className !== 'icon') b.className = className;
+    b.textContent = label;
+    if (className) b.className = className;
     b.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); });
     b.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); onClick(); });
     return b;
   }
 
-  function paintToken(t, c, board) {
-    var el = document.createElement('div');
-    el.className = 'token';
-    el.setAttribute('data-id', t.id);
-    var size = (editing && editing.id === t.id ? editing.size : (t.size || 1)) * c;
-    el.style.left = (t.x + 0.5) * c + 'px';
-    el.style.top = (t.y + 0.5) * c + 'px';
+  function tokenSig(t) {
+    return [
+      t.src || '', t.upperLabel || '', t.lowerLabel || '',
+      editing && editing.id === t.id ? 'ed' : '',
+      confirming === t.id ? 'cf' : '',
+      relocating ? 1 : 0,
+      shownToolId(), VTT.canEdit ? 1 : 0, isGm() ? 1 : 0
+    ].join('\n');
+  }
+  function paintToken(t, c) {
+    var el = nodes[t.id];
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'token';
+      el.setAttribute('data-id', t.id);
+      el.addEventListener('pointerenter', function () { el.classList.add('open'); });
+      el.addEventListener('pointerleave', function () { el.classList.remove('open'); });
+      nodes[t.id] = el;
+    }
+    var size = ((editing && editing.id === t.id) ? editing.size : (t.size || 1)) * c;
+    if (!(drag && drag.id === t.id)) {
+      el.style.left = (t.x + 0.5) * c + 'px';
+      el.style.top = (t.y + 0.5) * c + 'px';
+    }
     el.style.width = size + 'px';
     el.style.height = size + 'px';
-    if (canDragTokens(board)) el.classList.add('can-drag');
-    if (editing && editing.id === t.id) el.classList.add('editing');
-    if (confirming === t.id) el.classList.add('confirming');
-
+    el.classList.toggle('can-drag', shownToolId() === '' && canMutate() && !(editing && editing.id === t.id) && confirming !== t.id);
+    el.classList.toggle('editing', !!(editing && editing.id === t.id));
+    el.classList.toggle('confirming', confirming === t.id);
+    var sig = tokenSig(t);
+    if (el.dataset.sig !== sig) {
+      el.dataset.sig = sig;
+      buildTokenChrome(el, t);
+    }
+  }
+  function buildTokenChrome(el, t) {
+    el.innerHTML = '';
     var upper = (editing && editing.id === t.id) ? editing.upper : (t.upperLabel || '');
     var lower = (editing && editing.id === t.id) ? editing.lower : (t.lowerLabel || '');
-    if (upper || (editing && editing.id === t.id)) {
-      var up = document.createElement('div');
-      up.className = 'token-label upper';
-      if (editing && editing.id === t.id) {
-        var iu = document.createElement('input');
-        iu.value = upper;
-        iu.placeholder = tr('upper');
-        iu.maxLength = 40;
-        iu.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-        iu.addEventListener('input', function () { editing.upper = iu.value; });
-        up.appendChild(iu);
-      } else {
-        up.textContent = upper;
-      }
-      el.appendChild(up);
-    }
-    if (lower || (editing && editing.id === t.id)) {
-      var lo = document.createElement('div');
-      lo.className = 'token-label lower';
-      if (editing && editing.id === t.id) {
-        var il = document.createElement('input');
-        il.value = lower;
-        il.placeholder = tr('lower');
-        il.maxLength = 40;
-        il.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
-        il.addEventListener('input', function () { editing.lower = il.value; });
-        lo.appendChild(il);
-      } else {
-        lo.textContent = lower;
-      }
-      el.appendChild(lo);
-    }
-
+    if (upper || (editing && editing.id === t.id)) el.appendChild(labelNode('upper', upper, 'upper'));
+    if (lower || (editing && editing.id === t.id)) el.appendChild(labelNode('lower', lower, 'lower'));
     var img = document.createElement('img');
     img.className = 'art';
     img.alt = '';
     img.draggable = false;
     img.src = VTT.assets.url(t.src);
     el.appendChild(img);
-
-    if (board.tool === 'erase-tokens' && VTT.canEdit) {
+    var tool = shownToolId();
+    if (tool === 'erase-token') {
       var mark = document.createElement('div');
       mark.className = 'erase-mark';
-      mark.textContent = '\u274C';
+      mark.textContent = '\u2715';
       el.appendChild(mark);
-    } else if (VTT.canEdit && !relocating && !(editing && editing.id === t.id) && confirming !== t.id) {
-      var ui = document.createElement('div');
-      ui.className = 'token-ui';
-      ui.appendChild(btn('\u2699', 'icon', function () {
-        editing = { id: t.id, size: t.size || 1, upper: t.upperLabel || '', lower: t.lowerLabel || '' };
-        confirming = null;
-        render();
-      }));
-      if (isGm()) {
-        ui.appendChild(btn('\uD83D\uDCCB', 'icon', function () { openNote(t); }));
-        ui.appendChild(btn('+', 'icon', function () { duplicateToken(t); }));
-      }
-      el.appendChild(ui);
-      var trash = btn('\u2715', 'danger', function () { confirming = t.id; editing = null; render(); });
-      trash.style.position = 'absolute';
-      trash.style.left = '50%';
-      trash.style.top = 'calc(100% + 4px)';
-      trash.style.transform = 'translateX(-50%)';
-      trash.className = 'token-trash danger';
-      el.appendChild(trash);
-      el.addEventListener('pointerenter', function () { el.classList.add('open'); });
-      el.addEventListener('pointerleave', function () { el.classList.remove('open'); });
+      return;
     }
-
-    if (editing && editing.id === t.id) {
-      var edit = document.createElement('div');
-      edit.className = 'token-edit';
-      var row = document.createElement('div');
-      row.style.display = 'flex';
-      row.style.gap = '4px';
-      row.appendChild(btn('\u2212', '', function () { editing.size = clampScale(editing.size * 0.8); render(); }));
-      row.appendChild(btn('+', '', function () { editing.size = clampScale(editing.size * 1.2); render(); }));
-      edit.appendChild(row);
-      var row2 = document.createElement('div');
-      row2.style.display = 'flex';
-      row2.style.gap = '4px';
-      row2.appendChild(btn('\u2713', '', function () {
-        var id = editing.id;
-        var size = clampScale(editing.size);
-        var upperLabel = editing.upper.slice(0, 40);
-        var lowerLabel = editing.lower.slice(0, 40);
-        editing = null;
-        VTT.state.set('tokens', tokens().map(function (x) {
-          return x.id === id ? Object.assign({}, x, { size: size, upperLabel: upperLabel, lowerLabel: lowerLabel }) : x;
-        }));
-      }));
-      row2.appendChild(btn('\u2715', '', function () { editing = null; render(); }));
-      edit.appendChild(row2);
-      el.appendChild(edit);
+    if (!VTT.canEdit || relocating || (editing && editing.id === t.id) || confirming === t.id || tool) {
+      if (editing && editing.id === t.id) el.appendChild(editBox(t));
+      if (confirming === t.id) el.appendChild(confirmBox(t));
+      return;
     }
-
-    if (confirming === t.id) {
-      var ask = document.createElement('div');
-      ask.className = 'token-confirm';
-      var q = document.createElement('div');
-      q.textContent = tr('deleteAsk');
-      ask.appendChild(q);
-      var row3 = document.createElement('div');
-      row3.style.display = 'flex';
-      row3.style.gap = '4px';
-      row3.appendChild(btn(tr('yes'), 'danger', function () { removeToken(t.id); }));
-      row3.appendChild(btn(tr('no'), '', function () { confirming = null; render(); }));
-      ask.appendChild(row3);
-      el.appendChild(ask);
+    var ui = document.createElement('div');
+    ui.className = 'token-ui';
+    ui.appendChild(btn('\u2699', '', function () {
+      editing = { id: t.id, size: t.size || 1, upper: t.upperLabel || '', lower: t.lowerLabel || '' };
+      confirming = null;
+      render();
+    }));
+    if (isGm()) {
+      ui.appendChild(btn('\uD83D\uDCCB', '', function () { openNote(t); }));
+      ui.appendChild(btn('+', '', function () { duplicateToken(t); }));
     }
-
-    el.addEventListener('pointerdown', function (e) { onTokenDown(e, t); });
-    pieces.appendChild(el);
+    el.appendChild(ui);
+    var trash = btn('\u2715', 'danger token-trash', function () { confirming = t.id; editing = null; render(); });
+    el.appendChild(trash);
+  }
+  function labelNode(kind, value, field) {
+    var box = document.createElement('div');
+    box.className = 'token-label ' + kind;
+    if (editing && field) {
+      var input = document.createElement('input');
+      input.value = value;
+      input.placeholder = tr(field);
+      input.maxLength = 40;
+      input.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      input.addEventListener('input', function () { editing[field] = input.value; });
+      box.appendChild(input);
+    } else box.textContent = value;
+    return box;
+  }
+  function editBox(t) {
+    var edit = document.createElement('div');
+    edit.className = 'token-edit';
+    var row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.gap = '4px';
+    row.appendChild(btn('\u2212', '', function () { editing.size = clampScale(editing.size * 0.8); render(); }));
+    row.appendChild(btn('+', '', function () { editing.size = clampScale(editing.size * 1.2); render(); }));
+    edit.appendChild(row);
+    var row2 = document.createElement('div');
+    row2.style.display = 'flex';
+    row2.style.gap = '4px';
+    row2.appendChild(btn('\u2713', '', function () {
+      var id = editing.id;
+      var size = clampScale(editing.size);
+      var upperLabel = editing.upper.slice(0, 40);
+      var lowerLabel = editing.lower.slice(0, 40);
+      var cur = tokenById(id);
+      editing = null;
+      if (!cur || !canMutate()) { render(); return; }
+      VTT.state.set('tok.' + id, Object.assign({}, cur, { size: size, upperLabel: upperLabel, lowerLabel: lowerLabel }));
+    }));
+    row2.appendChild(btn('\u2715', '', function () { editing = null; render(); }));
+    edit.appendChild(row2);
+    return edit;
+  }
+  function confirmBox(t) {
+    var ask = document.createElement('div');
+    ask.className = 'token-confirm';
+    var q = document.createElement('div');
+    q.textContent = tr('deleteAsk');
+    ask.appendChild(q);
+    var row = document.createElement('div');
+    row.style.display = 'flex';
+    row.style.gap = '4px';
+    row.appendChild(btn(tr('yes'), 'danger', function () { removeToken(t.id); }));
+    row.appendChild(btn(tr('no'), '', function () { confirming = null; render(); }));
+    ask.appendChild(row);
+    return ask;
   }
 
-  function paintElement(e, c, board) {
-    var el = document.createElement('div');
-    el.className = 'map-el';
+  function elementSig(e) {
+    return [e.src || '', menuFor === e.id ? 'm' : '', relocating && relocating.id === e.id ? 'r' : '', shownToolId()].join('\n');
+  }
+  function paintElement(e, c) {
+    var el = nodes[e.id];
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'map-el';
+      el.setAttribute('data-id', e.id);
+      nodes[e.id] = el;
+    }
     el.style.left = (e.x + 0.5) * c + 'px';
     el.style.top = (e.y + 0.5) * c + 'px';
-    if (relocating && relocating.id === e.id) el.classList.add('relocating');
-    if (menuFor === e.id) el.classList.add('menu-open');
+    el.classList.toggle('relocating', !!(relocating && relocating.id === e.id));
+    el.classList.toggle('menu-open', menuFor === e.id);
+    var sig = elementSig(e);
+    if (el.dataset.sig !== sig) {
+      el.dataset.sig = sig;
+      buildElementChrome(el, e);
+    }
+    var img = el.querySelector('img');
+    if (img) {
+      var scale = Number(e.scale || 1) || 1;
+      var rot = Number(e.rotation || 0) || 0;
+      img.style.transform = (scale !== 1 || rot !== 0) ? ('rotate(' + rot + 'deg) scale(' + scale + ')') : '';
+    }
+  }
+  function buildElementChrome(el, e) {
+    el.innerHTML = '';
     var img = document.createElement('img');
     img.alt = '';
     img.draggable = false;
     img.src = VTT.assets.url(e.src);
-    var scale = Number(e.scale || 1) || 1;
-    var rot = Number(e.rotation || 0) || 0;
-    if (scale !== 1 || rot !== 0) img.style.transform = 'rotate(' + rot + 'deg) scale(' + scale + ')';
     el.appendChild(img);
-    img.addEventListener('pointerdown', function (ev) { onElementDown(ev, e, board); });
-
+    if (shownToolId() === 'erase-element') {
+      var mark = document.createElement('div');
+      mark.className = 'erase-mark';
+      mark.textContent = '\u2715';
+      el.appendChild(mark);
+    }
     if (menuFor === e.id && VTT.canEdit) {
       var menu = document.createElement('div');
       menu.className = menuPop ? 'radial pop' : 'radial';
@@ -606,9 +852,7 @@
       });
       el.appendChild(menu);
     }
-    pieces.appendChild(el);
   }
-
   function radialBtn(action, x, y, element, delay, center) {
     var b = document.createElement('button');
     b.type = 'button';
@@ -621,7 +865,7 @@
     b.style.setProperty('--radial-x', x + 'px');
     b.style.setProperty('--radial-y', y + 'px');
     if (delay) b.style.animationDelay = delay + 'ms';
-    b.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); });
+    b.addEventListener('pointerdown', function (ev) { ev.stopPropagation(); ev.preventDefault(); });
     b.addEventListener('click', function (ev) {
       ev.stopPropagation();
       ev.preventDefault();
@@ -629,120 +873,89 @@
     });
     return b;
   }
-
   function onElementAction(action, element) {
-    if (!VTT.canEdit) return;
-    if (action === 'delete') { removeElement(element.id); return; }
+    if (!canMutate()) return;
+    var cur = elementById(element.id) || element;
+    if (action === 'delete') { removeElement(cur.id); return; }
     if (action === 'move') {
-      relocating = { id: element.id, src: element.src, scale: element.scale || 1, rotation: element.rotation || 0 };
+      relocating = { id: cur.id, src: cur.src, scale: cur.scale || 1, rotation: cur.rotation || 0 };
       menuFor = null;
       render();
       return;
     }
     if (action === 'grow' || action === 'shrink') {
-      patchElement(element.id, { scale: clampScale((element.scale || 1) * (action === 'grow' ? 1.2 : 0.8)) });
+      patchElement(cur.id, { scale: clampScale((Number(cur.scale) || 1) * (action === 'grow' ? 1.2 : 0.8)) });
       return;
     }
     if (action === 'rotateCw' || action === 'rotateCcw') {
-      patchElement(element.id, { rotation: normRot((element.rotation || 0) + (action === 'rotateCw' ? 45 : -45)) });
+      patchElement(cur.id, { rotation: normRot((Number(cur.rotation) || 0) + (action === 'rotateCw' ? 45 : -45)) });
     }
   }
 
-  function onElementDown(e, element, board) {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    e.preventDefault();
-    if (!VTT.canEdit) return;
-    if (relocating) {
-      commitRelocate(cellFromPoint(e.clientX, e.clientY));
-      return;
-    }
-    if (board.tool === 'erase-elements') { removeElement(element.id); return; }
-    if (board.tool === 'edit-elements') {
-      var opening = menuFor !== element.id;
-      menuFor = opening ? element.id : null;
-      menuPop = opening;
-      relocating = null;
-      render();
-    }
-  }
-
-  function onTokenDown(e, token) {
-    if (e.button !== 0) return;
-    if (e.target.closest('button, input, textarea, .token-ui, .token-edit, .token-confirm')) return;
-    e.stopPropagation();
-    if (!VTT.canEdit) return;
-    if (relocating) {
-      commitRelocate(cellFromPoint(e.clientX, e.clientY));
-      return;
-    }
-    var board = activeBoard();
-    if (board.tool === 'erase-tokens') { removeToken(token.id); return; }
-    if (!canDragTokens(board)) return;
-    e.preventDefault();
-    var el = e.currentTarget;
+  function syncPieces() {
     var c = cell();
-    el.setPointerCapture(e.pointerId);
-    el.classList.add('dragging');
-    dragging = { id: token.id, startX: e.clientX, startY: e.clientY, x: token.x, y: token.y, nx: token.x, ny: token.y, el: el };
-    function move(ev) {
-      if (!dragging) return;
-      var dx = (ev.clientX - dragging.startX) / zoom / c;
-      var dy = (ev.clientY - dragging.startY) / zoom / c;
-      dragging.nx = Math.round(dragging.x + dx);
-      dragging.ny = Math.round(dragging.y + dy);
-      el.style.left = (dragging.x + dx + 0.5) * c + 'px';
-      el.style.top = (dragging.y + dy + 0.5) * c + 'px';
-    }
-    function up() {
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', up);
-      el.classList.remove('dragging');
-      var d = dragging;
-      dragging = null;
-      if (!d) return;
-      var nx = d.nx;
-      var ny = d.ny;
-      if ((nx !== d.x || ny !== d.y) && nx >= 0 && ny >= 0 && !occupied(nx, ny, d.id)) {
-        VTT.state.set('tokens', tokens().map(function (x) {
-          return x.id === d.id ? Object.assign({}, x, { x: nx, y: ny }) : x;
-        }));
-      } else {
-        render();
-      }
-    }
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    var keep = {};
+    var order = [];
+    elements().forEach(function (e) {
+      if (!e || !e.id) return;
+      keep[e.id] = 1;
+      order.push(e.id);
+      paintElement(e, c);
+    });
+    tokens().forEach(function (t) {
+      if (!t || !t.id) return;
+      keep[t.id] = 1;
+      order.push(t.id);
+      paintToken(t, c);
+    });
+    Object.keys(nodes).forEach(function (id) {
+      if (!keep[id]) { nodes[id].remove(); delete nodes[id]; }
+    });
+    order.forEach(function (id) { if (nodes[id]) pieces.appendChild(nodes[id]); });
   }
 
+  function topMapElement(e) {
+    var list = document.elementsFromPoint ? document.elementsFromPoint(e.clientX, e.clientY) : [e.target];
+    for (var i = 0; i < list.length; i++) {
+      var node = list[i];
+      if (!node || !node.closest) continue;
+      if (node.closest('.token')) return null;
+      var el = node.closest('.map-el');
+      if (el && !el.classList.contains('relocating')) return el.getAttribute('data-id');
+    }
+    return null;
+  }
   function placementIntent() {
     if (dragHover && dragHover.src) {
-      return { type: dragHover.type === 'token' ? 'token' : 'map', src: dragHover.src, at: cellFromPoint(dragHover.x, dragHover.y), scale: 1, rotation: 0, ignoreId: null };
+      return {
+        type: dragHover.type === 'token' ? 'token' : 'map', src: dragHover.src,
+        at: cellFromPoint(dragHover.x, dragHover.y), scale: 1, rotation: 0, ignoreId: null
+      };
     }
     if (relocating && pointer) {
-      return { type: 'map', src: relocating.src, at: cellFromPoint(pointer.x, pointer.y), scale: relocating.scale || 1, rotation: relocating.rotation || 0, ignoreId: relocating.id };
+      return {
+        type: 'map', src: relocating.src, at: cellFromPoint(pointer.x, pointer.y),
+        scale: relocating.scale || 1, rotation: relocating.rotation || 0, ignoreId: relocating.id
+      };
     }
-    if (!pointer || !VTT.canEdit) return null;
-    var board = activeBoard();
-    if ((board.tool !== 'map' && board.tool !== 'token') || !board.selected || !board.selected.src) return null;
+    if (!pointer || !canMutate()) return null;
+    var id = toolId();
+    var tool = rawTool();
+    if ((id !== 'place-element' && id !== 'place-token') || !tool || !tool.asset || !tool.asset.src) return null;
     return {
-      type: board.tool === 'token' ? 'token' : 'map',
-      src: board.selected.src,
-      at: cellFromPoint(pointer.x, pointer.y),
-      scale: 1,
-      rotation: 0,
-      ignoreId: null
+      type: id === 'place-token' ? 'token' : 'map', src: tool.asset.src,
+      at: cellFromPoint(pointer.x, pointer.y), scale: 1, rotation: 0, ignoreId: null
     };
   }
-
   function updateGhost() {
+    if (pointerMode !== 'idle') { ghost.hidden = true; return; }
     var intent = placementIntent();
     ghost.innerHTML = '';
     if (!intent || !intent.at) { ghost.hidden = true; return; }
     var c = cell();
-    var blocked = occupied(intent.at.x, intent.at.y, intent.ignoreId);
+    var blocked = intent.type === 'token'
+      ? tokenAt(intent.at.x, intent.at.y, intent.ignoreId)
+      : elementAt(intent.at.x, intent.at.y, intent.ignoreId);
     var anchor = document.createElement('div');
     anchor.className = 'ghost-anchor' + (blocked ? ' blocked' : '');
     anchor.style.left = intent.at.x * c + 'px';
@@ -780,7 +993,6 @@
     ghost.appendChild(wrap);
     ghost.hidden = false;
   }
-
   function syncPing() {
     var p = VTT.state.get('ping', null);
     if (!p || !p.ts || p.ts === pingSeen) return;
@@ -799,30 +1011,90 @@
     pingTimer = setTimeout(function () { pingEl.hidden = true; }, 2800);
   }
 
+  function toolLabel(t) {
+    if (!t) return '';
+    var text = tr(TOOL_KEY[t.id] || t.id);
+    if (t.asset && t.asset.name) text += ' \u00B7 ' + t.asset.name;
+    return text;
+  }
+  function syncHot() {
+    var raw = rawTool();
+    var on = hover && !!(raw && raw.id);
+    view.classList.toggle('is-hot', on);
+    var label = document.getElementById('hot');
+    if (!on) { label.hidden = true; return; }
+    label.hidden = false;
+    var title = (VTT.widget && VTT.widget.title) || '';
+    var name = toolLabel(raw);
+    label.textContent = title && name ? (title + ' \u00B7 ' + name) : (title || name);
+  }
+  function renderChip() {
+    var chip = document.getElementById('chip');
+    var raw = rawTool();
+    if (!raw || !raw.id) { chip.hidden = true; return; }
+    chip.hidden = false;
+    chip.innerHTML = icon(TOOL_ICON[raw.id] || 'select', 18) + '<span class="nm"></span><button type="button" title="' + tr('drop') + '">' + icon('close') + '</button>';
+    chip.querySelector('.nm').textContent = toolLabel(raw);
+    chip.querySelector('button').addEventListener('click', function () { VTT.tool.clear(); });
+  }
+  function renderHint() {
+    var el = document.getElementById('hint');
+    if (migrateFailed) { el.textContent = tr('migrateFail'); return; }
+    var raw = rawTool();
+    if (!VTT.canEdit && raw && raw.id) { el.textContent = tr('hintLocked'); return; }
+    var id = shownToolId();
+    if (id === 'place-element' || id === 'place-token') el.textContent = tr('hintPlace');
+    else if (id === 'erase-token' || id === 'erase-element') el.textContent = tr('hintErase');
+    else if (id === 'edit-element') el.textContent = tr('hintEdit');
+    else if (id === 'ping') el.textContent = tr('hintPing');
+    else el.textContent = tr('hintIdle');
+  }
+  function renderQuick() {
+    var raw = rawTool();
+    var id = raw && raw.id || '';
+    QUICK.forEach(function (item) {
+      var b = document.getElementById('q-' + (item.id || 'select'));
+      var on = item.id ? id === item.id : !id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
   function render() {
-    if (dragging) return;
+    var id = toolId();
+    if (id) { editing = null; confirming = null; }
+    if (id !== 'edit-element') { menuFor = null; relocating = null; menuPop = false; }
+    var raw = rawTool();
+    var shown = VTT.canEdit && raw && raw.id ? raw.id : '';
     document.body.classList.toggle('can-edit', !!VTT.canEdit);
-    var board = activeBoard();
-    document.body.classList.toggle('tool-edit', board.tool === 'edit-elements');
-    document.body.classList.toggle('tool-erase-el', board.tool === 'erase-elements');
-    document.body.classList.toggle('tool-erase-tokens', board.tool === 'erase-tokens' && !!VTT.canEdit);
-    if (board.tool !== 'edit-elements') { menuFor = null; menuPop = false; relocating = null; }
+    document.body.classList.toggle('has-tool', !!(raw && raw.id));
+    document.body.classList.toggle('tool-idle', !!VTT.canEdit && !shown);
+    document.body.classList.toggle('tool-place', shown === 'place-element' || shown === 'place-token');
+    document.body.classList.toggle('tool-erase-el', shown === 'erase-element');
+    document.body.classList.toggle('tool-erase-tokens', shown === 'erase-token');
+    document.body.classList.toggle('tool-edit', shown === 'edit-element');
+    document.body.classList.toggle('tool-ping', shown === 'ping');
     document.body.classList.toggle('is-relocating', !!relocating);
+    document.body.classList.toggle('space-pan', spaceDown);
     document.getElementById('bg').textContent = tr('background');
     document.getElementById('addToken').textContent = tr('addToken');
     document.getElementById('gridLabel').textContent = tr('grid');
     document.getElementById('cellLabel').textContent = tr('cell');
     document.getElementById('note-save').textContent = tr('save');
     document.getElementById('note-close').textContent = tr('close');
+    renderQuick();
+    renderChip();
+    renderHint();
 
     var c = cell();
     var size = stageSize();
     lastSize = size;
     stage.style.width = size.w + 'px';
     stage.style.height = size.h + 'px';
+    stage.style.left = PAD + 'px';
+    stage.style.top = PAD + 'px';
     stage.style.transform = 'scale(' + zoom + ')';
-    sizer.style.width = Math.round(size.w * zoom) + 'px';
-    sizer.style.height = Math.round(size.h * zoom) + 'px';
+    sizer.style.width = Math.round(size.w * zoom + PAD * 2) + 'px';
+    sizer.style.height = Math.round(size.h * zoom + PAD * 2) + 'px';
     var show = VTT.state.get('showGrid', true);
     grid.style.display = show ? 'block' : 'none';
     grid.style.backgroundImage =
@@ -834,88 +1106,191 @@
     var info = Math.round(zoom * 100) + '%';
     if (bgFailed) info += ' \u00B7 ' + tr('bgFail');
     document.getElementById('info').textContent = info;
-
-    pieces.innerHTML = '';
-    elements().forEach(function (e) { paintElement(e, c, board); });
-    tokens().forEach(function (t) { paintToken(t, c, board); });
+    syncPieces();
     menuPop = false;
     updateGhost();
     syncPing();
+    syncHot();
   }
 
-  function bindAssets(list) {
-    (list || []).forEach(function (w) {
-      if (w.src !== 'builtin:assets.html' || bound[w.alias]) return;
-      bound[w.alias] = { tool: '', selected: null, rev: 0 };
-      ['tool', 'selected', 'rev'].forEach(function (key) {
-        VTT.watch(w.alias, key, function (val) {
-          bound[w.alias][key] = val;
-          if (!dragging) render();
-        });
+  function startPan(e) {
+    e.preventDefault();
+    try { view.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    pointerMode = 'panning';
+    pan = { x: e.clientX, y: e.clientY, sl: view.scrollLeft, st: view.scrollTop };
+    view.classList.add('is-panning');
+    ghost.hidden = true;
+  }
+  function startDrag(e, tokenEl) {
+    var t = tokenById(tokenEl.getAttribute('data-id'));
+    if (!t) return;
+    e.preventDefault();
+    try { view.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    tokenEl.classList.add('dragging');
+    pointerMode = 'dragging';
+    drag = { id: t.id, startX: e.clientX, startY: e.clientY, x: t.x, y: t.y, nx: t.x, ny: t.y, el: tokenEl };
+    ghost.hidden = true;
+  }
+  function commitDrag(d) {
+    if (d.el) d.el.classList.remove('dragging');
+    if (!canMutate() || (d.nx === d.x && d.ny === d.y) || d.nx < 0 || d.ny < 0 || tokenAt(d.nx, d.ny, d.id)) {
+      render();
+      return;
+    }
+    var cur = tokenById(d.id);
+    if (!cur) { render(); return; }
+    VTT.state.set('tok.' + cur.id, Object.assign({}, cur, { x: d.nx, y: d.ny }));
+  }
+  function endPointer() {
+    if (pointerMode === 'idle') return;
+    var mode = pointerMode;
+    var d = drag;
+    pointerMode = 'idle';
+    drag = null;
+    pan = null;
+    view.classList.remove('is-panning');
+    if (mode === 'dragging' && d) commitDrag(d);
+    else render();
+  }
+  function onViewDown(e) {
+    if (e.button !== 0) return;
+    if (onScrollbar(e)) return;
+    if (e.target.closest('button, input, textarea, .radial, .token-ui, .token-edit, .token-confirm, .token-trash')) return;
+    pointer = { x: e.clientX, y: e.clientY };
+    hover = true;
+    if (relocating && canMutate()) {
+      var pos = cellFromPoint(e.clientX, e.clientY);
+      if (pos) commitRelocate(pos);
+      return;
+    }
+    if (spaceDown) { startPan(e); return; }
+    var id = toolId();
+    if (!id && rawTool() && VTT.canEdit && piecesLegacy()) return;
+    if (!id) {
+      var tokenEl = e.target.closest('.token');
+      if (tokenEl && (editing || confirming)) return;
+      if (tokenEl && canMutate()) { startDrag(e, tokenEl); return; }
+      startPan(e);
+      return;
+    }
+    if (id === 'erase-token') {
+      var tok = e.target.closest('.token');
+      if (tok) removeToken(tok.getAttribute('data-id'));
+      return;
+    }
+    if (id === 'erase-element') {
+      var eid = topMapElement(e);
+      if (eid) removeElement(eid);
+      return;
+    }
+    if (id === 'edit-element') {
+      var hit = topMapElement(e);
+      if (hit) {
+        var opening = menuFor !== hit;
+        menuFor = opening ? hit : null;
+        menuPop = opening;
+        relocating = null;
+        render();
+      } else if (menuFor) {
+        menuFor = null;
+        render();
+      }
+      return;
+    }
+    if (id === 'ping') {
+      var p = cellFromPoint(e.clientX, e.clientY);
+      if (p) VTT.state.set('ping', { x: p.x, y: p.y, ts: Date.now() });
+      return;
+    }
+    if (id === 'place-element' || id === 'place-token') {
+      if (e.target.closest('.token, .map-el')) return;
+      var at = cellFromPoint(e.clientX, e.clientY);
+      var tool = rawTool();
+      if (!at || !tool || !tool.asset || !tool.asset.src) return;
+      placePiece(id === 'place-token' ? 'token' : 'map', tool.asset.src, at);
+    }
+  }
+  function onMove(e) {
+    pointer = { x: e.clientX, y: e.clientY };
+    if (pointerMode !== 'idle' && (e.buttons & 1) === 0) { endPointer(); return; }
+    if (pointerMode === 'panning' && pan) {
+      view.scrollLeft = pan.sl - (e.clientX - pan.x);
+      view.scrollTop = pan.st - (e.clientY - pan.y);
+      return;
+    }
+    if (pointerMode === 'dragging' && drag && drag.el) {
+      var c = cell();
+      var dx = (e.clientX - drag.startX) / zoom / c;
+      var dy = (e.clientY - drag.startY) / zoom / c;
+      drag.nx = Math.round(drag.x + dx);
+      drag.ny = Math.round(drag.y + dy);
+      drag.el.style.left = (drag.x + dx + 0.5) * c + 'px';
+      drag.el.style.top = (drag.y + dy + 0.5) * c + 'px';
+      return;
+    }
+    updateGhost();
+  }
+  function clearTransient() {
+    var changed = false;
+    if (menuFor) { menuFor = null; changed = true; }
+    if (relocating) { relocating = null; changed = true; }
+    if (confirming) { confirming = null; changed = true; }
+    if (editing) { editing = null; changed = true; }
+    if (noteFor) { closeNote(); changed = true; }
+    return changed;
+  }
+
+  function bootQuick() {
+    var bar = document.getElementById('quick');
+    QUICK.forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'q-' + (item.id || 'select');
+      b.title = tr(item.key);
+      b.innerHTML = icon(item.icon, 19);
+      b.addEventListener('click', function () {
+        var cur = rawTool();
+        if (!item.id || (cur && cur.id === item.id)) VTT.tool.clear();
+        else VTT.tool.set({ id: item.id });
       });
+      bar.appendChild(b);
     });
   }
 
-  function onStageDown(e) {
-    if (e.button !== 0) return;
-    if (relocating) {
-      if (e.target.closest('#bar, #note, button, input, textarea')) return;
-      if (!VTT.canEdit) return;
-      commitRelocate(cellFromPoint(e.clientX, e.clientY));
-      return;
-    }
-    if (e.target.closest('.token, .map-el, .radial, button, input')) return;
-    if (!VTT.canEdit) return;
-    var pos = cellFromPoint(e.clientX, e.clientY);
-    var board = activeBoard();
-    if (menuFor) { menuFor = null; render(); return; }
-    if (!pos) return;
-    if (board.tool === 'ping') {
-      VTT.state.set('ping', { x: pos.x, y: pos.y, ts: Date.now() });
-      return;
-    }
-    if ((board.tool === 'map' || board.tool === 'token') && board.selected && board.selected.src) {
-      placePiece(board.tool === 'token' ? 'token' : 'map', board.selected.src, pos);
-    }
-  }
-
   VTT.ready(function () {
+    bootQuick();
+    migrateLegacy();
     renderBg();
     render();
     VTT.state.onChange(function (changes) {
       if ('bg' in changes) renderBg();
-      if (!dragging) render();
+      migrateLegacy();
+      if (pointerMode === 'idle') render();
     });
-    VTT.onPermission(function () { if (!dragging) render(); });
-    VTT.widgets().then(bindAssets);
-    VTT.onWidgets(bindAssets);
-
+    VTT.tool.onChange(function () { if (pointerMode === 'idle') render(); });
+    VTT.onPermission(function () { migrateLegacy(); render(); });
     VTT.drop.on('map-asset', function (payload, info) {
       dragHover = null;
-      if (!VTT.canEdit || !payload || !payload.src) return false;
-      var pos = cellFromPoint(info.x, info.y);
-      var type = payload.type === 'token' ? 'token' : 'map';
-      return placePiece(type, payload.src, pos);
+      if (!canMutate() || !payload || !payload.src) return false;
+      return placePiece(payload.type === 'token' ? 'token' : 'map', payload.src, cellFromPoint(info.x, info.y));
     });
     VTT.drop.hover('map-asset', function (payload, info) {
       dragHover = info && info.active && payload ? { type: payload.type, src: payload.src, x: info.x, y: info.y } : null;
       updateGhost();
     });
-
     document.getElementById('bg').addEventListener('click', function () {
       VTT.assets.pick({ types: ['image'] }).then(function (p) { if (p) VTT.state.set('bg', p); });
     });
     document.getElementById('addToken').addEventListener('click', function () {
       VTT.assets.pick({ types: ['image'] }).then(function (p) {
         if (!p) return;
-        var spot = occupied(1, 1, null) ? nearestFree(1, 1) : { x: 1, y: 1 };
+        var spot = tokenAt(1, 1, null) ? nearestFree(1, 1) : { x: 1, y: 1 };
         if (spot) placePiece('token', p, spot);
       });
     });
     document.getElementById('showGrid').addEventListener('change', function (e) { VTT.state.set('showGrid', e.target.checked); });
     document.getElementById('cell').addEventListener('change', function (e) {
-      var v = Math.max(16, Math.min(256, parseInt(e.target.value, 10) || 64));
-      VTT.state.set('cell', v);
+      VTT.state.set('cell', Math.max(16, Math.min(256, parseInt(e.target.value, 10) || 64)));
     });
     document.getElementById('zin').addEventListener('click', function () { zoom = Math.min(3, +(zoom + 0.25).toFixed(2)); render(); });
     document.getElementById('zout').addEventListener('click', function () { zoom = Math.max(0.25, +(zoom - 0.25).toFixed(2)); render(); });
@@ -927,23 +1302,43 @@
       zoom = Math.max(0.25, Math.min(3, +(zoom + (e.deltaY < 0 ? 0.1 : -0.1)).toFixed(2)));
       render();
     }, { passive: false });
-    stage.addEventListener('pointerdown', onStageDown);
-    view.addEventListener('pointermove', function (e) {
-      pointer = { x: e.clientX, y: e.clientY };
-      if (!dragging) updateGhost();
-    });
+    view.addEventListener('pointerdown', onViewDown);
+    view.addEventListener('pointerenter', function () { hover = true; syncHot(); });
     view.addEventListener('pointerleave', function () {
+      if (pointerMode !== 'idle') return;
+      hover = false;
       pointer = null;
-      if (!dragging) updateGhost();
+      syncHot();
+      updateGhost();
     });
+    view.addEventListener('lostpointercapture', endPointer);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', endPointer);
+    window.addEventListener('pointercancel', endPointer);
+    window.addEventListener('blur', function () { spaceDown = false; endPointer(); });
     window.addEventListener('keydown', function (e) {
+      if (e.code === 'Space' && !e.repeat && !typingTarget(e)) {
+        spaceDown = true;
+        e.preventDefault();
+        document.body.classList.add('space-pan');
+      }
       if (e.key !== 'Escape') return;
-      var changed = false;
-      if (menuFor) { menuFor = null; changed = true; }
-      if (relocating) { relocating = null; changed = true; }
-      if (confirming) { confirming = null; changed = true; }
-      if (editing) { editing = null; changed = true; }
-      if (changed) render();
+      if (clearTransient()) {
+        e.preventDefault();
+        render();
+      }
+    }, true);
+    window.addEventListener('keyup', function (e) {
+      if (e.code !== 'Space') return;
+      spaceDown = false;
+      document.body.classList.remove('space-pan');
+    });
+    document.addEventListener('contextmenu', function (e) {
+      if (e.target.closest('input, textarea')) return;
+      e.preventDefault();
+      clearTransient();
+      VTT.tool.clear();
+      render();
     });
   });
 })();

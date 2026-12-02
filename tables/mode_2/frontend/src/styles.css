@@ -246,15 +246,14 @@ button.ghost:hover:not(:disabled) {
 }
 .desktop-scroll.is-panning,
 .desktop-scroll.is-panning .widget-head { cursor: grabbing; }
-.desktop.is-live .widget:not(.is-zoom) {
+.desktop.is-live .widget:not(.is-zoom):not(.is-max) {
   transition: left 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), top 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
     width 0.22s cubic-bezier(0.2, 0.8, 0.2, 1), height 0.22s cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 .widget.is-zoom {
-  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
-  will-change: transform;
   z-index: 1000;
+  will-change: transform;
 }
 .desktop.is-editing {
   background-image:
@@ -347,6 +346,9 @@ button.ghost:hover:not(:disabled) {
   width: auto;
   height: auto;
   z-index: 1000;
+}
+.widget.is-max.is-zoom { z-index: 1001; }
+.widget.is-max:not(.is-zoom) {
   border-radius: 0;
   border: 0;
   box-shadow: none;

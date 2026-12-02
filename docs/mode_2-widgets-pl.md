@@ -55,7 +55,11 @@ English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
 
 Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`.
 
-`assets.html` („Assety”) i `map.html` („Mapa”) składają scenę taktyczną. Assety przeglądają obrazki stołu i `global/map|tokens`, a przełącznik wybiera stawianie elementu mapy, stawianie tokena, gumkę tokenów, gumkę elementów, edycję elementów albo ping. Klik albo przeciągnięcie (`map-asset`) stawia obiekt na mapie. Mapa trzyma `tokens`, `elements` i `ping`. Notatka MG przy tokenie leży w `gm:notes` i nie idzie do graczy.
+`assets.html` („Assety”) i `map.html` („Mapa”) składają scenę taktyczną. Narzędzie (zaznaczanie, stawianie, gumki, edycja elementów, ping) to kursor tego klienta: `VTT.tool`. Żyje tylko w pamięci przeglądarki, nie w `state.json`, i znika po odświeżeniu. Escape, prawy przycisk i zamknięcie widgetu, który narzędzie ustawił, też je odkładają. Ten sam kursor działa na każdej otwartej mapie; tokeny i elementy zostają osobne dla każdej mapy.
+
+Assety pokazują bibliotekę: zakładka elementy albo tokeny, źródło stół albo `global/map|tokens`. Klik grafiki bierze ją do ręki, ponowny klik odkłada. Przeciągnięcie (`map-asset`) stawia obiekt na mapie pod kursorem i nie zmienia narzędzia.
+
+Mapa trzyma każdy token w kluczu `tok.<id>`, a każdy element mapy w `el.<id>` (pole `n` to kolejność rysowania). Notatka MG przy tokenie to `gm:note.<id>` i nie idzie do graczy. Starszy zapis w tablicach `tokens`, `elements` i obiekcie `gm:notes` jest nadal czytany, a gdy da się zapisać, przenoszony jedną paczką `VTT.state.commit` z `expect`. Bez narzędzia lewy przycisk przesuwa mapę, a na tokenie przenosi token. Spacja i lewy przycisk przesuwają mapę także wtedy, gdy narzędzie jest w ręce.
 
 ## Budowa widgetu
 
@@ -144,6 +148,19 @@ Prywatne prefiksy kluczy (wymuszane przez serwer):
 | `VTT.assets.read(ścieżka, 'text' \| 'json')` | Obietnica z zawartością pliku. |
 | `VTT.assets.pick({ types: ['image'] })` | Otwiera przeglądarkę plików, zwraca ścieżkę albo `null`. Tylko MG. Typy: `image`, `html`, `json`, `pdf`. |
 | `VTT.assets.list()` | Obietnica z listą plików. Tylko MG. |
+
+### Kursor (`VTT.tool`)
+
+Jedno narzędzie na przeglądarkę, wspólne dla wszystkich widgetów tego klienta. Nie jest zapisywane i nie trafia do innych graczy. Odświeżenie strony je zeruje.
+
+| Wywołanie | Znaczenie |
+|---|---|
+| `VTT.tool.get()` | `null` albo `{ id, asset?, owner }`. |
+| `VTT.tool.set({ id, asset })` | Ustawia narzędzie. Zwraca `false`, gdy `id` jest nieznane albo asset do postawienia jest niepoprawny. |
+| `VTT.tool.clear()` | Odkłada narzędzie. |
+| `VTT.tool.onChange(fn)` | `fn(narzędzie)` przy każdej zmianie. Zwraca funkcję wypisującą. |
+
+`id` obsługiwane przez mapę i assety: `place-element`, `place-token` (oba wymagają `asset: { src, name }`), `erase-token`, `erase-element`, `edit-element`, `ping`. `null` znaczy zaznaczanie i przesuwanie mapy. Widget może połknąć pierwszy Escape (`preventDefault` w fazie capture), na przykład żeby zamknąć własne menu; kolejny Escape narzędzie odkłada. `owner` dopisuje stół i służy do zerowania, gdy ta ramka zniknie.
 
 ### Inne widgety
 

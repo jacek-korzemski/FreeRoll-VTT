@@ -4,71 +4,154 @@
 <meta charset="utf-8">
 <title>Assets</title>
 <script type="application/json" id="vtt-manifest">
-{ "name": "Assety", "size": [3, 5], "exports": ["tool", "selected", "rev"] }
+{ "name": "Assety", "size": [3, 5] }
 </script>
 <style>
   html, body { height: 100%; }
-  body { display: flex; flex-direction: column; padding: 10px; gap: 8px; overflow: hidden; }
-  #tools, #src { display: flex; flex-wrap: wrap; gap: 5px; }
-  #tools button, #src button { font-size: 12px; padding: 4px 10px; border-radius: 7px; }
-  #tools button.on, #src button.on {
-    border-color: rgba(var(--accent-rgb), 0.85);
-    background: rgba(var(--accent-rgb), 0.16);
-    color: var(--accent-text);
-    box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.18);
+  body { display: flex; flex-direction: column; padding: 8px; gap: 6px; overflow: hidden; }
+  #tip { margin: 0; line-height: 1.3; }
+  .lib-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .seg, .iconbar { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(0, 0, 0, 0.28); }
+  .seg button {
+    border: 0; background: transparent; box-shadow: none;
+    border-radius: 7px; padding: 4px 8px; font-size: 12px; color: var(--dim);
   }
-  #crumbs { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
-  #crumbs button { padding: 3px 8px; border-radius: 6px; }
-  #list { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 3px; }
-  .row { display: flex; gap: 8px; align-items: center; padding: 5px 8px; border-radius: 7px; cursor: pointer; border: 1px solid transparent; transition: background .15s, border-color .15s; }
-  .row:hover { background: rgba(var(--text-strong-rgb), 0.06); }
-  .row.sel { border-color: rgba(var(--accent-rgb), 0.75); background: rgba(var(--accent-rgb), 0.12); }
-  .row img { width: 40px; height: 40px; object-fit: contain; background: rgba(0,0,0,0.5); border-radius: 5px; pointer-events: none; }
-  .row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
-  .muted { color: var(--dim); font-size: 12px; padding: 8px 2px; }
+  .iconbar button {
+    width: 30px; height: 30px; padding: 0; border-radius: 7px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .seg button.on, .iconbar button.on {
+    background: rgba(var(--accent-rgb), 0.22);
+    color: var(--text);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.75);
+  }
+  .iconbar button.on { color: var(--accent); }
+  #crumbs { display: flex; gap: 2px; overflow-x: auto; white-space: nowrap; min-height: 26px; }
+  #crumbs button { padding: 2px 6px; border-radius: 6px; font-size: 12px; background: transparent; box-shadow: none; }
+  #crumbs .sep { color: var(--dim); align-self: center; }
+  #find { width: 100%; }
+  #list {
+    flex: 1; min-height: 0; overflow: auto;
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+    gap: 6px; align-content: start;
+  }
+  .tile {
+    display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    padding: 4px; border-radius: 8px; border: 1px solid transparent;
+    cursor: pointer; background: transparent; color: inherit; text-align: center;
+  }
+  .tile:hover { background: rgba(var(--text-strong-rgb), 0.05); }
+  .tile.sel { border-color: rgba(var(--accent-rgb), 0.8); background: rgba(var(--accent-rgb), 0.12); }
+  .thumb {
+    aspect-ratio: 1; border-radius: 6px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+    background-color: rgba(0, 0, 0, 0.35);
+    background-image:
+      linear-gradient(45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(255, 255, 255, 0.06) 75%);
+    background-size: 12px 12px;
+    background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+  .tile .cap, .tile.dir .cap {
+    font-size: 11px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .tile.dir .thumb, .tile.back .thumb { background-image: none; color: var(--dim); }
+  .tile.back .thumb { color: var(--text); }
+  #hold {
+    display: flex; gap: 8px; align-items: center;
+    padding-top: 6px; border-top: 1px solid rgba(var(--text-strong-rgb), 0.08);
+  }
+  #hold[hidden] { display: none; }
+  #hold img {
+    width: 36px; height: 36px; object-fit: contain; border-radius: 6px;
+    background: rgba(0, 0, 0, 0.35); flex: none;
+  }
+  .hold-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #hold-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  #hold-kind { color: var(--dim); font-size: 11px; }
+  #hold-drop { flex: none; font-size: 12px; }
+  .muted { color: var(--dim); font-size: 12px; margin: 0; }
+  #lib[hidden], #list[hidden], #tools[hidden], #tip[hidden] { display: none; }
 </style>
 </head>
 <body>
-<div id="tools"></div>
-<div id="src"></div>
-<div id="crumbs"></div>
+<div id="tools" class="iconbar"></div>
+<p id="tip" class="muted"></p>
+<div id="lib">
+  <div class="lib-row">
+    <div id="tabs" class="seg"></div>
+    <div id="src" class="seg"></div>
+  </div>
+  <div id="crumbs"></div>
+  <input id="find" type="search" autocomplete="off">
+</div>
 <div id="list"></div>
-<div id="status" class="muted"></div>
+<div id="hold" hidden>
+  <img id="hold-img" alt="" draggable="false">
+  <div class="hold-text">
+    <strong id="hold-name"></strong>
+    <span id="hold-kind"></span>
+  </div>
+  <button id="hold-drop" type="button"></button>
+</div>
+<p id="status" class="muted"></p>
 <script>
 (function () {
   var STR = {
     pl: {
-      map: 'Mapa', token: 'Token', eraseTokens: 'Gumka tokenów', eraseElements: 'Gumka elementów',
-      edit: 'Edycja elementów', ping: 'Ping', table: 'Stół', global: 'Globalne',
+      select: 'Zaznacz i przesuwaj', eraseTokens: 'Gumka tokenów', eraseElements: 'Gumka elementów',
+      edit: 'Edycja elementów', ping: 'Ping', elements: 'Elementy', tokens: 'Tokeny',
+      table: 'Stół', global: 'Globalne', library: 'Biblioteka',
       onlyGm: 'Tylko MG przegląda assety.', empty: 'Brak obrazków.', fail: 'Nie udało się wczytać listy.',
-      up: 'W górę'
+      search: 'Szukaj po nazwie', holding: 'Trzymasz', element: 'element mapy', token: 'token',
+      drop: 'Odłóż', back: 'Cofnij', tip: 'Esc, prawy przycisk albo ponowny klik odkłada narzędzie.'
     },
     en: {
-      map: 'Map', token: 'Token', eraseTokens: 'Erase tokens', eraseElements: 'Erase map elements',
-      edit: 'Edit map elements', ping: 'Ping', table: 'Table', global: 'Global',
+      select: 'Select and pan', eraseTokens: 'Erase tokens', eraseElements: 'Erase map elements',
+      edit: 'Edit map elements', ping: 'Ping', elements: 'Elements', tokens: 'Tokens',
+      table: 'Table', global: 'Global', library: 'Library',
       onlyGm: 'Only the GM can browse assets.', empty: 'No images.', fail: 'Could not load the list.',
-      up: 'Up'
+      search: 'Search by name', holding: 'Holding', element: 'map element', token: 'token',
+      drop: 'Put away', back: 'Back', tip: 'Esc, right-click or clicking again puts the tool away.'
     }
   };
   var TOOLS = [
-    { id: 'map', key: 'map' },
-    { id: 'token', key: 'token' },
-    { id: 'erase-tokens', key: 'eraseTokens' },
-    { id: 'erase-elements', key: 'eraseElements' },
-    { id: 'edit-elements', key: 'edit' },
-    { id: 'ping', key: 'ping' }
+    { id: 'select', key: 'select', icon: 'select' },
+    { id: 'erase-token', key: 'eraseTokens', icon: 'eraseToken' },
+    { id: 'erase-element', key: 'eraseElements', icon: 'eraseElement' },
+    { id: 'edit-element', key: 'edit', icon: 'edit' },
+    { id: 'ping', key: 'ping', icon: 'ping' }
   ];
+  var ICONS = {
+    select: '<path d="M5 3.25 18.4 12.8l-5.3 1.15 2.35 5-2.1 1-2.35-5.05-3.9 4.1L5 3.25Z" fill="currentColor" stroke="none"/>',
+    eraseToken: '<circle cx="9.6" cy="10.7" r="6.4"/><circle cx="9.6" cy="8.3" r="1.5"/><path d="M6.5 13.5c.5-1.5 1.5-2.2 3.1-2.2s2.6.7 3.1 2.2"/><path d="m15.7 15.8 4.8 4.8m0-4.8-4.8 4.8"/>',
+    eraseElement: '<path d="m5.6 14.1 8.1-8.1a2 2 0 0 1 2.8 0l2.5 2.5a2 2 0 0 1 0 2.8l-8.1 8.1H7.2l-1.8-1.8a2.5 2.5 0 0 1 .2-3.5Z"/><path d="m9.4 10.3 6.3 6.3M8 21h11.5"/>',
+    edit: '<path d="M4.2 5h10.3v13.8H4.2z"/><path d="M6.8 8.2h4.7M6.8 11.2h3.1"/><path d="m13.1 15.8 5.45-5.45a1.7 1.7 0 0 1 2.4 2.4l-5.45 5.45-3.4 1z"/><path d="m17.2 11.7 2.4 2.4"/>',
+    ping: '<circle cx="12" cy="12" r="6.25"/><circle cx="12" cy="12" r="2.3"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2"/><circle cx="12" cy="12" r="0.7" fill="currentColor" stroke="none"/>',
+    folder: '<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>',
+    back: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>'
+  };
   var IMAGE = { jpg: 1, jpeg: 1, png: 1, gif: 1, webp: 1 };
   var entries = [];
   var source = 'global';
   var browse = 'map';
   var dir = 'global/map';
+  var filter = '';
   var error = '';
   var gm = false;
+  var listed = false;
+  var builtSig = '';
 
   function tr(key) {
     var pack = VTT.lang === 'pl' ? STR.pl : STR.en;
     return pack[key] || STR.en[key] || key;
+  }
+  function icon(name, size) {
+    var s = size || 16;
+    return '<svg viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
   }
   function parentOf(path) {
     var i = String(path).lastIndexOf('/');
@@ -79,148 +162,184 @@
     if (source !== 'global') return '';
     return browse === 'token' ? 'global/tokens' : 'global/map';
   }
-  function tool() { return VTT.state.get('tool', 'map') || 'map'; }
-  function selected() { return VTT.state.get('selected', null); }
-
-  function publish(partial) {
-    var next = {
-      tool: tool(),
-      selected: selected(),
-      rev: (parseInt(VTT.state.get('rev', 0), 10) || 0) + 1
-    };
-    Object.keys(partial || {}).forEach(function (k) { next[k] = partial[k]; });
-    VTT.state.set(next);
+  function currentTool() { return VTT.tool.get(); }
+  function selectedSrc() {
+    var t = currentTool();
+    if (!t || !t.asset) return '';
+    if (browse === 'token' && t.id !== 'place-token') return '';
+    if (browse !== 'token' && t.id !== 'place-element') return '';
+    return t.asset.src || '';
   }
 
-  function setBrowse(next) {
-    browse = next === 'token' ? 'token' : 'map';
-    if (source === 'global') dir = rootDir();
-    else if (isGlobal(dir)) dir = '';
+  function dropLegacy() {
+    if (!VTT.canEdit) return;
+    var all = VTT.state.all();
+    var unset = [];
+    ['tool', 'selected', 'rev'].forEach(function (k) {
+      if (Object.prototype.hasOwnProperty.call(all, k)) unset.push(k);
+    });
+    if (unset.length) VTT.state.unset(unset);
   }
 
   function chooseTool(id) {
-    if (id === 'token' || id === 'erase-tokens') setBrowse('token');
-    else if (id === 'map' || id === 'erase-elements' || id === 'edit-elements') setBrowse('map');
-    publish({ tool: id });
+    var cur = currentTool();
+    if (id === 'select' || (cur && cur.id === id)) VTT.tool.clear();
+    else VTT.tool.set({ id: id });
+  }
+
+  function setTab(next) {
+    var tab = next === 'token' ? 'token' : 'map';
+    if (tab !== browse) {
+      browse = tab;
+      if (source === 'global') dir = rootDir();
+      else if (isGlobal(dir)) dir = '';
+      var cur = currentTool();
+      if (cur && (cur.id === 'place-element' || cur.id === 'place-token')) VTT.tool.clear();
+    }
     render();
   }
 
   function chooseFile(entry) {
-    var type = browse === 'token' ? 'token' : 'map';
-    publish({
-      tool: type,
-      selected: { type: type, src: entry.path, name: entry.name }
-    });
-    render();
-  }
-
-  function render() {
-    var tools = document.getElementById('tools');
-    var srcBar = document.getElementById('src');
-    var crumbs = document.getElementById('crumbs');
-    var list = document.getElementById('list');
-    var status = document.getElementById('status');
-    tools.innerHTML = '';
-    srcBar.innerHTML = '';
-    crumbs.innerHTML = '';
-    list.innerHTML = '';
-    var current = tool();
-    var sel = selected();
-    TOOLS.forEach(function (item) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = tr(item.key);
-      if (current === item.id) b.className = 'on';
-      b.addEventListener('click', function () { chooseTool(item.id); });
-      tools.appendChild(b);
-    });
-    [{ id: 'table', key: 'table' }, { id: 'global', key: 'global' }].forEach(function (item) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = tr(item.key);
-      if (source === item.id) b.className = 'on';
-      b.addEventListener('click', function () {
-        source = item.id;
-        dir = rootDir();
-        render();
-      });
-      srcBar.appendChild(b);
-    });
-    if (!gm) {
-      status.textContent = tr('onlyGm');
+    var type = browse === 'token' ? 'place-token' : 'place-element';
+    var cur = currentTool();
+    if (cur && cur.id === type && cur.asset && cur.asset.src === entry.path) {
+      VTT.tool.clear();
       return;
     }
-    status.textContent = error || '';
-    var root = rootDir();
-    var trail = [];
-    if (dir && dir !== root) {
-      var acc = root;
-      dir.slice(root.length).split('/').filter(Boolean).forEach(function (part) {
-        acc = acc ? acc + '/' + part : part;
-        trail.push({ name: part, path: acc });
-      });
+    VTT.tool.set({ id: type, asset: { src: entry.path, name: entry.name } });
+  }
+
+  function paintTools() {
+    var cur = currentTool();
+    var id = cur && cur.id || '';
+    TOOLS.forEach(function (item) {
+      var b = document.getElementById('tool-' + item.id);
+      var on = item.id === 'select' ? !id : id === item.id;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.getElementById('tab-map').classList.toggle('on', browse !== 'token');
+    document.getElementById('tab-token').classList.toggle('on', browse === 'token');
+    document.getElementById('src-table').classList.toggle('on', source === 'table');
+    document.getElementById('src-global').classList.toggle('on', source === 'global');
+  }
+
+  function paintHold() {
+    var hold = document.getElementById('hold');
+    var t = currentTool();
+    if (!gm || !t || (t.id !== 'place-element' && t.id !== 'place-token') || !t.asset) {
+      hold.hidden = true;
+      return;
     }
+    hold.hidden = false;
+    var img = document.getElementById('hold-img');
+    var url = VTT.assets.url(t.asset.src);
+    if (img.getAttribute('src') !== url) img.src = url;
+    document.getElementById('hold-name').textContent = t.asset.name || t.asset.src;
+    document.getElementById('hold-kind').textContent = tr('holding') + ' · ' + (t.id === 'place-token' ? tr('token') : tr('element'));
+  }
+
+  function librarySig() {
+    var head = entries.length ? entries[0].path : '';
+    var tail = entries.length ? entries[entries.length - 1].path : '';
+    return [source, browse, dir, filter, error, gm ? 1 : 0, entries.length, head, tail].join('|');
+  }
+
+  function paintCrumbs() {
+    var crumbs = document.getElementById('crumbs');
+    crumbs.innerHTML = '';
+    var root = rootDir();
     var home = document.createElement('button');
     home.type = 'button';
     home.textContent = source === 'global' ? (browse === 'token' ? 'tokens' : 'map') : 'files';
     home.addEventListener('click', function () { dir = root; render(); });
     crumbs.appendChild(home);
-    trail.forEach(function (c) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = '/ ' + c.name;
-      b.addEventListener('click', function () { dir = c.path; render(); });
-      crumbs.appendChild(b);
-    });
     if (dir && dir !== root) {
-      var up = document.createElement('div');
-      up.className = 'row';
-      up.textContent = '\u2191 ' + tr('up');
-      up.addEventListener('click', function () { dir = parentOf(dir) || root; render(); });
-      list.appendChild(up);
+      var acc = root;
+      dir.slice(root.length).split('/').filter(Boolean).forEach(function (part) {
+        acc = acc ? acc + '/' + part : part;
+        var path = acc;
+        var sep = document.createElement('span');
+        sep.className = 'sep';
+        sep.textContent = '\u203A';
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = part;
+        b.addEventListener('click', function () { dir = path; render(); });
+        crumbs.appendChild(sep);
+        crumbs.appendChild(b);
+      });
     }
+  }
+
+  function paintList() {
+    var list = document.getElementById('list');
+    list.innerHTML = '';
+    if (!gm) return;
+    var q = filter.trim().toLowerCase();
     var rows = entries.filter(function (e) {
       if (source === 'global') {
         if (!isGlobal(e.path)) return false;
-      } else if (isGlobal(e.path)) {
-        return false;
-      }
-      return parentOf(e.path) === dir;
+      } else if (isGlobal(e.path)) return false;
+      if (parentOf(e.path) !== dir) return false;
+      if (q && String(e.name || '').toLowerCase().indexOf(q) === -1) return false;
+      return e.type === 'dir' || (e.type === 'file' && IMAGE[e.ext]);
     });
-    var shown = 0;
+    var root = rootDir();
+    if (dir && dir !== root) {
+      var up = document.createElement('button');
+      up.type = 'button';
+      up.className = 'tile back';
+      up.title = tr('back');
+      up.innerHTML = '<span class="thumb">' + icon('back', 28) + '</span><span class="cap"></span>';
+      up.querySelector('.cap').textContent = tr('back');
+      up.addEventListener('click', function () {
+        var next = parentOf(dir);
+        dir = root && next.indexOf(root) !== 0 ? root : next;
+        filter = '';
+        document.getElementById('find').value = '';
+        render();
+      });
+      list.appendChild(up);
+    }
+    var sel = selectedSrc();
     rows.forEach(function (e) {
       if (e.type === 'dir') {
-        var d = document.createElement('div');
-        d.className = 'row';
-        d.textContent = '\uD83D\uDCC1 ' + e.name;
-        d.addEventListener('click', function () { dir = e.path; render(); });
-        list.appendChild(d);
-        shown++;
+        var folder = document.createElement('button');
+        folder.type = 'button';
+        folder.className = 'tile dir';
+        folder.innerHTML = '<span class="thumb">' + icon('folder') + '</span><span class="cap"></span>';
+        folder.querySelector('.cap').textContent = e.name;
+        folder.addEventListener('click', function () { dir = e.path; filter = ''; document.getElementById('find').value = ''; render(); });
+        list.appendChild(folder);
         return;
       }
-      if (e.type !== 'file' || !IMAGE[e.ext]) return;
-      var row = document.createElement('div');
-      row.className = 'row' + (sel && sel.src === e.path ? ' sel' : '');
-      var img = document.createElement('img');
-      img.alt = '';
-      img.draggable = false;
-      img.src = VTT.assets.url(e.path);
-      var name = document.createElement('span');
-      name.className = 'name';
-      name.textContent = e.name;
-      row.appendChild(img);
-      row.appendChild(name);
-      bindRow(row, e);
-      list.appendChild(row);
-      shown++;
+      var tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'tile file' + (sel === e.path ? ' sel' : '');
+      tile.dataset.path = e.path;
+      tile.innerHTML = '<span class="thumb"><img alt="" draggable="false" loading="lazy"></span><span class="cap"></span>';
+      tile.querySelector('img').src = VTT.assets.url(e.path);
+      tile.querySelector('.cap').textContent = e.name;
+      bindTile(tile, e);
+      list.appendChild(tile);
     });
-    if (!shown && !error) status.textContent = tr('empty');
+    var status = document.getElementById('status');
+    if (!rows.length && !error && listed) status.textContent = tr('empty');
+    else if (!error) status.textContent = '';
   }
 
-  function bindRow(row, entry) {
+  function syncSelection() {
+    var sel = selectedSrc();
+    document.querySelectorAll('#list .tile.file').forEach(function (el) {
+      el.classList.toggle('sel', el.dataset.path === sel);
+    });
+  }
+
+  function bindTile(tile, entry) {
     var start = null;
     var moved = false;
-    row.addEventListener('pointerdown', function (e) {
+    tile.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
       e.preventDefault();
       start = { x: e.clientX, y: e.clientY };
@@ -254,24 +373,101 @@
     });
   }
 
+  function render() {
+    var show = !!gm;
+    document.getElementById('tools').hidden = !show;
+    document.getElementById('tip').hidden = !show;
+    document.getElementById('lib').hidden = !show;
+    document.getElementById('list').hidden = !show;
+    paintTools();
+    paintHold();
+    var status = document.getElementById('status');
+    if (!show) {
+      status.textContent = tr('onlyGm');
+      document.getElementById('hold').hidden = true;
+      return;
+    }
+    status.textContent = error || '';
+    var sig = librarySig();
+    if (sig !== builtSig) {
+      builtSig = sig;
+      paintCrumbs();
+      paintList();
+    } else syncSelection();
+  }
+
+  function bootControls() {
+    var tools = document.getElementById('tools');
+    TOOLS.forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'tool-' + item.id;
+      b.title = tr(item.key);
+      b.innerHTML = icon(item.icon, 19);
+      b.addEventListener('click', function () { chooseTool(item.id); });
+      tools.appendChild(b);
+    });
+    [{ id: 'tab-map', tab: 'map', key: 'elements' }, { id: 'tab-token', tab: 'token', key: 'tokens' }].forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.id = item.id;
+      b.textContent = tr(item.key);
+      b.addEventListener('click', function () { setTab(item.tab); });
+      document.getElementById('tabs').appendChild(b);
+    });
+    [{ id: 'src-table', src: 'table', key: 'table' }, { id: 'src-global', src: 'global', key: 'global' }].forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.id = item.id;
+      b.textContent = tr(item.key);
+      b.addEventListener('click', function () {
+        source = item.src;
+        dir = rootDir();
+        render();
+      });
+      document.getElementById('src').appendChild(b);
+    });
+    document.getElementById('tip').textContent = tr('tip');
+    document.getElementById('find').placeholder = tr('search');
+    document.getElementById('hold-drop').textContent = tr('drop');
+    document.getElementById('find').addEventListener('input', function (e) {
+      filter = e.target.value || '';
+      render();
+    });
+    document.getElementById('hold-drop').addEventListener('click', function () { VTT.tool.clear(); });
+  }
+
   VTT.ready(function () {
     gm = !!(VTT.me && VTT.me.role === 'gm');
-    if (!VTT.state.get('tool')) publish({ tool: 'map' });
-    var saved = tool();
-    if (saved === 'token' || saved === 'erase-tokens') browse = 'token';
-    dir = rootDir();
+    bootControls();
+    dropLegacy();
     render();
-    VTT.state.onChange(function () { render(); });
+    VTT.tool.onChange(render);
+    VTT.onPermission(function () { dropLegacy(); render(); });
+    window.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || e.repeat) return;
+      if (e.target && e.target.id === 'find' && filter) {
+        filter = '';
+        e.target.value = '';
+        e.preventDefault();
+        render();
+      }
+    }, true);
+    document.addEventListener('contextmenu', function (e) {
+      if (e.target.closest('input, textarea')) return;
+      e.preventDefault();
+      VTT.tool.clear();
+    });
     if (!gm) return;
     VTT.assets.list().then(function (list) {
       entries = Array.isArray(list) ? list : [];
       error = '';
+      listed = true;
       render();
     }).catch(function () {
       error = tr('fail');
       render();
     });
-    VTT.onPermission(render);
   });
 })();
 </script>

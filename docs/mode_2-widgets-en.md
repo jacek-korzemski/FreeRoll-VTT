@@ -55,7 +55,11 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 
 Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`.
 
-`assets.html` ("Assety") and `map.html` ("Mapa") are the tactical scene. Assets browses table images and `global/map|tokens`, and the switch chooses place map element, place token, erase tokens, erase map elements, edit map elements, or ping. A click or a drag (`map-asset`) puts the object on the map. The map stores `tokens`, `elements` and `ping`. A GM note on a token lives in `gm:notes` and is not sent to players.
+`assets.html` ("Assety") and `map.html` ("Mapa") are the tactical scene. The tool (select, place, erasers, element edit, ping) is this client's cursor: `VTT.tool`. It lives only in the browser, not in `state.json`, and a reload clears it. Escape, right-click, and closing the widget that set the tool also put it away. The same cursor applies to every open map; tokens and elements stay separate on each map.
+
+Assets shows a library: an elements or tokens tab, and a table or `global/map|tokens` source. Clicking a picture picks it up, and clicking it again puts it away. A drag (`map-asset`) places the object on the map under the pointer and does not change the tool.
+
+The map stores each token at `tok.<id>` and each map element at `el.<id>` (`n` is the draw order). A GM note on a token is `gm:note.<id>` and is not sent to players. Older data in the `tokens` and `elements` arrays and the `gm:notes` object is still read, and when the widget can save, it is moved in one `VTT.state.commit` with `expect`. With no tool, the left button pans the map, and on a token it moves the token. Space plus the left button pans even while a tool is held.
 
 ## Anatomy of a widget
 
@@ -144,6 +148,19 @@ Server-enforced private key prefixes:
 | `VTT.assets.read(path, 'text' \| 'json')` | Promise with the file content. |
 | `VTT.assets.pick({ types: ['image'] })` | Opens the file browser, resolves with a path or `null`. GM only. Types: `image`, `html`, `json`, `pdf`. |
 | `VTT.assets.list()` | Promise with the list of files. GM only. |
+
+### Cursor (`VTT.tool`)
+
+One tool per browser, shared by every widget of this client. It is not saved and it is not sent to other players. A reload clears it.
+
+| Call | Meaning |
+|---|---|
+| `VTT.tool.get()` | `null` or `{ id, asset?, owner }`. |
+| `VTT.tool.set({ id, asset })` | Sets the tool. Returns `false` when `id` is unknown or the placement asset is invalid. |
+| `VTT.tool.clear()` | Puts the tool away. |
+| `VTT.tool.onChange(fn)` | `fn(tool)` on every change. Returns an unsubscribe function. |
+
+Map and Assets understand these ids: `place-element`, `place-token` (both require `asset: { src, name }`), `erase-token`, `erase-element`, `edit-element`, `ping`. `null` means select and pan. A widget may swallow the first Escape (`preventDefault` during capture), for example to close its own menu; the next Escape puts the tool away. The table adds `owner` and uses it to clear the tool when that frame goes away.
 
 ### Other widgets
 

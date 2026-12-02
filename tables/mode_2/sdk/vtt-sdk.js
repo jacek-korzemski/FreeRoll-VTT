@@ -35,6 +35,16 @@
   var hoverHandlers = {};
   var dragSessions = {};
   var txn = null;
+  var toolCache = null;
+  var toolCbs = [];
+  var TOOL_IDS = {
+    'place-element': 1,
+    'place-token': 1,
+    'erase-token': 1,
+    'erase-element': 1,
+    'edit-element': 1,
+    'ping': 1
+  };
 
   function clone(v) {
     return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
@@ -291,6 +301,60 @@
     hover: function (kind, handler) { hoverHandlers[kind] = handler; }
   };
 
+  function cleanTool(raw) {
+    if (!raw || typeof raw !== 'object' || !TOOL_IDS[raw.id]) return null;
+    var next = { id: raw.id };
+    if (raw.id === 'place-element' || raw.id === 'place-token') {
+      var asset = raw.asset;
+      var src = asset && typeof asset.src === 'string' ? asset.src : '';
+      if (!src || src.length > 400 || src.indexOf('..') !== -1 || /[\u0000-\u001f\\]/.test(src)) return null;
+      next.asset = {
+        src: src,
+        name: asset && typeof asset.name === 'string' ? asset.name.slice(0, 120) : ''
+      };
+    }
+    return next;
+  }
+
+  function toolSame(a, b) {
+    if (!a || !b || a.id !== b.id) return false;
+    var asrc = a.asset ? a.asset.src : '';
+    var bsrc = b.asset ? b.asset.src : '';
+    var an = a.asset ? a.asset.name : '';
+    var bn = b.asset ? b.asset.name : '';
+    return asrc === bsrc && an === bn;
+  }
+
+  function applyTool(next) {
+    var value = next || null;
+    // Powtórne set() tego samego narzędzia nie zdejmuje ownera dopisanego przez host.
+    if (value && !value.owner && toolCache && toolCache.owner && toolSame(toolCache, value)) return;
+    if (same(toolCache, value)) return;
+    toolCache = value ? clone(value) : null;
+    fire(toolCbs, clone(toolCache));
+  }
+
+  var toolApi = {
+    /** Bieżące narzędzie tego klienta albo null. Nie jest zapisane na serwerze. */
+    get: function () { return clone(toolCache); },
+    /** { id, asset? }. id: place-element, place-token, erase-token, erase-element, edit-element, ping. */
+    set: function (obj) {
+      var next = cleanTool(obj);
+      if (!next) return false;
+      applyTool(next);
+      post({ t: 'tool.set', tool: next });
+      return true;
+    },
+    clear: function () {
+      applyTool(null);
+      post({ t: 'tool.clear' });
+    },
+    onChange: function (fn) {
+      toolCbs.push(fn);
+      return function () { toolCbs = toolCbs.filter(function (f) { return f !== fn; }); };
+    }
+  };
+
   var VTT = {
     version: 1,
     me: cfg.me,
@@ -359,7 +423,8 @@
       return function () { eventCbs[topic] = (eventCbs[topic] || []).filter(function (f) { return f !== fn; }); };
     },
     drag: drag,
-    drop: drop
+    drop: drop,
+    tool: toolApi
   };
 
   // ------------------------------------------------------------ wiadomosci od hosta
@@ -383,6 +448,7 @@
         playersCache = m.players || [];
         bannerCache = m.banner || null;
         widgetsCache = m.widgets || [];
+        toolCache = m.tool ? clone(m.tool) : null;
         ready = true;
         readyCbs.splice(0).forEach(function (fn) { try { fn(); } catch (err) { console.error(err); } });
         break;
@@ -430,6 +496,9 @@
           try { fn(m.data, { topic: m.topic, id: m.eventId }); } catch (err) { console.error(err); }
         });
         break;
+      case 'tool':
+        applyTool(m.tool || null);
+        break;
       case 'drag.hover':
         var hoverFn = hoverHandlers[m.kind];
         if (hoverFn) {
@@ -461,6 +530,14 @@
   });
 
   window.VTT = VTT;
+
+  // Escape w ramce nie dociera do okna stołu. Host zeruje wspólne narzędzie.
+  // Widget może połknąć pierwszy Escape (preventDefault w capture), np. żeby zamknąć podtryb.
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
+    if (toolCache) applyTool(null);
+    post({ t: 'key', key: 'Escape' });
+  });
 
   // Srodkowy przycisk myszy przesuwa plansze. Zdarzenie pada w ramce, wiec host dostaje je stad.
   window.addEventListener('mousedown', function (e) {

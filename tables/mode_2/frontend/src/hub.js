@@ -29,6 +29,21 @@ function hasPatch(p) {
   return p && ((p.set && Object.keys(p.set).length) || (p.unset && p.unset.length) || (p.push && Object.keys(p.push).length))
 }
 
+const TOOL_IDS = new Set(['place-element', 'place-token', 'erase-token', 'erase-element', 'edit-element', 'ping'])
+
+/** Kursor klienta. Nie idzie do state.json. owner zostaje w hoście, żeby zamknięcie ramki zerowało narzędzie. */
+function sanitizeTool(raw, owner) {
+  if (!raw || typeof raw !== 'object' || !TOOL_IDS.has(raw.id)) return null
+  const tool = { id: raw.id, owner }
+  if (raw.id === 'place-element' || raw.id === 'place-token') {
+    const src = raw.asset && typeof raw.asset.src === 'string' ? raw.asset.src : ''
+    if (!src || src.length > 400 || src.includes('..') || /[\u0000-\u001f\\]/.test(src)) return null
+    const name = raw.asset && typeof raw.asset.name === 'string' ? raw.asset.name.slice(0, 120) : ''
+    tool.asset = { src, name }
+  }
+  return tool
+}
+
 /**
  * Host protokolu widgetow. Nie jest komponentem Reacta: trzyma okna iframe, odbiera postMessage
  * i rozmawia z gra przez kontekst (state, mutate, roll, ...), ktory App podaje przy kazdym renderze.
@@ -42,14 +57,25 @@ export class Hub {
     this.waiters = new Map()
     this.reqSeq = 0
     this.drag = null
+    this.tool = null
     this.onMessage = this.onMessage.bind(this)
     this.onHostMove = this.onHostMove.bind(this)
     this.onHostUp = this.onHostUp.bind(this)
+    this.onKeyDown = this.onKeyDown.bind(this)
     window.addEventListener('message', this.onMessage)
+    window.addEventListener('keydown', this.onKeyDown)
   }
 
   destroy() {
     window.removeEventListener('message', this.onMessage)
+    window.removeEventListener('keydown', this.onKeyDown)
+  }
+
+  onKeyDown(e) {
+    if (e.key !== 'Escape' || e.repeat || e.defaultPrevented || !this.tool) return
+    const tag = e.target && e.target.tagName
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+    this.clearTool()
   }
 
   setPanHandler(fn) {
@@ -77,6 +103,32 @@ export class Hub {
   detach(widgetId) {
     this.frames.delete(widgetId)
     this.watchers.forEach((w, id) => { if (w.widgetId === widgetId) this.watchers.delete(id) })
+    if (this.tool && this.tool.owner === widgetId) this.clearTool()
+  }
+
+  clearTool() {
+    if (!this.tool) return
+    this.tool = null
+    this.broadcastTool()
+  }
+
+  setTool(widgetId, raw) {
+    const next = sanitizeTool(raw, widgetId)
+    if (!next) {
+      this.send(widgetId, { t: 'tool', tool: this.tool })
+      return
+    }
+    if (this.tool && this.tool.id === next.id && this.tool.owner === next.owner
+      && JSON.stringify(this.tool.asset || null) === JSON.stringify(next.asset || null)) return
+    this.tool = next
+    this.broadcastTool()
+  }
+
+  broadcastTool() {
+    this.frames.forEach((f, id) => {
+      if (!f.ready) return
+      this.send(id, { t: 'tool', tool: this.tool })
+    })
   }
 
   widgetById(id) {
@@ -262,9 +314,19 @@ export class Hub {
             players: meta.players,
             banner: meta.banner,
             widgets: wlist,
+            tool: this.tool,
           })
           break
         }
+        case 'tool.set':
+          this.setTool(id, m.tool)
+          break
+        case 'tool.clear':
+          this.clearTool()
+          break
+        case 'key':
+          if (m.key === 'Escape') this.clearTool()
+          break
         case 'pan':
           if (this.onPan) this.onPan(m)
           break

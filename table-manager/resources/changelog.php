@@ -7,6 +7,15 @@
 
 return [
     [
+        'version' => 20,
+        'items' => [
+            'Zmiany pulpitu widgetów z numeru 19 weszły do tej paczki i są opisane przy poprzedniej wersji.',
+            'Na stronie serwisu widać oba tryby stołu. Doszła podstrona o własnych widgetach i lista zmian, a poradnik „Jak grać” prowadzi też przez pulpit.',
+            'Strona kart postaci opisuje ten sam szablon na pulpicie widgetów oraz warunek sukcesu przy rzucie z karty.',
+            'W panelu stołów komunikaty logowania, zmiany hasła i błędów formularza są po polsku. Tytuł karty mówi „Zaloguj się”, „Twoje stoły” albo „Profil”.',
+        ],
+    ],
+    [
         'version' => 19,
         'items' => [
             'Na pulpicie widgetów doszedł podgląd PDF. MG wybiera plik ze stołu, a okno pokazuje go w przeglądarce. Drugi widget, „PDF - legacy device”, rysuje ten sam plik na starszym tablecie, na którym przeglądarka nie pokaże PDF sama.',

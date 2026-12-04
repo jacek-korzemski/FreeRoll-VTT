@@ -11,6 +11,7 @@ English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
 - [Rzuty i `@pola`](#rzuty-i-pola)
 - [Rozmowa między widgetami](#rozmowa-między-widgetami)
 - [Przykład: pula tokenów losu i karta postaci](#przykład-pula-tokenów-losu-i-karta-postaci)
+- [Własne widgety gracza](#własne-widgety-gracza)
 - [Oczko, kłódka i uprawnienia](#oczko-kłódka-i-uprawnienia)
 - [Pliki (assety)](#pliki-assety)
 - [Stary szablon jako karta postaci](#stary-szablon-jako-karta-postaci)
@@ -73,7 +74,7 @@ Ping zapisuje `ping` jako `{ x, y, id, by, ts }`. `by` to znacznik instancji map
 
 ## Manifest
 
-Opcjonalny blok JSON na stronie. Serwer czyta go, gdy MG dodaje widget:
+Opcjonalny blok JSON na stronie. Serwer czyta go, gdy ktoś dodaje widget:
 
 ```html
 <script type="application/json" id="vtt-manifest">
@@ -96,7 +97,8 @@ Opcjonalny blok JSON na stronie. Serwer czyta go, gdy MG dodaje widget:
 | `exports` | Klucze, które inne widgety mogą czytać. `["*"]` eksportuje wszystko. Brak na liście = prywatne. |
 | `accepts` | Rodzaje przeciąganych obiektów, które widget przyjmuje jako cel (`"*"` = każdy). |
 | `rolls` | `true` = stół wysyła Ci wspólną historię rzutów (`VTT.rolls`). |
-| `chat` | `true` = stół wysyła dziennik czatu (`VTT.chat`). Osobny plik, nie dane widgetu. |
+| `chat` | `true` = stół wysyła dziennik czatu (`VTT.chat`). Osobny plik, nie dane widgetu. Dziennik otwiera tylko widget stołu, własny widget gracza go nie otwiera. |
+| `gm_only` | `true` = typ może dodać tylko MG. Gracz nie widzi go w **+ Widget**, a serwer odrzuca jego `add` (403). MG dodaje go normalnie i pokazuje okiem, więc wszyscy widzą tę samą instancję. Pole mają `dice`, `fate-die`, `l5r`, `safety`, `party` i `chat`; własny plik z `files/widgets/` może ustawić to samo. |
 | `host` | Tylko wbudowane widgety. `pdf` albo `pdf-legacy`: stół rysuje komponent zamiast ramki. W `files/widgets/` to pole jest ignorowane. |
 
 Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widget i dodaj ponownie.
@@ -108,8 +110,8 @@ Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widg
 | Wywołanie | Znaczenie |
 |---|---|
 | `VTT.ready(fn)` | Wywoła `fn`, gdy stół przekaże widgetowi dane. |
-| `VTT.me` | `{ role: 'gm' \| 'player', name, id, spectator?, actorName? }`. `id` to stabilny profil (`pid`): skrót imienia, ten sam po ponownym logowaniu i na innym komputerze. Prywatne klucze to `priv:<pid>:`. `spectator` znaczy, że MG ogląda stół tego gracza. |
-| `VTT.widget` | `{ id, alias, title }` |
+| `VTT.me` | `{ role: 'gm' \| 'player', name, id, spectator?, actorName? }`. `id` to stabilny profil (`pid`): skrót imienia, ten sam po ponownym logowaniu i na innym komputerze. Prywatne klucze to `priv:<pid>:`. `spectator` znaczy, że MG ogląda stół tego gracza. W **własnym widgecie gracza** (patrz niżej) `role` to `'gm'`: właściciel jest jego gospodarzem i ma narzędzia MG tego widgetu. |
+| `VTT.widget` | `{ id, alias, title, own }`. `own` jest `true` dla własnego widgetu gracza. |
 | `VTT.canEdit` | `true`, jeśli ten klient może zapisywać dane widgetu (MG zawsze może). |
 | `VTT.onPermission(fn)` | Wywołane z nowym `canEdit`, gdy MG przełączy kłódkę. |
 | `VTT.players.list()` / `onChange(fn)` | Lista aktywnych graczy przy stole (`[{ id, name, role }]`). |
@@ -130,7 +132,7 @@ Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widg
 Zasady: klucze `[A-Za-z0-9_.:*-]`, maks. 64 znaki. Wartość to dowolny JSON. Dane jednego widgetu to maks. ok. 400 KB. Klucze **kończące się na `Html`** trzymają tekst, który serwer sanityzuje (dozwolone tagi `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, style `color`, `background-color`, `font-size`, `text-align`). Często wpisywany tekst zapisuj z opóźnieniem (debounce, patrz `text.html`); polling działa co 2 sekundy.
 
 Prywatne prefiksy kluczy (wymuszane przez serwer):
-- `gm:<nazwa>` — widoczne i zapisywalne tylko dla MG (nie trafia w odpowiedziach JSON do graczy).
+- `gm:<nazwa>` — widoczne i zapisywalne tylko dla MG (nie trafia w odpowiedziach JSON do graczy). Wyjątek: we własnym widgecie gracza ma je gracz-właściciel, bo nikt inny tego widgetu nie widzi (tak samo `inbox:` i wzorzec `priv:*`).
 - `priv:<id>:<nazwa>` — `id` to `pid` profilu. Widzi je ten profil. MG w swoim widoku ich nie dostaje, ale w zakładce gracza (podgląd `as`) widzi i może je zmieniać. MG może też usuwać wzorcem `priv:*` lub `priv:*:<sufiks>`. Stare klucze `priv:c_…` (identyfikator sesji) zostały osierocone.
 - `inbox:<nazwa>` — widoczne tylko dla MG, ale gracze mogą dopisywać nowe pozycje przez `VTT.state.push` (np. szept gracza do MG).
 
@@ -165,8 +167,8 @@ Stary czat trzymał wiadomości w `messages` i `priv:*:whispers` widgetu. Tego z
 |---|---|
 | `VTT.assets.url(ścieżka)` | URL do `<img src>` itp. Ścieżka względem `files/`. `global/map`, `global/tokens` i `global/backgrounds` to wspólna biblioteka (tylko odczyt), gdy stół ma włączone globalne assety. |
 | `VTT.assets.read(ścieżka, 'text' \| 'json')` | Obietnica z zawartością pliku. |
-| `VTT.assets.pick({ types: ['image'] })` | Otwiera przeglądarkę plików, zwraca ścieżkę albo `null`. Tylko MG. Typy: `image`, `html`, `json`, `pdf`. |
-| `VTT.assets.list()` | Obietnica z listą plików. Tylko MG. |
+| `VTT.assets.pick({ types: ['image'] })` | Otwiera przeglądarkę plików, zwraca ścieżkę albo `null`. Gracz tylko wybiera istniejący plik (bez wgrywania). Typy: `image`, `html`, `json`, `pdf`. |
+| `VTT.assets.list()` | Obietnica z listą plików. Odczyt dla każdego, wgrywanie i kasowanie tylko MG. |
 
 ### Kursor (`VTT.tool`)
 
@@ -275,6 +277,30 @@ Oba są w repo: `widgets/pool.html` („Pula tokenów losu”) i `widgets/sheet.
 2. Otwórz kłódkę puli i karty A, jeśli gracze mają przesuwać monety. MG zawsze może.
 3. Przeciągnij monetę z puli na kartę A: w puli ubywa monety, a pole `fate` karty rośnie o jeden, w jednej transakcji. Moneta z paska na karcie wraca do puli po przeciągnięciu.
 
+## Własne widgety gracza
+
+W tym samym `state.json` żyją dwa rodzaje widgetów:
+
+- **Widget stołu** (`owner` puste): jedna instancja danych. Dodaje go MG, oko pokazuje go graczom, kłódka puszcza im zapis. Pozycja na pulpicie gracza nie jest pozycją MG.
+- **Własny widget** (`owner` = `pid` gracza): gracz dodaje go sam przyciskiem **+ Widget** (z listy bez typów `gm_only`). Okno i dane widzi tylko ten gracz oraz MG w zakładce tego gracza. Prywatny nie wchodzi w siatkę MG, w gotowe układy ani w wolne miejsca MG, a podgląd drużyny i inicjatywa u MG nie czytają kart, które gracz postawił tylko u siebie. Serwer ustawia mu `editable: true` i `visible: true`, kłódka i oko go nie dotyczą. Dopóki jest prywatny, nie zajmuje kratek stołu MG.
+
+Na własnym widgecie gracz ma zamknięcie, zmianę tytułu (dwuklik) i oko udostępniania, bez oka widoczności, kłódki i aliasu. Może w nim wybrać plik z `files/` (także PDF, obrazek, mapę, szablon karty), ale nie może wgrywać, zakładać folderów ani kasować plików. Limit to 60 widgetów stołu i osobno 20 własnych na gracza. Własny widget nie otwiera czatu ani dziennika stołu i nie ustawia banera.
+
+### Udostępnianie własnego widgetu
+
+Własny widget ma na pasku **oko z menu** (co innego niż oko widoczności u MG). Menu ma trzy pozycje:
+
+- **Tylko ja (prywatny)** — stan początkowy: widget widzisz ty i MG w twojej zakładce.
+- **Pokaż Mistrzowi Gry** — widget ląduje na pierwszym wolnym miejscu wspólnej siatki u MG. MG może go tam przesuwać, zmieniać rozmiar i edytować dane bez pytania o zgodę.
+- **Pokaż wszystkim przy stole** — widget widać u wszystkich graczy. U każdego z nich ląduje na pierwszej wolnej kratce jego własnego pulpitu.
+
+Inni gracze **nigdy** nie mogą edytować takiego widgetu: mają tylko podgląd (`VTT.canEdit` jest dla nich `false`), nie mogą też go zamknąć ani przemianować. Właściciel i MG mogą zawsze. MG może też zmienić albo cofnąć udostępnienie bez zgody gracza — ma to samo oko z menu na swoim stole. Udostępniony widget zajmuje kratki wspólnej siatki (blokuje jej zwężanie, a gotowe układy przycinają go do nowego rozmiaru, nie wysyłając na półkę). Cofnięcie udostępnienia zdejmuje go ze stołu MG i z ekranów innych graczy, u właściciela zostaje bez zmian.
+
+Kolory podpowiadają, skąd widget pochodzi:
+
+- **Złoty gradientowy pasek i złota poświata** — widget pokazany przez MG (widok gracza).
+- **Zielonkawa poświata** przy zwykłym pasku — widget udostępniony przez gracza. W motywie forest poświata jest fioletowa, bo zieleń zlewałaby się z motywem. Plakietka przy tytule mówi, czyj to widget: u właściciela `u MG` albo `przy stole`, u reszty imię właściciela.
+
 ## Oczko, kłódka i uprawnienia
 
 Nagłówek każdego widgetu ma:
@@ -285,7 +311,7 @@ Nagłówek każdego widgetu ma:
 - **minimalizuj**: widget zamienia się w pigułkę na dole; kliknięcie przywraca go w te same komórki. Lokalnie, tylko na Twoim ekranie.
 - **maksymalizuj**: zajmuje całe okno (100% x 100vh, najwyższy z-index). Lokalnie, tylko na Twoim ekranie.
 
-Dwuklik na tytule zmienia nazwę (MG).
+Dwuklik na tytule zmienia nazwę (MG, a gracz we własnym widgecie).
 
 ## Układ, gotowe układy i półka
 
@@ -293,8 +319,8 @@ Nie ma trybu edycji układu: **przeciągasz widget za nagłówek** i **zmieniasz
 
 Nowy widget staje najpierw **w prawo**, także w kolumnach, które już widać na ekranie (do 24). **W dół** spada dopiero, gdy w tej szerokości nie ma miejsca; wtedy siatka dokłada wiersze (do 24). Przeciąganie poza dolną krawędź nadal dokłada wiersze. Przycisk **Przewijanie w bok** (od szerokości tabletu) pozwala przy przeciąganiu rosnąć też w kolumnach poza ekranem. Na telefonie przycisku nie ma; poziomy scroll pojawia się tylko wtedy, gdy kolumny przy minimalnej komórce nie mieszczą się na ekranie.
 
-- **MG**: układ jest wspólny. Gracze widzą każdy pokazany widget w tym samym miejscu co Ty.
-- **Gracze** też mogą przestawiać widgety dla siebie. To zapisuje się tylko w ich przeglądarce i nikomu nie zmienia układu. Gdy MG ruszy dany widget albo przełączy układ, dla tego widgetu znów obowiązuje pozycja MG. Przycisk **Resetuj mój układ** wyrzuca wszystkie własne pozycje gracza.
+- **MG**: układ stołu jest wspólny, a oko, kłódka i gotowe układy działają na nim.
+- **Gracz** nie czyta współrzędnych MG. Widget, który MG mu pokaże (oko, zejście z półki), i jego własny nowy widget trafiają na **pierwszą wolną kratkę jego pulpitu** (od lewej, wiersz po wierszu, w szerokości stołu; gdy brak miejsca, dochodzi wiersz tylko u niego). Rozmiar bierze się z widgetu w chwili położenia. Pozycje zapisują się w profilu gracza (`ui.grid`): przesunięcie albo zmiana rozmiaru u MG nie rusza kopii u gracza, a widget, który już leży i dalej jest widoczny, zostaje tam, gdzie gracz go położył. Schowanie widgetu okiem albo półką kasuje zapis, więc następne pokazanie znowu szuka wolnego miejsca. **Resetuj mój układ** czyści pozycje i układa od nowa wszystko, co gracz właśnie widzi (nie przywraca współrzędnych MG). W zakładce gracza MG układa jego pulpit tak samo.
 - **Gotowe układy (MG)**: pigułki w górnym pasku (np. `Narracja | Walka | Mapa`). Przycisk `+` zapisuje bieżące rozmieszczenie pod nową nazwą, a klik w pigułkę przełącza wszystkich naraz. Układ pamięta dla każdego widgetu pozycję, oko (pokazany lub ukryty) i kłódkę oraz rozmiar siatki. Przy aktywnym układzie `*` znaczy "zmieniony od zapisu". Wtedy przycisk ze strzałkami nadpisuje układ bieżącym stanem, ołówek zmienia nazwę, a krzyżyk usuwa układ. Maksymalnie 20 układów.
 - **Półka**: przełączenie na układ zdejmuje z planszy widgety, których w nim nie ma. Zachowują dane, gracze ich nie widzą i nie zajmują miejsca, więc różne układy mogą używać tych samych komórek. MG widzi je jako przerywane pigułki na dole; klik odkłada widget tam, gdzie był (sąsiedzi robią miejsce). Minimalizacja i maksymalizacja są lokalne dla ekranu i nie należą do układów.
 - **Auto-układ**: przełącznik na pasku, tylko na Twoim ekranie. Po zminimalizowaniu widgetu pozostałe dosuwają się do początku siatki. Po przywróceniu wracają na zapisane miejsca. Przeciąganie zapisuje nowe miejsce tylko tego widgetu.
@@ -303,7 +329,7 @@ Nowy widget staje najpierw **w prawo**, także w kolumnach, które już widać n
 
 Panel **Files** (MG) to mała przeglądarka plików dla `files/`. Przyjmowane typy: `.pdf`, `.html`, `.json`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` (maks. 20 MB). Bez SVG i skryptów. Pliki można przeciągnąć na panel, żeby je wgrać.
 
-- Gracze nie przeglądają plików, ale widgety mogą pokazać każdy plik, który MG wskaże (`VTT.assets.url`).
+- Panel **Files** i wgrywanie są tylko dla MG. Gracz może wybrać istniejący plik dla swojego widgetu (przeglądarka w trybie odczytu), a widgety pokazują każdy plik przez `VTT.assets.url`.
 - Widgety do menu **+ Widget** wrzucasz do `files/widgets/*.html`.
 - Szablony kart postaci mogą leżeć gdziekolwiek, np. w `files/templates/`.
 
@@ -321,7 +347,7 @@ Nieobsługiwane: skrypty w szablonie (`<script>`, `<iframe>`, `<link>` są usuwa
 
 - Widgety działają bez `allow-same-origin`, z CSP (`default-src 'none'`), które blokuje `fetch`, XHR, WebSocket, formularze i ramki zagnieżdżone. Z innych domen mogą się ładować tylko obrazy, media i fonty. Nie dosięgną sesji, DOM stołu ani innych widgetów bezpośrednio.
 - Wgrane pliki są serwowane wyłącznie przez API z `X-Content-Type-Options: nosniff`, a HTML dostaje `Content-Security-Policy: sandbox`.
-- Serwer egzekwuje wszystko: akcje tylko dla MG, widoczność, kłódkę, typ pliku, path traversal, singleton.
+- Serwer egzekwuje wszystko: akcje tylko dla MG, `gm_only`, właściciela widgetu, widoczność, kłódkę, typ pliku, path traversal, singleton.
 - Mimo to używaj tylko widgetów od zaufanych osób. Złośliwy widget może podszyć się pod to, co pokazuje jego własne okno.
 
 ## Uruchamianie mode_2

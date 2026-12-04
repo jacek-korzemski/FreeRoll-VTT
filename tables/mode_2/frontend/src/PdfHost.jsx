@@ -22,7 +22,9 @@ export default function PdfHost({ widget, me, mutate, pickAsset, children }) {
   const [url, setUrl] = useState('')
   const [loading, setLoading] = useState(false)
   const blobRef = useRef(null)
-  const canManage = !!(me && (me.isGm || me.realGm))
+  // zarządza MG oraz właściciel; cudzy udostępniony widget jest tylko do odczytu
+  const own = !!(widget.owner && widget.owner === (me && me.id))
+  const canManage = !!(me && (me.isGm || me.realGm)) || own
   // MG w zakładce gracza nie ma jego plików z dysku: widzi tylko plik stołu i nie rusza listy lokalnej.
   const spectator = !!(me && me.spectator)
   const path = widget.data && typeof widget.data.path === 'string' ? widget.data.path : ''

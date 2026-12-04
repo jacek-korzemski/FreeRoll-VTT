@@ -2,16 +2,23 @@ import { assetBase, apiGet, fetchAssetText, LANG } from './api.js'
 
 const MARK = 'vtt2'
 
+/**
+ * Edycja danych widgetu. MG (i zakładka-spectator) wszystko. Gracz: własne widgety zawsze
+ * (cudze udostępnione są tylko do odczytu), widgety stołu gdy widoczne i odblokowane.
+ */
 function canEditWidget(widget, me) {
   if (me && me.spectator) return true
   const isGm = !!(me && me.isGm)
-  return isGm || (!!widget.visible && !!widget.editable)
+  if (isGm) return true
+  if (widget.owner) return widget.owner === (me && me.id)
+  return !!widget.visible && !!widget.editable
 }
 
-function mePayload(me) {
+/** W swoim widgecie gracz jest gospodarzem: widget dostaje `role: 'gm'` (jak MG na stole), więc ma swoje narzędzia. */
+function mePayload(me, own = false) {
   const spectator = !!(me && me.spectator)
   return {
-    role: spectator ? 'player' : (me && me.isGm ? 'gm' : 'player'),
+    role: own || (!spectator && me && me.isGm) ? 'gm' : 'player',
     name: (me && me.name) || '',
     id: (me && me.id) || '',
     spectator,
@@ -177,10 +184,11 @@ export class Hub {
     }))
   }
 
-  metaPayload() {
+  metaPayload(w) {
     const { state, me } = this.ctx || {}
+    const own = !!(w && w.owner) && w.owner === (me && me.id)
     return {
-      me: mePayload(me),
+      me: mePayload(me, own),
       players: (state && state.players) || [],
       banner: (state && state.banner) || null,
     }
@@ -205,8 +213,6 @@ export class Hub {
     const newEvents = state.events.filter((e) => e.id > this.lastEventId)
     if (newEvents.length) this.lastEventId = newEvents[newEvents.length - 1].id
 
-    const meta = this.metaPayload()
-    const metaJson = JSON.stringify(meta)
     const wlist = this.widgetsList()
     const wlistJson = JSON.stringify(wlist)
 
@@ -221,6 +227,8 @@ export class Hub {
         f.lastCanEdit = canEdit
         this.send(id, { t: 'state', data: w.data || {}, canEdit, widget: this.widgetInfo(w) })
       }
+      const meta = this.metaPayload(w)
+      const metaJson = JSON.stringify(meta)
       if (force || metaJson !== f.lastMeta) {
         f.lastMeta = metaJson
         this.send(id, { t: 'meta', ...meta })
@@ -267,7 +275,8 @@ export class Hub {
   }
 
   widgetInfo(w) {
-    return { id: w.id, alias: w.alias, title: w.title }
+    const me = this.ctx && this.ctx.me
+    return { id: w.id, alias: w.alias, title: w.title, own: !!w.owner && w.owner === (me && me.id), share: w.share || '' }
   }
 
   resendState(widgetId) {
@@ -317,7 +326,7 @@ export class Hub {
     if (!id) return
     const w = this.widgetById(id)
     if (!w) return
-    const isGm = !!this.ctx.me.isGm
+    const me = this.ctx.me
 
     try {
       switch (m.t) {
@@ -326,7 +335,7 @@ export class Hub {
           f.ready = true
           f.lastData = JSON.stringify(w.data || {})
           f.lastCanEdit = canEditWidget(w, me)
-          const meta = this.metaPayload()
+          const meta = this.metaPayload(w)
           f.lastMeta = JSON.stringify(meta)
           const wlist = this.widgetsList()
           f.lastWidgets = JSON.stringify(wlist)
@@ -368,7 +377,7 @@ export class Hub {
           if (this.onPan) this.onPan(m)
           break
         case 'state.patch': {
-          if (!canEditWidget(w, isGm)) break
+          if (!canEditWidget(w, me)) break
           const op = { op: 'data', id }
           if (m.set && Object.keys(m.set).length) op.set = m.set
           if (m.unset && m.unset.length) op.unset = m.unset
@@ -378,7 +387,7 @@ export class Hub {
           break
         }
         case 'state.commit': {
-          if (!canEditWidget(w, isGm)) {
+          if (!canEditWidget(w, me)) {
             this.reply(id, m.id, null, 'Widget jest zablokowany')
             break
           }

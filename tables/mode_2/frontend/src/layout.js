@@ -113,6 +113,56 @@ export function gridRect(g, cell) {
   }
 }
 
+/** Pozycja gracza: kolumny w szerokości stołu, wiersze do GRID_MAX (poniżej wspólnego `rows` wolno). */
+export function validLocal(g, cols) {
+  return !!g && g.c >= 1 && g.r >= 1 && g.w >= 1 && g.h >= 1 && g.c + g.w - 1 <= cols && g.r + g.h - 1 <= GRID_MAX
+}
+
+/**
+ * Pierwsza wolna kratka od lewej, wiersz po wierszu, w szerokości `cols`. Wiersze dokładają się same (do GRID_MAX).
+ * `taken` to lista zajętych prostokątów { c, r, w, h }. Gdy nic się nie mieści, ląduje pod wszystkim (reszta spycha).
+ */
+export function findFreeSpot(taken, w, h, cols) {
+  const width = Math.max(1, Math.min(w, cols))
+  const height = Math.max(1, Math.min(h, GRID_MAX))
+  for (let r = 1; r + height - 1 <= GRID_MAX; r++) {
+    for (let c = 1; c + width - 1 <= cols; c++) {
+      const cand = { c, r, w: width, h: height }
+      if (!taken.some((g) => overlaps(g, cand))) return cand
+    }
+  }
+  const bottom = taken.reduce((m, g) => Math.max(m, g.r + g.h - 1), 0)
+  return { c: 1, r: Math.max(1, Math.min(bottom + 1, GRID_MAX - height + 1)), w: width, h: height }
+}
+
+/**
+ * Układ gracza. Współrzędne MG się nie liczą: zapisane `saved[id].grid` zostaje, reszta (nowe i właśnie pokazane
+ * widgety) dostaje pierwsze wolne miejsce w stabilnej kolejności, rozmiar bierze z `w.grid`.
+ * Zwraca { grids: wszystkie, fresh: tylko nowo ułożone }.
+ */
+export function resolveLocalGrids(widgets, saved, cols) {
+  const grids = {}
+  const fresh = {}
+  const taken = []
+  const missing = []
+  widgets.forEach((w) => {
+    const o = saved && saved[w.id]
+    if (o && validLocal(o.grid, cols)) {
+      grids[w.id] = o.grid
+      taken.push(o.grid)
+    } else {
+      missing.push(w)
+    }
+  })
+  missing.forEach((w) => {
+    const spot = findFreeSpot(taken, w.grid.w, w.grid.h, cols)
+    grids[w.id] = spot
+    fresh[w.id] = spot
+    taken.push(spot)
+  })
+  return { grids, fresh }
+}
+
 /** Dosuwa widoczne widgety do początku siatki, zachowując rozmiar. Zwraca mapę id -> grid. */
 export function compact(items, hiddenIds, cols) {
   const hidden = hiddenIds instanceof Set ? hiddenIds : new Set(hiddenIds)

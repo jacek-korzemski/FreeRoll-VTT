@@ -171,6 +171,9 @@ button.ghost:hover:not(:disabled) {
 .boot { display: grid; place-items: center; height: 100%; color: var(--color-text-dim); }
 
 .app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+/* Przełączenie zakładki MG: stary stan zostaje do czasu odpowiedzi serwera, nic w nim nie klikamy. */
+.app.is-switching .toolbar,
+.app.is-switching .desktop-scroll { pointer-events: none; }
 
 /* ---------------------------------------------------------------- toolbar */
 .toolbar {
@@ -412,6 +415,66 @@ button.ghost:hover:not(:disabled) {
     inset 0 1px 0 rgba(var(--color-text-strong-rgb), 0.06);
 }
 .widget.is-hidden .widget-body { opacity: 0.95; }
+/* widget pokazany przez MG (w widoku gracza): zlota poswiata i zloty gradientowy pasek */
+.widget.is-gm-shared,
+.widget.is-gm-shared:hover {
+  border-color: rgba(226, 178, 60, 0.62);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.56),
+    0 0 22px rgba(226, 178, 60, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+.widget.is-gm-shared .widget-head {
+  background: linear-gradient(180deg, #f0cd6e 0%, #d9a83c 55%, #b8871f 100%);
+  border-bottom-color: rgba(60, 42, 4, 0.5);
+}
+.widget.is-gm-shared .widget-title,
+.widget.is-gm-shared .widget-buttons button,
+.widget.is-gm-shared .lock-info {
+  color: #33240a;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.35);
+}
+.widget.is-gm-shared .widget-buttons button:hover {
+  background: rgba(60, 42, 4, 0.16);
+  border-color: transparent;
+  color: #1d1304;
+  box-shadow: none;
+}
+.widget.is-gm-shared .widget-buttons button.wb-close:hover {
+  background: rgba(140, 20, 20, 0.22);
+  color: #6b0f0f;
+}
+.widget.is-gm-shared .badge {
+  background: rgba(60, 42, 4, 0.13);
+  border-color: rgba(60, 42, 4, 0.24);
+  color: #4a360f;
+  text-shadow: none;
+}
+/* widget udostepniony przez gracza: zwykly pasek, zielonkawa poswiata (w motywie forest fioletowa) */
+.widget.is-player-shared,
+.widget.is-player-shared:hover {
+  border-color: rgba(var(--color-success-rgb), 0.55);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.56),
+    0 0 20px rgba(var(--color-success-rgb), 0.28),
+    inset 0 1px 0 rgba(var(--color-text-strong-rgb), 0.06);
+}
+[data-theme="forest"] .widget.is-player-shared,
+[data-theme="forest"] .widget.is-player-shared:hover {
+  border-color: rgba(192, 132, 252, 0.58);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.56),
+    0 0 20px rgba(192, 132, 252, 0.3),
+    inset 0 1px 0 rgba(var(--color-text-strong-rgb), 0.06);
+}
+.badge.is-share {
+  border-color: rgba(var(--color-success-rgb), 0.4);
+  color: var(--color-success);
+}
+[data-theme="forest"] .badge.is-share {
+  border-color: rgba(192, 132, 252, 0.45);
+  color: #c084fc;
+}
 .widget.is-drop-target { outline: 2px solid var(--color-accent); outline-offset: -2px; box-shadow: 0 0 24px rgba(var(--color-accent-rgb), 0.3); }
 .widget.is-placing { z-index: 3; outline: 2px dashed rgba(var(--color-accent-rgb), 0.85); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65), 0 0 24px rgba(var(--color-accent-rgb), 0.2); }
 .widget.is-placing-bad { outline: 2px dashed var(--color-danger); }
@@ -494,6 +557,55 @@ button.ghost:hover:not(:disabled) {
   color: var(--color-danger-hover);
 }
 .lock-info { display: inline-flex; align-items: center; cursor: default; opacity: 0.8; }
+
+/* oko udostepniania wlasnego widgetu */
+.share-menu { position: relative; display: inline-flex; }
+.widget-buttons button.wb-share.is-on { color: var(--color-success); opacity: 1; }
+[data-theme="forest"] .widget-buttons button.wb-share.is-on { color: #c084fc; }
+.share-menu-list {
+  position: fixed;
+  z-index: 2500;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px;
+  background: linear-gradient(180deg, rgba(var(--color-panel-alt-rgb), 0.98) 0%, rgba(var(--color-bg-deep-rgb), 0.99) 100%);
+  border: 1px solid rgba(var(--color-accent-rgb), 0.32);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 16px rgba(var(--color-accent-rgb), 0.1);
+}
+.share-menu-list button {
+  width: auto;
+  height: auto;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: nowrap;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: var(--color-text);
+  font-size: 12px;
+}
+.share-menu-list button:hover {
+  background: rgba(var(--color-accent-rgb), 0.14);
+  border-color: rgba(var(--color-accent-rgb), 0.28);
+  color: var(--color-text-strong);
+  box-shadow: none;
+}
+.share-menu-list button.is-on {
+  background: rgba(var(--color-accent-rgb), 0.2);
+  color: var(--color-text-strong);
+  font-weight: 600;
+}
+.share-menu-list button.is-on::after {
+  content: '\2713';
+  margin-left: auto;
+  padding-left: 12px;
+  color: var(--color-accent-hover);
+}
 
 .widget-body { position: relative; flex: 1; min-height: 0; }
 .widget-frame { width: 100%; height: 100%; border: 0; display: block; background: transparent; color-scheme: dark; }

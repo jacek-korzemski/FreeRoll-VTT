@@ -577,6 +577,16 @@ function vtt2ReadState()
         if (!isset($w['shelf'])) {
             $state['widgets'][$i]['shelf'] = false;
         }
+        // brak wlasciciela = widget stolu
+        if (!isset($w['owner']) || !is_string($w['owner'])) {
+            $state['widgets'][$i]['owner'] = '';
+        }
+        // udostepnienie wlasnego widgetu: '' = prywatny, 'gm' = widzi tez MG, 'all' = widzi caly stol
+        $share = isset($w['share']) && is_string($w['share']) ? $w['share'] : '';
+        if (!in_array($share, ['', 'gm', 'all'], true) || $state['widgets'][$i]['owner'] === '') {
+            $share = '';
+        }
+        $state['widgets'][$i]['share'] = $share;
     }
     if (!is_array($state['presets'])) {
         $state['presets'] = [];
@@ -646,9 +656,49 @@ function vtt2Mutate(callable $fn)
     }
 }
 
-function vtt2WidgetVisibleTo($w, $isGm)
+/**
+ * Widget z `owner` widzi zawsze wlasciciel (i MG w jego zakladce). Udostepniony (`share`):
+ * 'gm' dodatkowo w widoku samego MG, 'all' u wszystkich przy stole. Prywatny tylko u wlasciciela.
+ * Widget stolu: MG zawsze, gracz gdy widoczny i nie na polce.
+ */
+function vtt2WidgetInView($w, $isGm, $viewPid)
 {
+    $owner = (string)($w['owner'] ?? '');
+    if ($owner !== '') {
+        if ((string)$viewPid !== '' && $owner === (string)$viewPid) {
+            return true;
+        }
+        $share = (string)($w['share'] ?? '');
+        if ($share === 'all') {
+            return true;
+        }
+        return $share === 'gm' && $isGm;
+    }
     return $isGm || (!empty($w['visible']) && empty($w['shelf']));
+}
+
+/** MG moze ruszac kazdy widget (takze przez zakladke gracza). Gracz tylko to, co ma w swoim widoku. */
+function vtt2WidgetAccessible($w, $isGm, $pid)
+{
+    return $isGm || vtt2WidgetInView($w, false, $pid);
+}
+
+function vtt2WidgetOwnedBy($w, $pid)
+{
+    $owner = (string)($w['owner'] ?? '');
+    return $owner !== '' && $owner === (string)$pid;
+}
+
+/** Gracz moze zmieniac i usuwac tylko swoje widgety. Cudzego nie widzi (404), widget stolu jest tylko dla MG (403). */
+function vtt2RequireOwnWidget($w, $pid)
+{
+    $owner = (string)($w['owner'] ?? '');
+    if ($owner === '') {
+        throw new Vtt2Error('Tylko MG', 403);
+    }
+    if ($owner !== (string)$pid) {
+        throw new Vtt2Error('Brak widgetu', 404);
+    }
 }
 
 function vtt2KeyScope($key)
@@ -668,12 +718,15 @@ function vtt2KeyScope($key)
     return ['scope' => 'public', 'owner' => null];
 }
 
-function vtt2FilterWidgetData($data, $isGm, $owner)
+function vtt2FilterWidgetData($data, $isGm, $owner, $widgetOwner = '')
 {
+    // W swoim widgecie gracz jest gospodarzem: widzi tez klucze gm: i inbox:. Gdy widget jest udostepniony,
+    // reszta stolu nie jest gospodarzem, wiec te klucze sa przed nia wycinane jak zwykle.
+    $manager = $isGm || ((string)$widgetOwner !== '' && (string)$widgetOwner === (string)$owner);
     $out = [];
     foreach ((array)$data as $k => $v) {
         $info = vtt2KeyScope((string)$k);
-        if (($info['scope'] === 'gm' || $info['scope'] === 'inbox') && !$isGm) {
+        if (($info['scope'] === 'gm' || $info['scope'] === 'inbox') && !$manager) {
             continue;
         }
         if ($info['scope'] === 'priv' && $info['owner'] !== $owner) {
@@ -692,11 +745,14 @@ function vtt2View($state, $isGm, $owner = '')
 {
     $widgets = [];
     $visibleIds = [];
+    $hiddenOwned = [];
     foreach ($state['widgets'] as $w) {
-        if (vtt2WidgetVisibleTo($w, $isGm)) {
-            $w['data'] = vtt2FilterWidgetData($w['data'], $isGm, $owner);
+        if (vtt2WidgetInView($w, $isGm, $owner)) {
+            $w['data'] = vtt2FilterWidgetData($w['data'], $isGm, $owner, (string)($w['owner'] ?? ''));
             $widgets[] = $w;
             $visibleIds[$w['id']] = true;
+        } elseif ((string)($w['owner'] ?? '') !== '') {
+            $hiddenOwned[$w['id']] = true;
         }
     }
     $events = [];
@@ -704,7 +760,7 @@ function vtt2View($state, $isGm, $owner = '')
         if (!$isGm && ($e['to'] ?? null) === '@gm') {
             continue;
         }
-        if ($isGm || empty($e['scope']) || isset($visibleIds[$e['scope']])) {
+        if (empty($e['scope']) || isset($visibleIds[$e['scope']]) || ($isGm && !isset($hiddenOwned[$e['scope']]))) {
             $events[] = $e;
         }
     }
@@ -712,7 +768,10 @@ function vtt2View($state, $isGm, $owner = '')
     if (is_array($banner)) {
         $bScope = (string)($banner['scope'] ?? '');
         $bAud = (string)($banner['audience'] ?? 'all');
-        if (!$isGm && ($bAud === 'gm' || ($bScope !== '' && !isset($visibleIds[$bScope])))) {
+        if (
+            (!$isGm && ($bAud === 'gm' || ($bScope !== '' && !isset($visibleIds[$bScope]))))
+            || ($bScope !== '' && isset($hiddenOwned[$bScope]))
+        ) {
             $banner = null;
         }
     } else {
@@ -838,6 +897,7 @@ function vtt2NormalizeManifest($raw, $fallbackName, $builtin = false)
         'accepts' => $list($raw['accepts'] ?? []),
         'rolls' => !empty($raw['rolls']),
         'chat' => !empty($raw['chat']),
+        'gm_only' => !empty($raw['gm_only']),
     ];
     // host: widget rysowany przez stol, nie w ramce. Tylko wbudowane pliki, znane wartosci.
     if ($builtin && isset($raw['host']) && in_array($raw['host'], ['pdf', 'pdf-legacy'], true)) {
@@ -1054,6 +1114,22 @@ function vtt2ValidateGrid($grid, $layout)
     return ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
 }
 
+/** Pozycja własnego widgetu gracza: kolumny muszą mieścić się w stole, wiersze mogą zejść poniżej layout.rows (do 24). */
+function vtt2ValidateOwnGrid($grid, $layout)
+{
+    if (!is_array($grid)) {
+        throw new Vtt2Error('Brak pozycji');
+    }
+    $c = (int)($grid['c'] ?? 0);
+    $r = (int)($grid['r'] ?? 0);
+    $w = (int)($grid['w'] ?? 0);
+    $h = (int)($grid['h'] ?? 0);
+    if ($c < 1 || $r < 1 || $w < 1 || $h < 1 || $c + $w - 1 > (int)$layout['cols'] || $r + $h - 1 > 24) {
+        throw new Vtt2Error('Pozycja poza siatka');
+    }
+    return ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
+}
+
 function vtt2FindPreset(&$state, $id)
 {
     foreach ($state['presets'] as $i => $p) {
@@ -1083,7 +1159,11 @@ function vtt2GridOverlaps($a, $b)
 function vtt2SpotFree($state, $cand)
 {
     foreach ($state['widgets'] as $other) {
+        // prywatne widgety graczy nie leza na stole MG; udostepnione juz tak
         if (!empty($other['shelf'])) {
+            continue;
+        }
+        if ((string)($other['owner'] ?? '') !== '' && (string)($other['share'] ?? '') === '') {
             continue;
         }
         if (vtt2GridOverlaps($cand, $other['grid'])) {
@@ -1091,6 +1171,36 @@ function vtt2SpotFree($state, $cand)
         }
     }
     return true;
+}
+
+/** Wolne miejsce wsrod widgetow jednego gracza (tylko gdy klient nie podal pozycji). Nie rusza wspolnej siatki. */
+function vtt2FindOwnSpot($state, $pid, $w, $h)
+{
+    $cols = (int)$state['layout']['cols'];
+    $w = max(1, min($w, $cols));
+    $h = max(1, min($h, 24));
+    $taken = [];
+    foreach ($state['widgets'] as $other) {
+        if (vtt2WidgetOwnedBy($other, $pid)) {
+            $taken[] = $other['grid'];
+        }
+    }
+    for ($r = 1; $r + $h - 1 <= 24; $r++) {
+        for ($c = 1; $c + $w - 1 <= $cols; $c++) {
+            $cand = ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
+            $free = true;
+            foreach ($taken as $g) {
+                if (vtt2GridOverlaps($cand, $g)) {
+                    $free = false;
+                    break;
+                }
+            }
+            if ($free) {
+                return $cand;
+            }
+        }
+    }
+    throw new Vtt2Error('Brak miejsca');
 }
 
 /**
@@ -1169,14 +1279,16 @@ function vtt2LooseEqual($a, $b)
     return json_encode($a) === json_encode($b) || $a == $b;
 }
 
-function vtt2RequireKeyPerm($key, $mode, $isGm, $cid)
+/** $owns: zapis we własnym widgecie gracza, gdzie gracz jest gospodarzem (klucze gm: i inbox: jak u MG). */
+function vtt2RequireKeyPerm($key, $mode, $isGm, $cid, $owns = false)
 {
     $info = vtt2KeyScope($key);
-    if ($info['scope'] === 'gm' && !$isGm) {
+    $manager = $isGm || $owns;
+    if ($info['scope'] === 'gm' && !$manager) {
         throw new Vtt2Error('Tylko MG', 403);
     }
     if ($info['scope'] === 'inbox') {
-        if ($mode !== 'push' && !$isGm) {
+        if ($mode !== 'push' && !$manager) {
             throw new Vtt2Error('Tylko MG', 403);
         }
     } elseif ($info['scope'] === 'priv') {
@@ -1189,34 +1301,57 @@ function vtt2RequireKeyPerm($key, $mode, $isGm, $cid)
 function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
 {
     $type = $op['op'] ?? '';
-    if (in_array($type, ['add', 'remove', 'update', 'layout', 'preset-save', 'preset-rename', 'preset-apply', 'preset-delete'], true) && !$isGm) {
+    if (in_array($type, ['layout', 'preset-save', 'preset-rename', 'preset-apply', 'preset-delete'], true) && !$isGm) {
         throw new Vtt2Error('Tylko MG', 403);
     }
 
     switch ($type) {
         case 'add':
             $src = (string)($op['src'] ?? '');
+            // Gracz dodaje wlasny widget (owner = jego pid), MG widget stolu.
+            $isOwn = !$isGm;
+            if ($isOwn) {
+                if (!vtt2ValidPid($cid)) {
+                    throw new Vtt2Error('Brak profilu gracza', 403);
+                }
+                if (!preg_match('#^(?:builtin:[A-Za-z0-9_-]{1,60}\.html|file:widgets/[^/]+\.html)$#', $src)) {
+                    throw new Vtt2Error('Tego widgetu nie mozna dodac', 403);
+                }
+            }
             $path = vtt2ResolveWidgetSrc($src);
             $html = (string)file_get_contents($path);
             $fallbackName = pathinfo($path, PATHINFO_FILENAME);
             $manifest = vtt2NormalizeManifest(vtt2ParseManifest($html), $fallbackName, strpos($src, 'builtin:') === 0);
-            if ($manifest['singleton']) {
-                foreach ($state['widgets'] as $w) {
-                    if ($w['src'] === $src) {
-                        throw new Vtt2Error('Ten widget moze wystapic tylko raz', 409);
-                    }
+            if ($isOwn && $manifest['gm_only']) {
+                throw new Vtt2Error('Ten widget moze dodac tylko MG', 403);
+            }
+            $ownerPid = $isOwn ? (string)$cid : '';
+            $inScope = 0;
+            foreach ($state['widgets'] as $w) {
+                if ((string)($w['owner'] ?? '') !== $ownerPid) {
+                    continue;
+                }
+                $inScope++;
+                if ($manifest['singleton'] && $w['src'] === $src) {
+                    throw new Vtt2Error('Ten widget moze wystapic tylko raz', 409);
                 }
             }
-            if (count($state['widgets']) >= 60) {
+            if ($inScope >= ($isOwn ? 20 : 60)) {
                 throw new Vtt2Error('Za duzo widgetow');
             }
-            $maxCols = isset($op['maxCols']) ? max(1, min(24, (int)$op['maxCols'])) : null;
-            $grid = isset($op['grid'])
-                ? vtt2ValidateGrid($op['grid'], $state['layout'])
-                : vtt2FindFreeSpot($state, $manifest['size'][0], $manifest['size'][1], $maxCols);
+            if ($isOwn) {
+                $grid = isset($op['grid'])
+                    ? vtt2ValidateOwnGrid($op['grid'], $state['layout'])
+                    : vtt2FindOwnSpot($state, $ownerPid, $manifest['size'][0], $manifest['size'][1]);
+            } else {
+                $maxCols = isset($op['maxCols']) ? max(1, min(24, (int)$op['maxCols'])) : null;
+                $grid = isset($op['grid'])
+                    ? vtt2ValidateGrid($op['grid'], $state['layout'])
+                    : vtt2FindFreeSpot($state, $manifest['size'][0], $manifest['size'][1], $maxCols);
+            }
             $title = isset($op['title']) && is_string($op['title']) && trim($op['title']) !== ''
                 ? mb_substr(trim($op['title']), 0, 60) : $manifest['name'];
-            $alias = isset($op['alias']) && is_string($op['alias']) && preg_match('/^[a-z0-9_-]{1,32}$/', $op['alias'])
+            $alias = $isGm && isset($op['alias']) && is_string($op['alias']) && preg_match('/^[a-z0-9_-]{1,32}$/', $op['alias'])
                 ? $op['alias'] : $title;
             $id = 'w' . $state['nextId']++;
             $state['widgets'][] = [
@@ -1225,10 +1360,12 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
                 'alias' => vtt2SlugAlias($alias, $state),
                 'title' => $title,
                 'grid' => $grid,
-                'visible' => !empty($op['visible']),
-                'editable' => false,
+                'visible' => $isOwn ? true : !empty($op['visible']),
+                'editable' => $isOwn,
                 'shelf' => false,
                 'gv' => 0,
+                'owner' => $ownerPid,
+                'share' => '',
                 'manifest' => $manifest,
                 'data' => new stdClass(),
             ];
@@ -1238,6 +1375,9 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             $i = vtt2FindWidget($state, (string)($op['id'] ?? ''));
             if ($i < 0) {
                 throw new Vtt2Error('Brak widgetu', 404);
+            }
+            if (!$isGm) {
+                vtt2RequireOwnWidget($state['widgets'][$i], $cid);
             }
             $removedId = $state['widgets'][$i]['id'];
             array_splice($state['widgets'], $i, 1);
@@ -1251,8 +1391,16 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             if ($i < 0) {
                 throw new Vtt2Error('Brak widgetu', 404);
             }
-            $set = $op['set'] ?? [];
+            $set = isset($op['set']) && is_array($op['set']) ? $op['set'] : [];
+            if (!$isGm) {
+                // gracz zmienia tylko tytul swojego widgetu: oko, kłódka, alias, półka i siatka zostają przy MG
+                vtt2RequireOwnWidget($state['widgets'][$i], $cid);
+                if (array_diff(array_keys($set), ['title']) !== []) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+            }
             $w = &$state['widgets'][$i];
+            $isOwnedWidget = (string)($w['owner'] ?? '') !== '';
             if (isset($set['title']) && is_string($set['title'])) {
                 $w['title'] = mb_substr(trim($set['title']), 0, 60);
             }
@@ -1268,11 +1416,16 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
                 $w['alias'] = $set['alias'];
             }
             if (isset($set['grid'])) {
-                $newGrid = vtt2ValidateGrid($set['grid'], $state['layout']);
-                if ($newGrid !== $w['grid']) {
-                    $w['gv'] = (int)($w['gv'] ?? 0) + 1;
+                // prywatny widget gracza ma wlasna siatke; udostepniony lezy juz na wspolnej siatce stolu
+                if ($isOwnedWidget && (string)($w['share'] ?? '') === '') {
+                    $w['grid'] = vtt2ValidateOwnGrid($set['grid'], $state['layout']);
+                } else {
+                    $newGrid = vtt2ValidateGrid($set['grid'], $state['layout']);
+                    if ($newGrid !== $w['grid']) {
+                        $w['gv'] = (int)($w['gv'] ?? 0) + 1;
+                    }
+                    $w['grid'] = $newGrid;
                 }
-                $w['grid'] = $newGrid;
             }
             if (array_key_exists('shelf', $set)) {
                 $w['shelf'] = (bool)$set['shelf'];
@@ -1286,10 +1439,42 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             unset($w);
             return null;
 
+        case 'share':
+            // Udostepnienie wlasnego widgetu: 'gm' ląduje na stole MG, 'all' u wszystkich, '' znowu prywatny.
+            // Zgoda nie jest wymagana w druga strone: MG moze zmienic albo cofnac udostepnienie zawsze.
+            $i = vtt2FindWidget($state, (string)($op['id'] ?? ''));
+            if ($i < 0) {
+                throw new Vtt2Error('Brak widgetu', 404);
+            }
+            $w = &$state['widgets'][$i];
+            $owner = (string)($w['owner'] ?? '');
+            if ($owner === '') {
+                throw new Vtt2Error('Udostepniac mozna tylko wlasne widgety', 400);
+            }
+            if (!$isGm && $owner !== (string)$cid) {
+                throw new Vtt2Error('Brak widgetu', 404);
+            }
+            $mode = isset($op['mode']) && is_string($op['mode']) ? $op['mode'] : '';
+            if (!in_array($mode, ['', 'gm', 'all'], true)) {
+                throw new Vtt2Error('Nieprawidlowy tryb udostepnienia');
+            }
+            $wasShared = (string)($w['share'] ?? '') !== '';
+            $w['share'] = $mode;
+            if ($mode !== '' && !$wasShared) {
+                // widget wchodzi na wspolna siatke: pierwsze wolne miejsce u MG, moze dolożyć wiersze
+                $w['grid'] = vtt2FindFreeSpot($state, (int)$w['grid']['w'], (int)$w['grid']['h']);
+            }
+            unset($w);
+            return null;
+
         case 'layout':
             $cols = max(4, min(24, (int)($op['cols'] ?? $state['layout']['cols'])));
             $rows = max(2, min(24, (int)($op['rows'] ?? $state['layout']['rows'])));
             foreach ($state['widgets'] as $w) {
+                // prywatne widgety graczy maja wlasna siatke, udostepnione leza na wspolnej
+                if ((string)($w['owner'] ?? '') !== '' && (string)($w['share'] ?? '') === '') {
+                    continue;
+                }
                 if ($w['grid']['c'] + $w['grid']['w'] - 1 > $cols || $w['grid']['r'] + $w['grid']['h'] - 1 > $rows) {
                     throw new Vtt2Error('Siatka za mala dla istniejacych widgetow');
                 }
@@ -1301,7 +1486,7 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             $name = isset($op['name']) && is_string($op['name']) ? mb_substr(trim($op['name']), 0, 40) : '';
             $items = [];
             foreach ($state['widgets'] as $w) {
-                if (!empty($w['shelf'])) {
+                if (!empty($w['shelf']) || (string)($w['owner'] ?? '') !== '') {
                     continue;
                 }
                 $items[] = [
@@ -1377,6 +1562,13 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
                 $byId[$item['id']] = $item;
             }
             foreach ($state['widgets'] as $wi => $w) {
+                if ((string)($w['owner'] ?? '') !== '') {
+                    // udostepniony lezy na wspolnej siatce: tylko przyciecie do nowego rozmiaru, bez okna i półki
+                    if ((string)($w['share'] ?? '') !== '') {
+                        $state['widgets'][$wi]['grid'] = vtt2ClampGrid($w['grid'], $cols, $rows);
+                    }
+                    continue;
+                }
                 if (isset($byId[$w['id']])) {
                     $item = $byId[$w['id']];
                     $state['widgets'][$wi]['grid'] = vtt2ClampGrid($item['grid'], $cols, $rows);
@@ -1398,14 +1590,26 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
                 throw new Vtt2Error('Brak widgetu', 404);
             }
             $w = &$state['widgets'][$i];
-            if (!$isGm && (empty($w['visible']) || !empty($w['shelf']) || empty($w['editable']))) {
-                throw new Vtt2Error('Widget jest zablokowany', 403);
+            // wlasny widget: wlasciciel pisze zawsze (kłódka go nie dotyczy), inni gracze nigdy
+            // (nawet udostepnionego). Widget stolu: widoczny i odblokowany. MG pisze wszedzie.
+            $owns = vtt2WidgetOwnedBy($w, $cid);
+            if (!$isGm) {
+                if ((string)($w['owner'] ?? '') !== '') {
+                    if (!$owns) {
+                        if ((string)($w['share'] ?? '') === 'all') {
+                            throw new Vtt2Error('Tylko wlasciciel moze edytowac ten widget', 403);
+                        }
+                        throw new Vtt2Error('Brak widgetu', 404);
+                    }
+                } elseif (empty($w['visible']) || !empty($w['shelf']) || empty($w['editable'])) {
+                    throw new Vtt2Error('Widget jest zablokowany', 403);
+                }
             }
             $data = (array)$w['data'];
             if (!empty($op['expect']) && is_array($op['expect'])) {
                 foreach ($op['expect'] as $key => $expected) {
                     $key = vtt2CleanKey((string)$key);
-                    vtt2RequireKeyPerm($key, 'expect', $isGm, $cid);
+                    vtt2RequireKeyPerm($key, 'expect', $isGm, $cid, $owns);
                     $current = array_key_exists($key, $data) ? $data[$key] : null;
                     if (!vtt2LooseEqual($current, $expected)) {
                         throw new Vtt2Error('Stan widgetu sie zmienil, sprobuj ponownie', 409);
@@ -1413,7 +1617,7 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
                 }
             }
             foreach ((array)($op['unset'] ?? []) as $rawKey) {
-                if ($isGm && is_string($rawKey) && preg_match('/^priv:\*(:[A-Za-z0-9_.:\-]{1,40})?$/', $rawKey, $wm)) {
+                if (($isGm || $owns) && is_string($rawKey) && preg_match('/^priv:\*(:[A-Za-z0-9_.:\-]{1,40})?$/', $rawKey, $wm)) {
                     $suffix = $wm[1] ?? '';
                     foreach (array_keys($data) as $existingKey) {
                         if (strpos($existingKey, 'priv:') === 0 && ($suffix === '' || substr($existingKey, -strlen($suffix)) === $suffix)) {
@@ -1423,12 +1627,12 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
                     continue;
                 }
                 $key = vtt2CleanKey((string)$rawKey);
-                vtt2RequireKeyPerm($key, 'unset', $isGm, $cid);
+                vtt2RequireKeyPerm($key, 'unset', $isGm, $cid, $owns);
                 unset($data[$key]);
             }
             foreach ((array)($op['set'] ?? []) as $key => $value) {
                 $key = vtt2CleanKey((string)$key);
-                vtt2RequireKeyPerm($key, 'set', $isGm, $cid);
+                vtt2RequireKeyPerm($key, 'set', $isGm, $cid, $owns);
                 if (is_string($value) && substr($key, -4) === 'Html') {
                     $value = vtt2SanitizeHtml($value);
                 }
@@ -1436,7 +1640,7 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             }
             foreach ((array)($op['push'] ?? []) as $key => $spec) {
                 $key = vtt2CleanKey((string)$key);
-                vtt2RequireKeyPerm($key, 'push', $isGm, $cid);
+                vtt2RequireKeyPerm($key, 'push', $isGm, $cid, $owns);
                 $val = is_array($spec) && array_key_exists('value', $spec) ? $spec['value'] : $spec;
                 $limit = is_array($spec) && isset($spec['limit']) ? max(1, min(500, (int)$spec['limit'])) : 200;
                 if (is_string($val) && substr($key, -4) === 'Html') {
@@ -1464,7 +1668,7 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             $scope = isset($op['scope']) && is_string($op['scope']) ? $op['scope'] : null;
             if ($scope !== null) {
                 $i = vtt2FindWidget($state, $scope);
-                if ($i < 0 || !vtt2WidgetVisibleTo($state['widgets'][$i], $isGm)) {
+                if ($i < 0 || !vtt2WidgetAccessible($state['widgets'][$i], $isGm, $cid)) {
                     throw new Vtt2Error('Brak widgetu', 404);
                 }
             } elseif (!$isGm) {
@@ -1491,8 +1695,12 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
         case 'banner':
             $scope = (string)($op['scope'] ?? '');
             $i = vtt2FindWidget($state, $scope);
-            if ($i < 0 || !vtt2WidgetVisibleTo($state['widgets'][$i], $isGm)) {
+            if ($i < 0 || !vtt2WidgetAccessible($state['widgets'][$i], $isGm, $cid)) {
                 throw new Vtt2Error('Brak widgetu', 404);
+            }
+            if ((string)($state['widgets'][$i]['owner'] ?? '') !== '') {
+                // jeden baner na caly stol: wlasny widget gracza nie moze go ustawic ani zdjac
+                throw new Vtt2Error('Baner tylko z widgetu stolu', 403);
             }
             $b = $op['banner'] ?? null;
             if ($b === null) {
@@ -1658,23 +1866,32 @@ function vtt2HandleUpload()
     return ($dir === '' ? '' : $dir . '/') . $name;
 }
 
-function vtt2ListWidgetCatalog()
+/** Gracz nie dostaje typow z `gm_only`. */
+function vtt2ListWidgetCatalog($forGm = true)
 {
     $out = [];
     foreach ((array)glob(VTT2_WIDGETS_DIR . '/*.html') as $path) {
         $html = (string)file_get_contents($path);
+        $manifest = vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME), true);
+        if (!$forGm && $manifest['gm_only']) {
+            continue;
+        }
         $out[] = [
             'src' => 'builtin:' . basename($path),
             'origin' => 'builtin',
-            'manifest' => vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME), true),
+            'manifest' => $manifest,
         ];
     }
     foreach ((array)glob(VTT2_FILES_DIR . '/widgets/*.html') as $path) {
         $html = (string)file_get_contents($path);
+        $manifest = vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME), false);
+        if (!$forGm && $manifest['gm_only']) {
+            continue;
+        }
         $out[] = [
             'src' => 'file:widgets/' . basename($path),
             'origin' => 'file',
-            'manifest' => vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME), false),
+            'manifest' => $manifest,
         ];
     }
     return $out;
@@ -2370,7 +2587,8 @@ function vtt2ChatDelta($clientSeq, $clientEpoch, $isGm, $pid)
 function vtt2ChatAccess($state, $viewerGm, $needEdit)
 {
     foreach ($state['widgets'] as $w) {
-        if (empty($w['manifest']['chat']) || !empty($w['shelf'])) {
+        // wlasny widget gracza nie otwiera dziennika stolu
+        if (empty($w['manifest']['chat']) || !empty($w['shelf']) || (string)($w['owner'] ?? '') !== '') {
             continue;
         }
         if ($viewerGm) {
@@ -2630,7 +2848,7 @@ function vtt2Dispatch()
             case 'widget-file':
                 $state = vtt2ReadState();
                 $i = vtt2FindWidget($state, (string)($_GET['id'] ?? ''));
-                if ($i < 0 || !vtt2WidgetVisibleTo($state['widgets'][$i], $isGm)) {
+                if ($i < 0 || !vtt2WidgetAccessible($state['widgets'][$i], $isGm, (string)($auth['pid'] ?? ''))) {
                     throw new Vtt2Error('Brak widgetu', 404);
                 }
                 $path = vtt2ResolveWidgetSrc($state['widgets'][$i]['src']);
@@ -2659,16 +2877,11 @@ function vtt2Dispatch()
                 vtt2ServeFile($path, $ext);
 
             case 'widgets-list':
-                if (!$isGm) {
-                    throw new Vtt2Error('Tylko MG', 403);
-                }
                 vtt2Ensure();
-                vtt2Json(['success' => true, 'widgets' => vtt2ListWidgetCatalog()]);
+                vtt2Json(['success' => true, 'widgets' => vtt2ListWidgetCatalog($isGm)]);
 
             case 'assets-list':
-                if (!$isGm) {
-                    throw new Vtt2Error('Tylko MG', 403);
-                }
+                // odczyt dla kazdego zalogowanego (wybor pliku do widgetu); wgrywanie i kasowanie zostaja przy MG
                 vtt2Ensure();
                 vtt2Json(['success' => true, 'entries' => array_merge(vtt2ListFiles(), vtt2ListGlobalEntries()), 'allowed' => VTT2_ALLOWED_EXT, 'maxBytes' => VTT2_MAX_UPLOAD_BYTES]);
 

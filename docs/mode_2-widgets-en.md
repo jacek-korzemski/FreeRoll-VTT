@@ -11,6 +11,7 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 - [Rolls and `@fields`](#rolls-and-fields)
 - [Widgets talking to each other](#widgets-talking-to-each-other)
 - [Example: fate token pool and character sheet](#example-fate-token-pool-and-character-sheet)
+- [Player widgets](#player-widgets)
 - [Visibility, lock and permissions](#visibility-lock-and-permissions)
 - [Files (assets)](#files-assets)
 - [Using an old template as a character sheet](#using-an-old-template-as-a-character-sheet)
@@ -73,7 +74,7 @@ A ping stores `ping` as `{ x, y, id, by, ts }`. `by` is a per-map-instance token
 
 ## The manifest
 
-An optional JSON block in the page. The server reads it when the GM adds the widget:
+An optional JSON block in the page. The server reads it when someone adds the widget:
 
 ```html
 <script type="application/json" id="vtt-manifest">
@@ -96,7 +97,8 @@ An optional JSON block in the page. The server reads it when the GM adds the wid
 | `exports` | Keys other widgets may read from this widget. `["*"]` exports everything. Not listed = private. |
 | `accepts` | Drag kinds this widget accepts as a drop target (`"*"` = any). |
 | `rolls` | `true` = the table pushes the shared roll history to you (`VTT.rolls`). |
-| `chat` | `true` = the table pushes the chat log (`VTT.chat`). A separate file, not widget data. |
+| `chat` | `true` = the table pushes the chat log (`VTT.chat`). A separate file, not widget data. Only a table widget opens the log; a player's own widget does not. |
+| `gm_only` | `true` = only the GM can add this type. Players do not see it in **+ Widget** and the server rejects their `add` (403). The GM adds it normally and shows it with the eye, so everyone sees the same instance. Set on `dice`, `fate-die`, `l5r`, `safety`, `party` and `chat`; your own file in `files/widgets/` can set it too. |
 | `host` | Built-in widgets only. `pdf` or `pdf-legacy`: the table draws a component instead of a frame. The field is ignored in `files/widgets/`. |
 
 The manifest is stored when the widget is added. Change it later by removing and re-adding the widget.
@@ -108,8 +110,8 @@ The manifest is stored when the widget is added. Change it later by removing and
 | Call | Meaning |
 |---|---|
 | `VTT.ready(fn)` | Runs `fn` when the table has sent the widget its data. |
-| `VTT.me` | `{ role: 'gm' \| 'player', name, id, spectator?, actorName? }`. `id` is the stable profile (`pid`): a hash of the name, the same after logging in again and on another computer. Private keys are `priv:<pid>:`. `spectator` means the GM is viewing that player's table. |
-| `VTT.widget` | `{ id, alias, title }` |
+| `VTT.me` | `{ role: 'gm' \| 'player', name, id, spectator?, actorName? }`. `id` is the stable profile (`pid`): a hash of the name, the same after logging in again and on another computer. Private keys are `priv:<pid>:`. `spectator` means the GM is viewing that player's table. In a **player's own widget** (see below) `role` is `'gm'`: the owner is its host and has the GM tools of that widget. |
+| `VTT.widget` | `{ id, alias, title, own }`. `own` is `true` for a player's own widget. |
 | `VTT.canEdit` | `true` if this client may write the widget's data (the GM always may). |
 | `VTT.onPermission(fn)` | Called with the new `canEdit` when the GM toggles the padlock. |
 | `VTT.players.list()` / `onChange(fn)` | Active players at the table (`[{ id, name, role }]`). |
@@ -130,7 +132,7 @@ The manifest is stored when the widget is added. Change it later by removing and
 Rules: keys match `[A-Za-z0-9_.:*-]`, max 64 chars. Values are anything JSON. One widget's data is limited to about 400 KB. Keys that **end with `Html`** hold a string that the server sanitizes (allowed tags `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, styles `color`, `background-color`, `font-size`, `text-align`). Write often-typed text with a debounce (see `text.html`); polling runs every 2 seconds.
 
 Server-enforced private key prefixes:
-- `gm:<name>` — readable and writable only by the GM (stripped from player JSON responses).
+- `gm:<name>` — readable and writable only by the GM (stripped from player JSON responses). Exception: in a player's own widget the owning player has them, because nobody else sees that widget (same for `inbox:` and the `priv:*` pattern).
 - `priv:<id>:<name>` — `id` is the profile `pid`. That profile can read it. The GM's own view does not include other players' keys, but the player tab (the `as` view) shows them and the GM can change them. The GM can also unset `priv:*` or `priv:*:<suffix>`. Old `priv:c_…` keys (session ids) are orphaned.
 - `inbox:<name>` — readable only by the GM, while players may append entries using `VTT.state.push` (e.g. player-to-GM whispers).
 
@@ -165,8 +167,8 @@ The old chat stored messages in the widget's `messages` and `priv:*:whispers`. T
 |---|---|
 | `VTT.assets.url(path)` | URL for `<img src>` etc. `path` is relative to `files/`. `global/map`, `global/tokens` and `global/backgrounds` are the shared library (read-only) when the table has global assets on. |
 | `VTT.assets.read(path, 'text' \| 'json')` | Promise with the file content. |
-| `VTT.assets.pick({ types: ['image'] })` | Opens the file browser, resolves with a path or `null`. GM only. Types: `image`, `html`, `json`, `pdf`. |
-| `VTT.assets.list()` | Promise with the list of files. GM only. |
+| `VTT.assets.pick({ types: ['image'] })` | Opens the file browser, resolves with a path or `null`. A player can only pick an existing file (no upload). Types: `image`, `html`, `json`, `pdf`. |
+| `VTT.assets.list()` | Promise with the list of files. Readable by everyone; upload and delete are GM only. |
 
 ### Cursor (`VTT.tool`)
 
@@ -275,6 +277,30 @@ Both are included: `widgets/pool.html` ("Pula tokenów losu") and `widgets/sheet
 2. Unlock the pool and sheet A (padlock) if players should move coins. The GM can always.
 3. Drag a coin from the pool onto sheet A: the pool loses a coin and the sheet's `fate` goes up by one, in one transaction. Drag a coin from the sheet strip back to the pool to return it.
 
+## Player widgets
+
+Two kinds of widgets live in the same `state.json`:
+
+- **Table widget** (`owner` empty): one instance of the data. The GM adds it, the eye shows it to players, the padlock lets them write. A position on a player's desktop is not the GM's position.
+- **Own widget** (`owner` = the player's `pid`): the player adds it with **+ Widget** (the list leaves out `gm_only` types). Only that player and the GM, in that player's tab, see the window and the data. While private, it does not enter the GM's grid, the saved layouts or the GM's free spots, and the party monitor and initiative on the GM side do not read cards a player placed only for themselves. The server sets `editable: true` and `visible: true`; the padlock and the eye do not apply.
+
+On an own widget the player has close, rename (double-click) and the sharing eye, but no visibility eye, padlock or alias. They can pick a file from `files/` in it (a PDF, image, map, sheet template) but cannot upload, create folders or delete files. The limit is 60 table widgets and, separately, 20 own widgets per player. An own widget does not open the chat or the table log and cannot set the banner.
+
+### Sharing an own widget
+
+An own widget carries an **eye with a menu** on its bar (not the GM's visibility eye). The menu has three entries:
+
+- **Only me (private)** — the initial state: only you and the GM, in your tab, see the widget.
+- **Show to the GM** — the widget lands on the first free spot of the shared grid on the GM's table. The GM can move it, resize it and edit its data without asking for consent.
+- **Show everyone at the table** — everybody sees the widget. On each player's desktop it lands on the first free cell of their own layout.
+
+Other players can **never** edit such a widget: they get a read-only view (`VTT.canEdit` is `false` for them) and cannot close or rename it. The owner and the GM always can. The GM may also change or revoke the sharing without the player's consent — the same eye menu is on the GM's table. A shared widget occupies cells of the shared grid (it blocks shrinking, and saved layouts only clamp it to the new size instead of shelving it). Revoking the share removes it from the GM's table and from the other players' screens; for the owner nothing changes.
+
+Colors tell where a widget comes from:
+
+- **Golden gradient bar and a golden glow** — a widget shown by the GM (in the player view).
+- **Greenish glow** with the regular bar — a widget shared by a player. In the forest theme the glow is violet, since green would blend into the theme. The badge next to the title says whose it is: `with GM` or `at table` for the owner, the owner's name for everybody else.
+
 ## Visibility, lock and permissions
 
 Each widget header has:
@@ -285,7 +311,7 @@ Each widget header has:
 - **minimize**: the widget becomes a pill at the bottom; click it to restore it in the same cells. Local to your screen.
 - **maximize**: covers the whole window (100% x 100vh, top z-index). Local to your screen.
 
-Double-click the title to rename (GM).
+Double-click the title to rename (GM, and the player on their own widget).
 
 ## Layout, ready-made layouts and the shelf
 
@@ -293,8 +319,8 @@ There is no layout edit mode: **drag a widget by its header** and **resize it wi
 
 A new widget is placed **to the right** first, including columns that are already visible on screen (up to 24). It drops **down** only when that width has no room; the grid then grows rows (up to 24). Dragging past the bottom edge still adds rows. **Horizontal scroll** (from tablet width up) lets a drag grow columns past the screen as well. On a phone the button is hidden; sideways scrolling appears only when the columns at the minimum cell size do not fit the screen.
 
-- **GM**: the arrangement is shared. Players see every shown widget in the same place as you do.
-- **Players** can rearrange widgets for themselves too. This is stored only in their browser and never changes anything for others. Once the GM moves that widget or switches a layout, the GM position wins again for that widget. The **Reset my layout** button drops all of the player's own positions.
+- **GM**: the table arrangement is shared, and the eye, padlock and ready-made layouts act on it.
+- **Player**: the GM's coordinates are not used. A widget the GM shows (eye, or taken off the shelf) and the player's own new widget land on the **first free cell of that player's desktop** (from the left, row by row, within the table width; when there is no room, a row is added for that player only). The size comes from the widget at the moment it is placed. Positions are stored in the player's profile (`ui.grid`): moving or resizing a widget on the GM side does not touch the player's copy, and a widget that already sits there and stays visible keeps the place the player gave it. Hiding a widget with the eye or the shelf drops the stored position, so the next time it is shown it looks for a free spot again. **Reset my layout** clears the positions and arranges everything the player currently sees again (it does not bring back the GM's coordinates). In a player's tab the GM arranges that player's desktop the same way.
 - **Ready-made layouts (GM)**: the pills in the top bar (for example `Narration | Combat | Map`). The `+` button saves the current arrangement under a new name; a click on a pill switches everybody to it at once. A layout stores for each widget: position, eye (shown or hidden) and padlock, and the grid size. For the active layout a `*` means "changed since saved". Then the arrows button overwrites the layout with the current state; the pencil renames it and the cross deletes it. At most 20 layouts.
 - **Shelf**: switching to a layout moves the widgets that are not in it off the board. They keep their data, are not visible to players and do not take any place, so different layouts can use the same cells. The GM sees them as dashed pills at the bottom; a click puts the widget back where it was (neighbours make room). Minimize and maximize stay local to each screen and are not part of layouts.
 - **Auto-layout**: a toolbar switch, local to your screen. Minimizing a widget pulls the others toward the start of the grid. Restoring it puts them back. Dragging saves a new place only for the widget you dragged.
@@ -303,7 +329,7 @@ A new widget is placed **to the right** first, including columns that are alread
 
 The **Files** panel (GM) is a small file browser for `files/`. Accepted types: `.pdf`, `.html`, `.json`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` (max 20 MB). No SVG, no scripts. Drag files onto the panel to upload.
 
-- Players cannot browse files, but widgets can show any file the GM referenced (`VTT.assets.url`).
+- The **Files** panel and uploads are GM only. A player can pick an existing file for their own widget (a read-only browser), and widgets show any file through `VTT.assets.url`.
 - Widgets you want in the **+ Widget** menu go to `files/widgets/*.html`.
 - Character sheet templates go anywhere, for example `files/templates/`.
 
@@ -321,7 +347,7 @@ Not supported: scripts inside a template (`<script>`, `<iframe>`, `<link>` are s
 
 - Widgets run without `allow-same-origin`, with a CSP (`default-src 'none'`) that blocks `fetch`, XHR, WebSocket, forms and nested frames. Only images, media and fonts may load from other origins. They cannot reach the session, the DOM of the table, or other widgets directly.
 - Uploaded files are served only through the API with `X-Content-Type-Options: nosniff`; HTML gets `Content-Security-Policy: sandbox`.
-- The server enforces everything: GM-only actions, visibility, lock, upload type, path traversal, singleton.
+- The server enforces everything: GM-only actions, `gm_only`, widget ownership, visibility, lock, upload type, path traversal, singleton.
 - Still: only use widgets from people you trust. A malicious widget can spoof what its own window shows.
 
 ## Running mode_2

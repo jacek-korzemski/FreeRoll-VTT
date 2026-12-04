@@ -3,7 +3,7 @@ import { apiGet, IS_DEV, LOGOUT_URL } from './api.js'
 import { t } from './i18n.js'
 import PresetBar from './PresetBar.jsx'
 
-function AddMenu({ widgets, onAdd, toast }) {
+function AddMenu({ widgets, isGm, meId, onAdd, toast }) {
   const [open, setOpen] = useState(false)
   const [catalog, setCatalog] = useState([])
   const ref = useRef(null)
@@ -22,16 +22,18 @@ function AddMenu({ widgets, onAdd, toast }) {
       {open && (
         <div className="menu-list">
           {catalog.map((c) => {
-            const used = c.manifest.singleton && widgets.some((w) => w.src === c.src)
+            // singleton liczy sie osobno: MG wsrod widgetow stolu, gracz wsrod swoich (nie cudzych udostepnionych)
+            const used = c.manifest.singleton && widgets.some((w) => w.src === c.src && (isGm ? !w.owner : w.owner === meId))
             return (
               <button
                 type="button"
                 key={c.src}
                 disabled={used}
-                onClick={() => { setOpen(false); onAdd(c.src) }}
+                onClick={() => { setOpen(false); onAdd(c.src, c.manifest) }}
               >
                 {c.manifest.name}
                 {c.manifest.singleton && <em className="badge">{t('singleton')}</em>}
+                {isGm && c.manifest.gm_only && <em className="badge">{t('gmOnlyBadge')}</em>}
                 {c.origin === 'file' && <em className="badge">files/</em>}
               </button>
             )
@@ -80,9 +82,9 @@ export default function Toolbar({
         FreeRoll
       </strong>
       <StatusDot status={apiStatus} flash={apiFlash} />
+      {!me.spectator && <AddMenu widgets={state.widgets} isGm={me.isGm} meId={me.id} onAdd={onAdd} toast={toast} />}
       {me.isGm && (
         <>
-          <AddMenu widgets={state.widgets} onAdd={onAdd} toast={toast} />
           <button type="button" onClick={onFiles}>{t('files')}</button>
           <PresetBar state={state} actions={presetActions} />
         </>

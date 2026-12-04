@@ -22,8 +22,8 @@ function formatSize(n) {
   return n + ' B'
 }
 
-/** Przegladarka plikow. mode="manage" (panel MG) albo "pick" (wybor pliku dla widgetu). */
-export default function AssetBrowser({ mode = 'manage', types = [], onPick, onClose, toast }) {
+/** Przegladarka plikow. mode="manage" (panel MG) albo "pick" (wybor pliku dla widgetu). `canUpload` false: tylko odczyt (gracz). */
+export default function AssetBrowser({ mode = 'manage', types = [], onPick, onClose, toast, canUpload = true }) {
   const [entries, setEntries] = useState([])
   const [info, setInfo] = useState({ allowed: [], maxBytes: 0 })
   const [dir, setDir] = useState('')
@@ -57,7 +57,7 @@ export default function AssetBrowser({ mode = 'manage', types = [], onPick, onCl
   }
 
   const dirs = entries.filter((e) => e.type === 'dir')
-  const readOnly = isGlobalPath(dir)
+  const readOnly = !canUpload || isGlobalPath(dir)
   const inDir = entries.filter((e) => {
     const parent = e.path.includes('/') ? e.path.slice(0, e.path.lastIndexOf('/')) : ''
     return parent === dir
@@ -154,10 +154,12 @@ export default function AssetBrowser({ mode = 'manage', types = [], onPick, onCl
           {subDirs.length === 0 && files.length === 0 && <div className="muted pad">{t('noFiles')}</div>}
         </div>
 
-        <div className="modal-foot muted">
-          {readOnly ? t('sharedReadOnly') : t('dropHint')} {'\u00B7'} {t('allowed')}: {info.allowed.join(', ')} {info.maxBytes ? `(max ${Math.round(info.maxBytes / 1048576)} MB)` : ''}
-          {dirs.length === 0 && ''}
-        </div>
+        {canUpload && (
+          <div className="modal-foot muted">
+            {readOnly ? t('sharedReadOnly') : t('dropHint')} {'\u00B7'} {t('allowed')}: {info.allowed.join(', ')} {info.maxBytes ? `(max ${Math.round(info.maxBytes / 1048576)} MB)` : ''}
+            {dirs.length === 0 && ''}
+          </div>
+        )}
       </div>
     </div>
   )

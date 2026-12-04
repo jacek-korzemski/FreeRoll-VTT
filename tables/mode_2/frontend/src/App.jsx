@@ -8,7 +8,7 @@ import Toolbar from './Toolbar.jsx'
 import Desktop from './Desktop.jsx'
 import AssetBrowser from './AssetBrowser.jsx'
 import { assetUrl } from './api.js'
-import { placeWithPush, inBounds, compact, paintedCols, cellSize, CELL_TARGET, GRID_MAX, TABLET_MIN } from './layout.js'
+import { placeWithPush, overlaps, compact, paintedCols, cellSize, findFreeSpot, resolveLocalGrids, CELL_TARGET, GRID_MAX, TABLET_MIN } from './layout.js'
 
 const EMPTY_UI = { min: {}, max: null, grid: {}, autoLayout: false, horizontal: false }
 
@@ -28,7 +28,7 @@ function Ghost({ drag }) {
 export default function App() {
   const [watchPid, setWatchPid] = useState(null)
   const {
-    state, me, error, apiStatus, apiFlash, profiles, profileRev, chat,
+    state, stateAs, me, error, apiStatus, apiFlash, profiles, profileRev, chat,
     mutate, roll, clearRolls, setName, chatSend, loadOlder, clearChat,
   } = useGame(watchPid)
   const hubRef = useRef(null)
@@ -52,6 +52,10 @@ export default function App() {
     }
   }, [me, watchPid, watched && watched.name])
   const profilePid = watchPid || (me && me.pid) || ''
+  // Układ gracza (i zakładki MG nad graczem) liczy się z profilu i ze stanu tego samego widoku.
+  const playerView = !!viewMe && !viewMe.isGm
+  const viewReady = !!state && stateAs === (watchPid || '')
+  const [profileReady, setProfileReady] = useState(false)
   const [files, setFiles] = useState(false)
   const [picker, setPicker] = useState(null)
   const [drag, setDrag] = useState(null)
@@ -79,6 +83,7 @@ export default function App() {
     syncRef.current = sync
     bindProfileSync(sync)
     let alive = true
+    setProfileReady(false)
     sync.listen((snap) => {
       if (!alive) return
       skipSave.current = true
@@ -86,7 +91,9 @@ export default function App() {
     })
     skipSave.current = true
     setUi(loadUi(profilePid))
-    sync.pull().catch((e) => toast(e.message))
+    sync.pull()
+      .catch((e) => toast(e.message))
+      .then(() => { if (alive) setProfileReady(true) })
     // Zamknięcie karty w ciągu 1,5 s od zmiany nie może zgubić zapisu.
     const leave = () => { sync.flush(true) }
     const onVisibility = () => { if (document.visibilityState === 'hidden') leave() }
@@ -120,28 +127,22 @@ export default function App() {
     if (watchPid && profiles.length && !profiles.some((p) => p.pid === watchPid)) setWatchPid(null)
   }, [profiles, watchPid])
 
-  // usuwamy lokalne flagi widgetow, ktorych juz nie ma
+  // Usuwamy lokalne flagi i położenia widgetów, których nie ma w tym widoku (usunięte, schowane okiem, na półce).
+  // Ponowne pokazanie szuka wtedy wolnego miejsca od nowa. Dopiero gdy stan i profil dotyczą tego samego widoku,
+  // żeby stary stan nie wyczyścił układu świeżo wczytanego profilu.
   useEffect(() => {
-    if (!state) return
+    if (!state || !viewReady || !profileReady) return
     const ids = new Set(state.widgets.map((w) => w.id))
     setUi((u) => {
       const min = Object.fromEntries(Object.entries(u.min).filter(([id]) => ids.has(id)))
       const max = u.max && ids.has(u.max) ? u.max : null
-      // lokalne polozenia przepadaja, gdy MG zmienil widget (gv) albo go usunal
-      const gv = Object.fromEntries(state.widgets.map((w) => [w.id, w.gv || 0]))
-      const grid = Object.fromEntries(Object.entries(u.grid).filter(([id, o]) => ids.has(id) && o.gv === gv[id]))
+      const grid = Object.fromEntries(Object.entries(u.grid).filter(([id]) => ids.has(id)))
       if (Object.keys(min).length === Object.keys(u.min).length && max === u.max && Object.keys(grid).length === Object.keys(u.grid).length) return u
       return { ...u, min, max, grid }
     })
-  }, [state])
+  }, [state, viewReady, profileReady, ui])
 
-  const pickAsset = useCallback((types) => {
-    if (!me || !me.isGm) {
-      toast(t('onlyGm'))
-      return Promise.resolve(null)
-    }
-    return new Promise((resolve) => setPicker({ types, resolve }))
-  }, [me, toast])
+  const pickAsset = useCallback((types) => new Promise((resolve) => setPicker({ types, resolve })), [])
 
   useEffect(() => {
     hub.setContext({
@@ -157,7 +158,16 @@ export default function App() {
   const onMax = (id) => setUi((u) => ({ ...u, max: u.max === id ? null : id }))
 
   const run = (ops) => mutate(ops).catch((e) => toast(e.message))
-  const onAdd = (src) => {
+  const onAdd = (src, manifest) => {
+    if (playerView) {
+      // własny widget: pierwsza wolna kratka na pulpicie tego gracza (wspólna siatka stołu zostaje bez zmian)
+      const size = (manifest && manifest.size) || [4, 3]
+      const taken = Object.values(grids)
+      const grid = findFreeSpot(taken, size[0], size[1], state.layout.cols)
+      if (taken.some((g) => overlaps(g, grid))) { toast(t('noRoom')); return }
+      run([{ op: 'add', src, grid }])
+      return
+    }
     const cols = state && state.layout ? state.layout.cols : 12
     const scroller = document.querySelector('.desktop-scroll')
     const viewW = scroller ? scroller.clientWidth : 0
@@ -167,18 +177,35 @@ export default function App() {
   }
   const onUpdate = (id, set) => run([{ op: 'update', id, set }])
   const onRemove = (id) => run([{ op: 'remove', id }])
+  const onShare = (id, mode) => run([{ op: 'share', id, mode }])
 
-  // faktyczne polozenia: u gracza lokalne nadpisania (dopoki MG nie zmienil widgetu)
+  // Gracz: współrzędne MG się nie liczą. Zapisany układ zostaje, reszta dostaje pierwsze wolne miejsce.
+  const local = useMemo(
+    () => (state && playerView && viewReady ? resolveLocalGrids(state.widgets.filter((w) => !w.shelf), ui.grid, state.layout.cols) : null),
+    [state, playerView, viewReady, ui.grid],
+  )
+
+  // faktyczne polozenia: u MG siatka stolu, u gracza jego wlasny uklad
   const grids = useMemo(() => {
     const out = {}
     if (!state) return out
     state.widgets.forEach((w) => {
-      const o = viewMe && !viewMe.isGm ? ui.grid[w.id] : null
-      const ok = o && o.gv === (w.gv || 0) && inBounds(o.grid, state.layout.cols, state.layout.rows)
-      out[w.id] = ok ? o.grid : w.grid
+      out[w.id] = (local && local.grids[w.id]) || w.grid
     })
     return out
-  }, [state, viewMe, ui.grid])
+  }, [state, local])
+
+  // Nowo ułożone widgety (świeżo pokazane, własne) zapisują się w profilu i zostają tam, gdzie leżą.
+  useEffect(() => {
+    if (!local || !viewReady || !profileReady) return
+    const fresh = Object.entries(local.fresh)
+    if (!fresh.length) return
+    setUi((u) => {
+      const grid = { ...u.grid }
+      fresh.forEach(([id, g]) => { grid[id] = { grid: g, gv: 0 } })
+      return { ...u, grid }
+    })
+  }, [local, viewReady, profileReady])
 
   const displayGrids = useMemo(() => {
     const hidden = new Set(state ? state.widgets.filter((w) => ui.min[w.id]).map((w) => w.id) : [])
@@ -201,10 +228,9 @@ export default function App() {
       if (ops.length) run(ops)
       return
     }
-    const gvOf = Object.fromEntries(state.widgets.map((w) => [w.id, w.gv || 0]))
     setUi((u) => {
       const grid = { ...u.grid }
-      changes.forEach((c) => { grid[c.id] = { grid: c.grid, gv: gvOf[c.id] } })
+      changes.forEach((c) => { grid[c.id] = { grid: c.grid, gv: 0 } })
       return { ...u, grid }
     })
   }
@@ -267,7 +293,7 @@ export default function App() {
   if (!state || !me) return <div className="boot">...</div>
 
   return (
-    <div className="app">
+    <div className={'app' + (viewReady ? '' : ' is-switching')}>
       <Toolbar
         me={viewMe}
         account={me}
@@ -333,6 +359,7 @@ export default function App() {
         onMax={onMax}
         onUpdate={onUpdate}
         onRemove={onRemove}
+        onShare={onShare}
         onLayout={onLayout}
       />
 
@@ -344,6 +371,7 @@ export default function App() {
           mode="pick"
           types={picker.types}
           toast={toast}
+          canUpload={!!me.isGm}
           onPick={(path) => { picker.resolve(path); setPicker(null) }}
           onClose={() => { picker.resolve(null); setPicker(null) }}
         />

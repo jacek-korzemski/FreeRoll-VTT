@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import WidgetFrame from './WidgetFrame.jsx'
 import { t } from './i18n.js'
 import {
@@ -63,8 +64,78 @@ function IconLock({ locked }) {
   )
 }
 
-function Chrome({ widget, isGm, maximized, onMin, onMax, onUpdate, onRemove, onPlacementStart }) {
+/** Oko własnego widgetu z menu: prywatny / pokaz MG / pokaz wszystkim. MG też może zmieniać udostępnienie. */
+function ShareMenu({ mode, onShare }) {
+  const [pos, setPos] = useState(null)
+  const btnRef = useRef(null)
+  const listRef = useRef(null)
+  const open = !!pos
+  useEffect(() => {
+    if (!open) return undefined
+    const close = (e) => {
+      if ((btnRef.current && btnRef.current.contains(e.target)) || (listRef.current && listRef.current.contains(e.target))) return
+      setPos(null)
+    }
+    const hide = () => setPos(null)
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('resize', hide)
+    window.addEventListener('scroll', hide, true)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('resize', hide)
+      window.removeEventListener('scroll', hide, true)
+    }
+  }, [open])
+  const toggle = () => {
+    if (open) { setPos(null); return }
+    const r = btnRef.current.getBoundingClientRect()
+    setPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) })
+  }
+  const options = [
+    ['', t('sharePrivate')],
+    ['gm', t('shareGm')],
+    ['all', t('shareAll')],
+  ]
+  // Menu idzie do body: .widget ma overflow: hidden i uciąłoby listę.
+  return (
+    <span className="share-menu">
+      <button
+        type="button"
+        ref={btnRef}
+        className={'wb-share' + (mode ? ' is-on' : '')}
+        title={t('shareMenu')}
+        onClick={toggle}
+      >
+        <IconEye off={!mode} />
+      </button>
+      {open && createPortal(
+        <div className="share-menu-list" ref={listRef} style={{ top: pos.top, right: pos.right }}>
+          {options.map(([m, label]) => (
+            <button
+              type="button"
+              key={m || 'private'}
+              className={mode === m ? 'is-on' : ''}
+              onClick={() => { setPos(null); if (mode !== m) onShare(m) }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </span>
+  )
+}
+
+function Chrome({ widget, isGm, me, ownerName, maximized, onMin, onMax, onUpdate, onRemove, onShare, onPlacementStart }) {
   const canEditInfo = widget.editable
+  // własny widget gracza: zamknięcie, tytuł i oko udostępniania, bez oka widoczności, kłódki i aliasu.
+  // Cudzy udostępniony widget: tylko podgląd i plakietka właściciela.
+  const own = !!widget.owner && widget.owner === (me && me.id)
+  const foreign = !!widget.owner && !own
+  const share = widget.share || ''
+  const canRename = isGm || own
+  const shareBadge = share === 'gm' ? t('sharedGmBadge') : share === 'all' ? t('sharedAllBadge') : ''
   return (
     <div
       className="widget-head is-draggable"
@@ -72,17 +143,20 @@ function Chrome({ widget, isGm, maximized, onMin, onMax, onUpdate, onRemove, onP
     >
       <span
         className="widget-title"
-        title={isGm ? t('rename') : undefined}
-        onDoubleClick={isGm ? () => {
+        title={canRename ? t('rename') : undefined}
+        onDoubleClick={canRename ? () => {
           const title = window.prompt(t('rename'), widget.title)
           if (title && title.trim()) onUpdate(widget.id, { title: title.trim() })
         } : undefined}
       >
         <span className="widget-title-text">{widget.title}</span>
-        {isGm && !widget.visible && <em className="badge">{t('hiddenBadge')}</em>}
+        {isGm && !widget.owner && !widget.visible && <em className="badge">{t('hiddenBadge')}</em>}
+        {own && !shareBadge && <em className="badge" title={t('ownWidgetInfo')}>{t('ownBadge')}</em>}
+        {own && shareBadge && <em className="badge is-share" title={t('ownWidgetInfo')}>{shareBadge}</em>}
+        {foreign && <em className="badge is-share" title={t('foreignWidgetInfo').replace('{name}', ownerName || t('player'))}>{ownerName || t('player')}</em>}
       </span>
       <span className="widget-buttons" onPointerDown={(e) => e.stopPropagation()}>
-        {isGm ? (
+        {isGm && !widget.owner && (
           <>
             <button
               type="button"
@@ -111,16 +185,20 @@ function Chrome({ widget, isGm, maximized, onMin, onMax, onUpdate, onRemove, onP
               @
             </button>
           </>
-        ) : (
+        )}
+        {!isGm && !widget.owner && (
           <span className={'lock-info' + (!canEditInfo ? ' is-locked' : '')} title={canEditInfo ? t('unlockedInfo') : t('lockedInfo')}>
             <IconLock locked={!canEditInfo} />
           </span>
+        )}
+        {!!widget.owner && (own || isGm) && (
+          <ShareMenu mode={share} onShare={(m) => onShare(widget.id, m)} />
         )}
         <button type="button" title={t('minimize')} onClick={() => onMin(widget)}>{'\u2013'}</button>
         <button type="button" title={maximized ? t('restore') : t('maximize')} onClick={() => onMax(widget.id, widget)}>
           {maximized ? '\u2750' : '\u25A1'}
         </button>
-        {isGm && <button type="button" className="wb-close" title={t('remove')} onClick={() => { if (window.confirm(t('removeConfirm'))) onRemove(widget.id) }}>{'\u2715'}</button>}
+        {canRename && <button type="button" className="wb-close" title={t('remove')} onClick={() => { if (window.confirm(t('removeConfirm'))) onRemove(widget.id) }}>{'\u2715'}</button>}
       </span>
     </div>
   )
@@ -143,7 +221,7 @@ function Flyer({ fly }) {
 export default function Desktop({
   state, isGm, me, mutate, pickAsset, hub, ui, grids, displayGrids, allowGrowCols, autoLayout,
   dragTargetId, interacting, minimized = [], shelved = [],
-  onMin, onRestore, onPlaceShelf, onMax, onUpdate, onRemove, onLayout,
+  onMin, onRestore, onPlaceShelf, onMax, onUpdate, onRemove, onShare, onLayout,
 }) {
   const scrollRef = useRef(null)
   const [viewW, setViewW] = useState(0)
@@ -397,7 +475,7 @@ export default function Desktop({
     items.forEach((it) => { base[it.id] = it.grid })
     const start = { x: e.clientX, y: e.clientY, cell }
     let active = false
-    const growRows = isGm && !autoLayout
+    const growRows = !autoLayout
     const growCols = isGm && allowGrowCols && !autoLayout
     const openCols = isGm ? paintedCols(viewW, cell, cols) : cols
     const maxC = growCols ? GRID_MAX : openCols
@@ -466,21 +544,28 @@ export default function Desktop({
     if (minimized) cls.push('is-min')
     if (maximized) cls.push('is-max')
     if (isGm && !w.visible) cls.push('is-hidden')
+    // złoto: widget pokazany przez MG (w widoku gracza); zieleń: widget udostępniony przez gracza
+    if (!isGm && !w.owner) cls.push('is-gm-shared')
+    if (w.owner && w.share) cls.push('is-player-shared')
     if (dragTargetId === w.id) cls.push('is-drop-target')
     if (placing && placing.id === w.id) cls.push(placing.ok ? 'is-placing is-dragging' : 'is-placing-bad is-dragging')
     if (fresh[w.id]) cls.push('is-enter')
     if (conceal === w.id) cls.push('is-conceal')
     if (zooming.includes(w.id)) cls.push('is-zoom')
+    const ownerName = w.owner ? ((state.players || []).find((p) => p.id === w.owner) || {}).name || '' : ''
     return (
       <section key={w.id} className={cls.join(' ')} style={maximized ? undefined : rect} data-widget-shell={w.id}>
         <Chrome
           widget={w}
           isGm={isGm}
+          me={me}
+          ownerName={ownerName}
           maximized={maximized}
           onMin={startMin}
           onMax={toggleMax}
           onUpdate={onUpdate}
           onRemove={onRemove}
+          onShare={onShare}
           onPlacementStart={startPlacement}
         />
         <div className="widget-body">

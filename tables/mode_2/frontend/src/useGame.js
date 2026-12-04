@@ -37,6 +37,8 @@ function optimistic(state, ops) {
       })
     } else if (op.op === 'update') {
       widgets = widgets.map((w) => (w.id === op.id ? { ...w, ...op.set } : w))
+    } else if (op.op === 'share') {
+      widgets = widgets.map((w) => (w.id === op.id ? { ...w, share: op.mode || '' } : w))
     } else if (op.op === 'remove') {
       widgets = widgets.filter((w) => w.id !== op.id)
       if (banner && banner.scope === op.id) banner = null
@@ -94,6 +96,7 @@ function mergeChat(prev, delta, own) {
 
 export function useGame(asPid) {
   const [state, setState] = useState(null)
+  const [stateAs, setStateAs] = useState('')
   const [me, setMe] = useState(null)
   const [error, setError] = useState('')
   const [apiStatus, setApiStatus] = useState('ok')
@@ -107,7 +110,7 @@ export function useGame(asPid) {
   const chatRef = useRef(EMPTY_CHAT)
   const profileRevRef = useRef(null)
   const wantChatRef = useRef(false)
-  wantChatRef.current = !!state && state.widgets.some((w) => !w.shelf && w.manifest && w.manifest.chat)
+  wantChatRef.current = !!state && state.widgets.some((w) => !w.shelf && !w.owner && w.manifest && w.manifest.chat)
   const viewGen = useRef(0)
   const booted = useRef(false)
 
@@ -149,12 +152,14 @@ export function useGame(asPid) {
 
   const refetch = useCallback(async () => {
     const gen = viewGen.current
+    const as = asRef.current
     const res = await apiGet('state', withAs())
     if (gen !== viewGen.current) return
     const r = ref.current
     r.version = res.state.version
     r.latest = null
     setState(res.state)
+    setStateAs(as)
   }, [withAs])
 
   useEffect(() => {
@@ -323,7 +328,7 @@ export function useGame(asPid) {
   }, [])
 
   return {
-    state, me, error, apiStatus, apiFlash, profiles, profileRev, chat,
+    state, stateAs, me, error, apiStatus, apiFlash, profiles, profileRev, chat,
     mutate, roll, clearRolls, refetch, setName, chatSend, loadOlder, clearChat,
   }
 }

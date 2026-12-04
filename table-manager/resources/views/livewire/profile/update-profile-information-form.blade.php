@@ -65,45 +65,45 @@ new class extends Component
 <section>
     <header>
         <h2 class="text-lg font-medium text-gray-900 dark:text-gray-100">
-            {{ __('Profile Information') }}
+            Dane profilu
         </h2>
 
         <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">
-            {{ __("Update your account's profile information and email address.") }}
+            Zmień imię i nazwisko oraz adres e-mail przypisany do konta.
         </p>
     </header>
 
     <form wire:submit="updateProfileInformation" class="mt-6 space-y-6">
         <div>
-            <x-input-label for="name" :value="__('Name')" />
+            <x-input-label for="name" value="Imię i nazwisko" />
             <x-text-input wire:model="name" id="name" name="name" type="text" class="mt-1 block w-full" required autofocus autocomplete="name" />
             <x-input-error class="mt-2" :messages="$errors->get('name')" />
         </div>
 
         <div>
-            <x-input-label for="username" :value="__('Username')" />
+            <x-input-label for="username" value="Nazwa użytkownika" />
             <x-text-input id="username" name="username" type="text" class="mt-1 block w-full" :value="auth()->user()->username" disabled />
             <p class="mt-1 text-xs text-gray-400">Nazwa użytkownika jest częścią adresu stołów i nie można jej zmienić.</p>
         </div>
 
         <div>
-            <x-input-label for="email" :value="__('Email')" />
+            <x-input-label for="email" value="Adres e-mail" />
             <x-text-input wire:model="email" id="email" name="email" type="email" class="mt-1 block w-full" required autocomplete="username" />
             <x-input-error class="mt-2" :messages="$errors->get('email')" />
 
             @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail && ! auth()->user()->hasVerifiedEmail())
                 <div>
                     <p class="text-sm mt-2 text-gray-800 dark:text-gray-200">
-                        {{ __('Your email address is unverified.') }}
+                        Ten adres e-mail nie został jeszcze potwierdzony.
 
                         <button wire:click.prevent="sendVerification" class="underline text-sm text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 dark:focus:ring-offset-gray-800">
-                            {{ __('Click here to re-send the verification email.') }}
+                            Wyślij link weryfikacyjny ponownie.
                         </button>
                     </p>
 
                     @if (session('status') === 'verification-link-sent')
                         <p class="mt-2 font-medium text-sm text-green-600 dark:text-green-400">
-                            {{ __('A new verification link has been sent to your email address.') }}
+                            Wysłaliśmy nowy link weryfikacyjny na Twój adres e-mail.
                         </p>
                     @endif
                 </div>
@@ -111,10 +111,10 @@ new class extends Component
         </div>
 
         <div class="flex items-center gap-4">
-            <x-success-button>{{ __('Save') }}</x-success-button>
+            <x-success-button>Zapisz zmiany</x-success-button>
 
             <x-action-message class="me-3" on="profile-updated">
-                {{ __('Saved.') }}
+                Zapisano.
             </x-action-message>
         </div>
     </form>

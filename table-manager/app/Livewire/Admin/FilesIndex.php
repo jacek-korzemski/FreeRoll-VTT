@@ -15,14 +15,14 @@ class FilesIndex extends Component
     {
         $table = VttTable::query()->with('user')->find($tableId);
         if (! $table) {
-            session()->flash('admin_error', 'Nie znaleziono stołu.');
+            session()->flash('admin_error', 'Nie znaleziono wskazanego stołu.');
 
             return;
         }
         if ($reader->deleteAsset($table, $relative)) {
             session()->flash('admin_status', 'Usunięto plik: '.$relative);
         } else {
-            session()->flash('admin_error', 'Nie udało się usunąć pliku.');
+            session()->flash('admin_error', 'Nie udało się usunąć pliku. Odśwież widok i spróbuj ponownie.');
         }
     }
 

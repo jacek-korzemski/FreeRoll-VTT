@@ -3,28 +3,14 @@ import { IS_DEV } from './api.js'
 import { useGame } from './useGame.js'
 import { Hub } from './hub.js'
 import { t } from './i18n.js'
+import { bindProfileSync, createProfileSync, loadUi, normalizeUi } from './profileStore.js'
 import Toolbar from './Toolbar.jsx'
 import Desktop from './Desktop.jsx'
 import AssetBrowser from './AssetBrowser.jsx'
 import { assetUrl } from './api.js'
 import { placeWithPush, inBounds, compact, paintedCols, cellSize, CELL_TARGET, GRID_MAX, TABLET_MIN } from './layout.js'
 
-const UI_KEY = 'vtt2_ui'
-
-function loadUi() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(UI_KEY) || '{}')
-    return {
-      min: raw.min || {},
-      max: raw.max || null,
-      grid: raw.grid || {},
-      autoLayout: !!raw.autoLayout,
-      horizontal: !!raw.horizontal,
-    }
-  } catch (e) {
-    return { min: {}, max: null, grid: {}, autoLayout: false, horizontal: false }
-  }
-}
+const EMPTY_UI = { min: {}, max: null, grid: {}, autoLayout: false, horizontal: false }
 
 function Ghost({ drag }) {
   if (!drag) return null
@@ -40,12 +26,32 @@ function Ghost({ drag }) {
 }
 
 export default function App() {
-  const { state, me, error, apiStatus, apiFlash, mutate, roll, clearRolls, setName } = useGame()
+  const [watchPid, setWatchPid] = useState(null)
+  const {
+    state, me, error, apiStatus, apiFlash, profiles, profileRev, chat,
+    mutate, roll, clearRolls, setName, chatSend, loadOlder, clearChat,
+  } = useGame(watchPid)
   const hubRef = useRef(null)
   if (!hubRef.current) hubRef.current = new Hub()
   const hub = hubRef.current
 
-  const [ui, setUi] = useState(loadUi)
+  const [ui, setUi] = useState(EMPTY_UI)
+  const syncRef = useRef(null)
+  const skipSave = useRef(true)
+  const watched = watchPid && profiles ? profiles.find((p) => p.pid === watchPid) : null
+  const viewMe = useMemo(() => {
+    if (!me || !watchPid) return me
+    return {
+      isGm: false,
+      spectator: true,
+      realGm: !!me.isGm,
+      id: watchPid,
+      pid: me.pid,
+      name: (watched && watched.name) || watchPid,
+      actorName: me.name,
+    }
+  }, [me, watchPid, watched && watched.name])
+  const profilePid = watchPid || (me && me.pid) || ''
   const [files, setFiles] = useState(false)
   const [picker, setPicker] = useState(null)
   const [drag, setDrag] = useState(null)
@@ -67,7 +73,52 @@ export default function App() {
     setTimeout(() => setToasts((l) => l.filter((x) => x.id !== id)), 4500)
   }, [])
 
-  useEffect(() => { localStorage.setItem(UI_KEY, JSON.stringify(ui)) }, [ui])
+  useEffect(() => {
+    if (!profilePid) return undefined
+    const sync = createProfileSync(profilePid, { legacy: !watchPid })
+    syncRef.current = sync
+    bindProfileSync(sync)
+    let alive = true
+    sync.listen((snap) => {
+      if (!alive) return
+      skipSave.current = true
+      setUi(normalizeUi(snap.ui))
+    })
+    skipSave.current = true
+    setUi(loadUi(profilePid))
+    sync.pull().catch((e) => toast(e.message))
+    // Zamknięcie karty w ciągu 1,5 s od zmiany nie może zgubić zapisu.
+    const leave = () => { sync.flush(true) }
+    const onVisibility = () => { if (document.visibilityState === 'hidden') leave() }
+    window.addEventListener('pagehide', leave)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      alive = false
+      window.removeEventListener('pagehide', leave)
+      document.removeEventListener('visibilitychange', onVisibility)
+      sync.flush()
+      if (syncRef.current === sync) {
+        syncRef.current = null
+        bindProfileSync(null)
+      }
+    }
+  }, [profilePid, watchPid, toast])
+
+  useEffect(() => {
+    if (skipSave.current) {
+      skipSave.current = false
+      return
+    }
+    if (syncRef.current) syncRef.current.queue({ ui })
+  }, [ui])
+
+  useEffect(() => {
+    if (syncRef.current) syncRef.current.noteRev(profileRev)
+  }, [profileRev, profilePid])
+
+  useEffect(() => {
+    if (watchPid && profiles.length && !profiles.some((p) => p.pid === watchPid)) setWatchPid(null)
+  }, [profiles, watchPid])
 
   // usuwamy lokalne flagi widgetow, ktorych juz nie ma
   useEffect(() => {
@@ -93,8 +144,11 @@ export default function App() {
   }, [me, toast])
 
   useEffect(() => {
-    hub.setContext({ state, me, mutate, roll, clearRolls, toast, t, pickAsset, onDrag: setDrag })
-  }, [hub, state, me, mutate, roll, clearRolls, toast, pickAsset])
+    hub.setContext({
+      state, me: viewMe, mutate, roll, clearRolls, toast, t, pickAsset, onDrag: setDrag,
+      chat, chatSend, loadOlder, clearChat,
+    })
+  }, [hub, state, viewMe, mutate, roll, clearRolls, toast, pickAsset, chat, chatSend, loadOlder, clearChat])
 
   useEffect(() => () => hub.destroy(), [hub])
 
@@ -119,12 +173,12 @@ export default function App() {
     const out = {}
     if (!state) return out
     state.widgets.forEach((w) => {
-      const o = me && !me.isGm ? ui.grid[w.id] : null
+      const o = viewMe && !viewMe.isGm ? ui.grid[w.id] : null
       const ok = o && o.gv === (w.gv || 0) && inBounds(o.grid, state.layout.cols, state.layout.rows)
       out[w.id] = ok ? o.grid : w.grid
     })
     return out
-  }, [state, me, ui.grid])
+  }, [state, viewMe, ui.grid])
 
   const displayGrids = useMemo(() => {
     const hidden = new Set(state ? state.widgets.filter((w) => ui.min[w.id]).map((w) => w.id) : [])
@@ -134,7 +188,7 @@ export default function App() {
   }, [state, ui.autoLayout, ui.min, grids])
 
   const onLayout = (changes, layoutSize) => {
-    if (me.isGm) {
+    if (viewMe && viewMe.isGm) {
       const ops = []
       if (layoutSize && (layoutSize.cols !== state.layout.cols || layoutSize.rows !== state.layout.rows)) {
         ops.push({
@@ -204,8 +258,8 @@ export default function App() {
     [state, ui.min],
   )
   const shelved = useMemo(
-    () => (state && me && me.isGm ? state.widgets.filter((w) => w.shelf) : []),
-    [state, me],
+    () => (state && viewMe && viewMe.isGm ? state.widgets.filter((w) => w.shelf) : []),
+    [state, viewMe],
   )
 
   if (error === 'auth') return <div className="boot">Unauthorized</div>
@@ -215,7 +269,8 @@ export default function App() {
   return (
     <div className="app">
       <Toolbar
-        me={me}
+        me={viewMe}
+        account={me}
         state={state}
         apiStatus={apiStatus}
         apiFlash={apiFlash}
@@ -239,14 +294,34 @@ export default function App() {
         }}
         toast={toast}
       />
+      {me.isGm && (
+        <nav className="player-tabs" aria-label={t('myTable')}>
+          <button type="button" className={!watchPid ? 'primary' : ''} onClick={() => setWatchPid(null)}>{t('myTable')}</button>
+          {profiles.map((p) => (
+            <button
+              type="button"
+              key={p.pid}
+              className={watchPid === p.pid ? 'primary' : ''}
+              onClick={() => setWatchPid(p.pid)}
+            >
+              <i className={'tab-dot' + (p.online ? ' is-on' : '')} />
+              {p.name || p.pid}
+            </button>
+          ))}
+        </nav>
+      )}
       <Desktop
+        key={watchPid || 'self'}
         state={state}
-        isGm={me.isGm}
+        isGm={!!viewMe && viewMe.isGm}
+        me={viewMe}
+        mutate={mutate}
+        pickAsset={pickAsset}
         hub={hub}
         ui={ui}
         grids={grids}
         displayGrids={displayGrids}
-        allowGrowCols={me.isGm && wide && ui.horizontal}
+        allowGrowCols={!!viewMe && viewMe.isGm && wide && ui.horizontal}
         autoLayout={ui.autoLayout}
         dragTargetId={drag ? drag.targetId : null}
         interacting={!!drag}

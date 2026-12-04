@@ -9,7 +9,7 @@
     <x-content-panel class="p-4 text-sm text-gray-400">
         <a href="{{ route('admin.tables') }}" class="text-vtt-accent hover:text-vtt-accent-hover">← Stoły</a>
         <span class="mx-2">·</span>
-        Owner: <span class="text-gray-200">{{ $table->user->username }}</span> ({{ $table->user->email }})
+        Właściciel: <span class="text-gray-200">{{ $table->user->username }}</span> ({{ $table->user->email }})
         <span class="mx-2">·</span>
         Tryb: <span class="text-gray-200">{{ $table->engineLabel() }}</span>
         <span class="mx-2">·</span>
@@ -24,10 +24,10 @@
         </div>
         <div>
             <h2 class="text-sm font-semibold text-white">Obecność</h2>
-            <p class="mt-2 text-sm text-gray-400">Online: {{ $telemetry['onlineCount'] }}</p>
-            <p class="text-sm text-gray-400">Unikalni klienci: {{ $telemetry['uniqueClients'] }}</p>
+            <p class="mt-2 text-sm text-gray-400">Aktywni teraz: {{ $telemetry['onlineCount'] }}</p>
+            <p class="text-sm text-gray-400">Unikalni uczestnicy: {{ $telemetry['uniqueClients'] }}</p>
             <p class="text-sm text-gray-400">Czas sesji: {{ \App\Services\Admin\TelemetryAggregator::formatDuration($telemetry['sessionSecondsTotal']) }}</p>
-            <p class="text-sm text-gray-400">Logowania G/MG/fail: {{ $telemetry['logins']['player'] }} / {{ $telemetry['logins']['gm'] }} / {{ $telemetry['logins']['fail'] }}</p>
+            <p class="text-sm text-gray-400">Logowania gracz / MG / nieudane: {{ $telemetry['logins']['player'] }} / {{ $telemetry['logins']['gm'] }} / {{ $telemetry['logins']['fail'] }}</p>
         </div>
     </section>
 
@@ -39,7 +39,7 @@
                     <span class="text-emerald-400">trwa</span>
                     {{ date('Y-m-d H:i', $telemetry['openSession']['startedAt'] ?? time()) }}
                     — {{ \App\Services\Admin\TelemetryAggregator::formatDuration($telemetry['openSession']['durationSec'] ?? 0) }},
-                    peak {{ $telemetry['openSession']['peakClients'] ?? 1 }}
+                    najwięcej uczestników: {{ $telemetry['openSession']['peakClients'] ?? 1 }}
                 </li>
             @endif
             @forelse ($telemetry['sessions'] as $session)
@@ -47,7 +47,7 @@
                     {{ date('Y-m-d H:i', $session['startedAt'] ?? 0) }}
                     → {{ date('Y-m-d H:i', $session['endedAt'] ?? 0) }}
                     ({{ \App\Services\Admin\TelemetryAggregator::formatDuration($session['durationSec'] ?? 0) }},
-                    peak {{ $session['peakClients'] ?? 1 }})
+                    najwięcej uczestników: {{ $session['peakClients'] ?? 1 }})
                 </li>
             @empty
                 @unless ($telemetry['openSession'])
@@ -67,7 +67,7 @@
                 @endunless
             </div>
         </div>
-        <p class="mt-2 text-xs text-gray-500">state.json {{ $state['exists'] ? 'mtime '.date('Y-m-d H:i', $state['mtime']) : 'brak' }}@unless ($table->isWidgetTable()) · rolls.json {{ $rolls['exists'] ? 'mtime '.date('Y-m-d H:i', $rolls['mtime']) : 'brak' }}@endunless</p>
+        <p class="mt-2 text-xs text-gray-500">state.json {{ $state['exists'] ? 'zmieniono: '.date('Y-m-d H:i', $state['mtime']) : 'brak pliku' }}@unless ($table->isWidgetTable()) · rolls.json {{ $rolls['exists'] ? 'zmieniono: '.date('Y-m-d H:i', $rolls['mtime']) : 'brak pliku' }}@endunless</p>
         <pre class="mt-3 max-h-64 overflow-auto rounded-md bg-black/40 p-3 text-xs text-gray-300">{{ $state['raw'] !== '' ? $state['raw'] : '(pusty)' }}</pre>
         @if ($confirmingReset)
             <div class="mt-4 space-y-2">
@@ -82,7 +82,7 @@
 
     <section class="rounded-xl border border-white/10 bg-vtt-panel/90 p-5">
         <h2 class="text-sm font-semibold text-white">Wsparcie L5R</h2>
-        <p class="mt-2 text-sm text-gray-400">Flaga siedzi w .env stołu. Aktualizacja stołu jej nie zmienia. Na stole sprzed paczki z wbudowanym modułem efekt widać po „Aktualizuj stół”.</p>
+        <p class="mt-2 text-sm text-gray-400">Ustawienie jest zapisywane w konfiguracji stołu i nie zmienia się podczas aktualizacji. W starszych stołach efekt będzie widoczny po wybraniu „Aktualizuj stół”.</p>
         <form wire:submit="saveL5r" class="mt-4 space-y-3">
             <label class="inline-flex items-center gap-2 text-sm text-gray-200" for="l5rEnabled">
                 <input wire:model="l5rEnabled" id="l5rEnabled" type="checkbox" class="rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-blue-600 shadow-sm focus:ring-blue-500 dark:focus:ring-blue-600 dark:focus:ring-offset-gray-800">
@@ -96,7 +96,7 @@
 
     <section class="rounded-xl border border-white/10 bg-vtt-panel/90 p-5">
         <h2 class="text-sm font-semibold text-white">Limity</h2>
-        <p class="mt-2 text-sm text-gray-400">Puste pole przywraca domyślny limit ({{ $defaultMaxTables }} stoły na konto, {{ $defaultUploadMb }} MB na stół).</p>
+        <p class="mt-2 text-sm text-gray-400">Pozostaw puste pole, aby przywrócić limit domyślny: {{ $defaultMaxTables }} stoły na konto i {{ $defaultUploadMb }} MB na stół.</p>
         <form wire:submit="saveLimits" class="mt-4 grid gap-4 sm:grid-cols-2">
             <div>
                 <x-input-label for="ownerMaxTables" :value="'Liczba stołów użytkownika '.$table->user->username" />
@@ -145,7 +145,7 @@
                     {{ $event['clientId'] ?? '' }}
                 </li>
             @empty
-                <li>Brak telemetrii (stół bez nowej paczki albo jeszcze nieużywany).</li>
+                <li>Brak danych telemetrycznych. Stół mógł nie być jeszcze używany albo korzysta ze starszej wersji aplikacji.</li>
             @endforelse
         </ul>
     </section>

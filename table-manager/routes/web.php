@@ -21,6 +21,7 @@ Volt::route('/', 'pages.auth.login')
 Route::get('/jak-grac', [SeoController::class, 'tutorial'])->name('tutorial');
 Route::get('/widgety', [SeoController::class, 'widgets'])->name('widgets');
 Route::get('/karty-postaci', [SeoController::class, 'sheets'])->name('sheets');
+Route::get('/changelog', [SeoController::class, 'changelog'])->name('changelog');
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots');
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 

@@ -1,5 +1,5 @@
 <img
     src="{{ asset('images/logo.png') }}"
-    alt="Labirynt Kostek"
+    alt="Logo FreeRoll"
     {{ $attributes->merge(['class' => 'object-contain']) }}
 >

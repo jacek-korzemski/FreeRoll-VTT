@@ -39,13 +39,13 @@ class Dashboard extends Component
                 && Schema::hasColumn('vtt_tables', 'color_template');
 
             if ($columnOk) {
-                session()->flash('admin_status', 'Baza zaktualizowana. Kolumna color_template jest na miejscu.');
+                session()->flash('admin_status', 'Baza danych została zaktualizowana, a wymagane kolumny są dostępne.');
             } else {
-                session()->flash('admin_error', 'Migracje się wykonały, ale kolumna color_template nadal nie istnieje. Wgraj plik migracji i spróbuj ponownie.');
+                session()->flash('admin_error', 'Migracje zostały uruchomione, ale w bazie nadal brakuje wymaganej kolumny. Sprawdź pliki migracji i spróbuj ponownie.');
             }
         } catch (Throwable $e) {
             $this->migrateOutput = $e->getMessage();
-            session()->flash('admin_error', 'Aktualizacja bazy nie powiodła się.');
+            session()->flash('admin_error', 'Nie udało się zaktualizować bazy danych. Szczegóły znajdziesz w komunikacie poniżej.');
         }
     }
 

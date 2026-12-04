@@ -24,6 +24,7 @@
 <meta name="twitter:title" content="{{ $title }}">
 <meta name="twitter:description" content="{{ $description }}">
 <meta name="twitter:image" content="{{ \App\Support\MarketingCopy::ogImage() }}">
+<meta name="twitter:image:alt" content="Darmowy stół VTT FreeRoll z klasyczną planszą i pulpitem widgetów w przeglądarce">
 @if ($schema)
     <script type="application/ld+json">{!! json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_THROW_ON_ERROR) !!}</script>
 @endif

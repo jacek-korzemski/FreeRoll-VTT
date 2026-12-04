@@ -33,6 +33,7 @@ async function handle(res) {
   if (!json.success) {
     const err = new Error(json.error || 'HTTP ' + res.status)
     err.status = res.status
+    if (json.profile) err.profile = json.profile
     throw err
   }
   return json
@@ -45,14 +46,18 @@ export async function apiGet(action, params = {}) {
   return handle(await fetch(url, { credentials: 'include', headers: headers(), cache: 'no-store' }))
 }
 
-export async function apiPost(action, body = {}) {
+export async function apiPost(action, body = {}, params = {}, { keepalive = false } = {}) {
   const url = new URL(API, location.href)
   url.searchParams.set('action', action)
+  Object.entries(params).forEach(([k, v]) => {
+    if (v != null && v !== '') url.searchParams.set(k, v)
+  })
   return handle(await fetch(url, {
     method: 'POST',
     credentials: 'include',
     headers: headers({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(body),
+    keepalive,
   }))
 }
 

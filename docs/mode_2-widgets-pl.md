@@ -53,13 +53,15 @@ English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
 2. Otwórz **Files** (MG), utwórz folder `widgets` i wgraj tam `hello.html` (`files/widgets/hello.html`).
 3. Kliknij **+ Widget** i wybierz „Hello”. Otwórz oczko, żeby pokazać go graczom, i kłódkę, żeby mogli klikać.
 
-Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`.
+Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`. `pdf.html` i `pdf-legacy.html` to tylko manifest z polem `host`: stół rysuje je sam, nie w ramce.
 
 `assets.html` („Assety”) i `map.html` („Mapa”) składają scenę taktyczną. Narzędzie (zaznaczanie, stawianie, gumki, edycja elementów, ping) to kursor tego klienta: `VTT.tool`. Żyje tylko w pamięci przeglądarki, nie w `state.json`, i znika po odświeżeniu. Escape, prawy przycisk i zamknięcie widgetu, który narzędzie ustawił, też je odkładają. Ten sam kursor działa na każdej otwartej mapie; tokeny i elementy zostają osobne dla każdej mapy.
 
 Assety pokazują bibliotekę: zakładka elementy albo tokeny, źródło stół albo `global/map|tokens`. Klik grafiki bierze ją do ręki, ponowny klik odkłada. Przeciągnięcie (`map-asset`) stawia obiekt na mapie pod kursorem i nie zmienia narzędzia.
 
 Mapa trzyma każdy token w kluczu `tok.<id>`, a każdy element mapy w `el.<id>` (pole `n` to kolejność rysowania). Notatka MG przy tokenie to `gm:note.<id>` i nie idzie do graczy. Starszy zapis w tablicach `tokens`, `elements` i obiekcie `gm:notes` jest nadal czytany, a gdy da się zapisać, przenoszony jedną paczką `VTT.state.commit` z `expect`. Bez narzędzia lewy przycisk przesuwa mapę, a na tokenie przenosi token. Spacja i lewy przycisk przesuwają mapę także wtedy, gdy narzędzie jest w ręce.
+
+Ping zapisuje `ping` jako `{ x, y, id, by, ts }`. `by` to znacznik instancji mapy. Każda mapa pokazuje animację, a każda poza tą, która ping wysłała, przewija się tak, żeby kratka była na środku. Przy otwarciu widgetu aktualny ping jest tylko zapamiętany, bez animacji. Świeżość nie zależy od zegara klienta.
 
 ## Budowa widgetu
 
@@ -94,6 +96,8 @@ Opcjonalny blok JSON na stronie. Serwer czyta go, gdy MG dodaje widget:
 | `exports` | Klucze, które inne widgety mogą czytać. `["*"]` eksportuje wszystko. Brak na liście = prywatne. |
 | `accepts` | Rodzaje przeciąganych obiektów, które widget przyjmuje jako cel (`"*"` = każdy). |
 | `rolls` | `true` = stół wysyła Ci wspólną historię rzutów (`VTT.rolls`). |
+| `chat` | `true` = stół wysyła dziennik czatu (`VTT.chat`). Osobny plik, nie dane widgetu. |
+| `host` | Tylko wbudowane widgety. `pdf` albo `pdf-legacy`: stół rysuje komponent zamiast ramki. W `files/widgets/` to pole jest ignorowane. |
 
 Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widget i dodaj ponownie.
 
@@ -104,7 +108,7 @@ Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widg
 | Wywołanie | Znaczenie |
 |---|---|
 | `VTT.ready(fn)` | Wywoła `fn`, gdy stół przekaże widgetowi dane. |
-| `VTT.me` | `{ role: 'gm' \| 'player', name, id }` (`id` to identyfikator sesji klienta do prywatnych kluczy `priv:`). |
+| `VTT.me` | `{ role: 'gm' \| 'player', name, id, spectator?, actorName? }`. `id` to stabilny profil (`pid`): skrót imienia, ten sam po ponownym logowaniu i na innym komputerze. Prywatne klucze to `priv:<pid>:`. `spectator` znaczy, że MG ogląda stół tego gracza. |
 | `VTT.widget` | `{ id, alias, title }` |
 | `VTT.canEdit` | `true`, jeśli ten klient może zapisywać dane widgetu (MG zawsze może). |
 | `VTT.onPermission(fn)` | Wywołane z nowym `canEdit`, gdy MG przełączy kłódkę. |
@@ -127,7 +131,7 @@ Zasady: klucze `[A-Za-z0-9_.:*-]`, maks. 64 znaki. Wartość to dowolny JSON. Da
 
 Prywatne prefiksy kluczy (wymuszane przez serwer):
 - `gm:<nazwa>` — widoczne i zapisywalne tylko dla MG (nie trafia w odpowiedziach JSON do graczy).
-- `priv:<id>:<nazwa>` — widoczne tylko dla klienta o tym `VTT.me.id` (oraz MG); MG może też usuwać wzorcem `priv:*` lub `priv:*:<sufiks>`.
+- `priv:<id>:<nazwa>` — `id` to `pid` profilu. Widzi je ten profil. MG w swoim widoku ich nie dostaje, ale w zakładce gracza (podgląd `as`) widzi i może je zmieniać. MG może też usuwać wzorcem `priv:*` lub `priv:*:<sufiks>`. Stare klucze `priv:c_…` (identyfikator sesji) zostały osierocone.
 - `inbox:<nazwa>` — widoczne tylko dla MG, ale gracze mogą dopisywać nowe pozycje przez `VTT.state.push` (np. szept gracza do MG).
 
 ### Rzuty
@@ -139,6 +143,21 @@ Prywatne prefiksy kluczy (wymuszane przez serwer):
 | `VTT.rollL5r({ name, label, dice, totals })` | Zapisuje rzut L5R (ścianki losuje widget). |
 | `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` / `VTT.rolls.clear()` | Wspólna historia (wymaga `"rolls": true` w manifeście). `clear` jest tylko dla MG. |
 | `VTT.expand(tekst)` | Podstawia `@pola` w tekście. |
+
+### Czat (`VTT.chat`)
+
+Wymaga `"chat": true` w manifeście. Dziennik jest w `data/chat/log.jsonl`, nie w danych widgetu i nie podbija `state.version`. Polling co 2 s dopisuje tylko nowe linie (`check` z `chat` i `chatEpoch`); klient pyta o czat tylko, gdy na planszy stoi widget z `chat`. Serwer odmawia odczytu i zapisu (403), gdy takiego widgetu gracz nie widzi (zapis: także gdy jest zablokowany kłódką). Szept (`to` puste = publiczny, `@gm` albo `pid`) dostaje nadawca, adresat i MG.
+
+| Wywołanie | Znaczenie |
+|---|---|
+| `VTT.chat.list()` | Wiadomości już pobrane (`{ seq, ts, from, name, role, to, toName, text }`). |
+| `VTT.chat.more()` | `true`, gdy da się doczytać starsze. |
+| `VTT.chat.onMessage(fn)` | `fn(lista)` po każdej aktualizacji. |
+| `VTT.chat.send({ text, to, toName })` | Wysyła. Autor i rola biorą się z sesji. |
+| `VTT.chat.loadOlder()` | Starsza strona. |
+| `VTT.chat.clear()` | Czyści dziennik. Tylko MG. Podbija epokę, klient wyrzuca bufor. |
+
+Stary czat trzymał wiadomości w `messages` i `priv:*:whispers` widgetu. Tego zapisu nowy widget nie czyta.
 
 ### Assety
 
@@ -287,6 +306,10 @@ Panel **Files** (MG) to mała przeglądarka plików dla `files/`. Przyjmowane ty
 - Gracze nie przeglądają plików, ale widgety mogą pokazać każdy plik, który MG wskaże (`VTT.assets.url`).
 - Widgety do menu **+ Widget** wrzucasz do `files/widgets/*.html`.
 - Szablony kart postaci mogą leżeć gdziekolwiek, np. w `files/templates/`.
+
+Widget **PDF** pokazuje plik wybrany przez MG (ścieżka w danych widgetu) w natywnej przeglądarce PDF. Widget **PDF - legacy device** rysuje te same pliki przez pdf.js (jak dolny panel mode_1) i działa na starszych tabletach, na przykład iPadzie z 2015. W obu każdy gracz może też otworzyć PDF z własnego dysku. Plik zostaje w IndexedDB tej przeglądarki. Na serwer idzie tylko lista nazw (`pdfs` w profilu), więc na innym komputerze pozycja jest wyszarzona, dopóki pliku nie ma lokalnie.
+
+Imię przy logowaniu jest wymagane. Z niego wynika profil `data/profiles/<pid>.json`: układ własny gracza, zminimalizowane widgety i lista lokalnych PDF. Przy wejściu serwer nadpisuje pamięć przeglądarki. MG widzi zakładkę na każdy profil i może w niej układać widgety oraz edytować dane (także klucze `priv:` tego gracza). Imię zapisane w tej przeglądarce wraca jako lista; „Nowy gracz” dopisuje kolejne.
 
 ## Stary szablon jako karta postaci
 

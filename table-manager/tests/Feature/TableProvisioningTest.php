@@ -292,7 +292,7 @@ class TableProvisioningTest extends TestCase
         $this->assertStringContainsString('wire:model="engine"', $html);
         $this->assertStringContainsString('Klasyczny stół', $html);
         $this->assertStringContainsString('Stół z widgetami', $html);
-        $this->assertStringContainsString('Tego wyboru nie da się później zmienić.', $html);
+        $this->assertStringContainsString('Tego wyboru nie można później zmienić.', $html);
         $this->assertStringContainsString('wire:model="color_template"', $html);
         $this->assertStringContainsString('openThemePreview', $html);
         $this->assertStringContainsString('<input', $html);
@@ -421,7 +421,7 @@ class TableProvisioningTest extends TestCase
             ->set('l5rEnabled', true)
             ->call('saveL5r')
             ->assertHasNoErrors()
-            ->assertSee('Wsparcie L5R zapisane.');
+            ->assertSee('Zapisano ustawienie wsparcia L5R.');
 
         $fresh = $table->fresh();
         $this->assertTrue($fresh->l5rEnabled());

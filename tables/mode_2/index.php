@@ -49,21 +49,25 @@ $themeAttrs = 'data-theme="' . htmlspecialchars($theme['id'], ENT_QUOTES) . '" s
 $lang = strtolower($env['VTT_LANGUAGE'] ?? 'en') === 'pl' ? 'pl' : 'en';
 $L = $lang === 'pl' ? [
     'title' => 'FreeRoll VTT - widgety',
-    'subtitle' => 'Podaj haslo, aby wejsc do gry',
-    'name' => 'Twoje imie (opcjonalnie)',
+    'subtitle' => 'Podaj imie i haslo, aby wejsc do gry',
+    'name' => 'Twoje imie',
     'password' => 'Haslo...',
     'gm' => 'Jestem Mistrzem Gry',
     'submit' => 'Wejdz do gry',
     'error' => 'Nieprawidlowe haslo!',
+    'nameRequired' => 'Imie jest wymagane.',
+    'newPlayer' => 'Nowy gracz',
     'logout' => 'Wyloguj',
 ] : [
     'title' => 'FreeRoll VTT - widgets',
-    'subtitle' => 'Enter the password to join',
-    'name' => 'Your name (optional)',
+    'subtitle' => 'Enter your name and the password to join',
+    'name' => 'Your name',
     'password' => 'Password...',
     'gm' => "I'm Game Master",
     'submit' => 'Enter game',
     'error' => 'Invalid password!',
+    'nameRequired' => 'A name is required.',
+    'newPlayer' => 'New player',
     'logout' => 'Logout',
 ];
 
@@ -79,19 +83,36 @@ if (isset($_GET['logout'])) {
     exit;
 }
 
+$postedName = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['password'])) {
     $isGm = !empty($_POST['is_gm']);
-    $expected = $isGm ? ($env['VTT_GM_PASSWORD'] ?? '') : ($env['VTT_PASSWORD'] ?? '');
-    if ($expected !== '' && hash_equals($expected, (string)$_POST['password'])) {
-        session_regenerate_id(true);
-        $_SESSION['vtt2_auth'] = true;
-        $_SESSION['vtt2_gm'] = $isGm;
-        $_SESSION['vtt2_name'] = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 40);
-        $_SESSION['vtt2_cid'] = 'c_' . bin2hex(random_bytes(8));
-        header('Location: ' . $_SERVER['REQUEST_URI']);
-        exit;
+    $postedName = mb_substr(trim((string)($_POST['name'] ?? '')), 0, 40);
+    if ($postedName === '' || $postedName === '__new__') {
+        $error = $L['nameRequired'];
+        $postedName = '';
+    } else {
+        $expected = $isGm ? ($env['VTT_GM_PASSWORD'] ?? '') : ($env['VTT_PASSWORD'] ?? '');
+        if ($expected !== '' && hash_equals($expected, (string)$_POST['password'])) {
+            session_regenerate_id(true);
+            $_SESSION['vtt2_auth'] = true;
+            $_SESSION['vtt2_gm'] = $isGm;
+            $_SESSION['vtt2_name'] = $postedName;
+            $_SESSION['vtt2_pid'] = vtt2Pid($postedName, $isGm);
+            $_SESSION['vtt2_cid'] = 'c_' . bin2hex(random_bytes(8));
+            try {
+                vtt2ProfileEnsure([
+                    'pid' => $_SESSION['vtt2_pid'],
+                    'name' => $postedName,
+                    'gm' => $isGm,
+                ]);
+            } catch (Throwable $e) {
+                // Pierwszy odczyt stanu sprobuje jeszcze raz.
+            }
+            header('Location: ' . $_SERVER['REQUEST_URI']);
+            exit;
+        }
+        $error = $L['error'];
     }
-    $error = $L['error'];
 }
 
 $authed = vtt2IsDev() || !empty($_SESSION['vtt2_auth']);
@@ -140,7 +161,7 @@ h1 { margin-bottom: 0.5rem; color: var(--color-accent); font-size: 2rem; }
     font-size: 0.9rem;
 }
 form { display: flex; flex-direction: column; gap: 1rem; }
-input[type="password"], input[type="text"] {
+input[type="password"], input[type="text"], select {
     padding: 0.875rem 1rem;
     border: 2px solid rgba(255, 255, 255, 0.1);
     border-radius: 8px;
@@ -148,8 +169,10 @@ input[type="password"], input[type="text"] {
     color: var(--color-text-strong);
     font-size: 1rem;
     transition: border-color 0.2s;
+    width: 100%;
 }
-input[type="password"]:focus, input[type="text"]:focus { outline: none; border-color: var(--color-accent); }
+input[type="password"]:focus, input[type="text"]:focus, select:focus { outline: none; border-color: var(--color-accent); }
+select option { color: #111; }
 input::placeholder { color: var(--color-text-dim); }
 .gm-checkbox { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem; cursor: pointer; user-select: none; }
 .gm-checkbox input[type="checkbox"] { width: 1.2rem; height: 1.2rem; cursor: pointer; accent-color: var(--color-accent); }
@@ -179,7 +202,9 @@ button:active { transform: scale(0.98); }
 <p class="subtitle"><?= htmlspecialchars($L['subtitle']) ?></p>
 <?php if ($error): ?><div class="error"><?= htmlspecialchars($error) ?></div><?php endif; ?>
 <form method="POST">
-<input type="text" name="name" maxlength="40" placeholder="<?= htmlspecialchars($L['name']) ?>">
+<div id="name-field" data-posted="<?= htmlspecialchars($postedName, ENT_QUOTES) ?>" data-new="<?= htmlspecialchars($L['newPlayer'], ENT_QUOTES) ?>">
+<input type="text" name="name" id="player-name" maxlength="40" required placeholder="<?= htmlspecialchars($L['name']) ?>" value="<?= htmlspecialchars($postedName, ENT_QUOTES) ?>">
+</div>
 <input type="password" name="password" placeholder="<?= htmlspecialchars($L['password']) ?>" required autofocus>
 <div class="gm-checkbox">
 <input type="checkbox" id="is_gm" name="is_gm" value="1">
@@ -188,6 +213,65 @@ button:active { transform: scale(0.98); }
 <button type="submit"><?= htmlspecialchars($L['submit']) ?></button>
 </form>
 </div>
+<script>
+(function () {
+  var field = document.getElementById('name-field');
+  var input = document.getElementById('player-name');
+  if (!field || !input) return;
+  var names = [];
+  try { names = JSON.parse(localStorage.getItem('vtt2_names') || '[]'); } catch (e) { names = []; }
+  if (!Array.isArray(names)) names = [];
+  var seen = {};
+  names = names.filter(function (n) {
+    if (typeof n !== 'string') return false;
+    n = n.trim();
+    if (!n || n === '__new__' || seen[n]) return false;
+    seen[n] = true;
+    return true;
+  });
+  if (!names.length) return;
+  var posted = field.getAttribute('data-posted') || '';
+  var select = document.createElement('select');
+  select.id = 'player-select';
+  names.forEach(function (n) {
+    var opt = document.createElement('option');
+    opt.value = n;
+    opt.textContent = n;
+    select.appendChild(opt);
+  });
+  var neu = document.createElement('option');
+  neu.value = '__new__';
+  neu.textContent = field.getAttribute('data-new') || 'New player';
+  select.appendChild(neu);
+  field.insertBefore(select, input);
+  function useSelect(value) {
+    select.name = 'name';
+    select.value = value;
+    input.removeAttribute('name');
+    input.required = false;
+    input.hidden = true;
+    input.value = '';
+  }
+  function useInput() {
+    select.removeAttribute('name');
+    input.name = 'name';
+    input.required = true;
+    input.hidden = false;
+    input.focus();
+  }
+  select.addEventListener('change', function () {
+    if (select.value === '__new__') useInput();
+    else useSelect(select.value);
+  });
+  if (posted && names.indexOf(posted) === -1) {
+    select.value = '__new__';
+    useInput();
+    input.value = posted;
+  } else {
+    useSelect(posted && names.indexOf(posted) !== -1 ? posted : names[0]);
+  }
+})();
+</script>
 </body>
 </html>
 <?php

@@ -19,12 +19,13 @@ class SeoLandingTest extends TestCase
             ->assertSee('Zaloguj się')
             ->assertSee('Załóż konto')
             ->assertDontSee('Jak grać', false)
-            ->assertDontSee('Darmowy stół VTT do gier RPG online', false)
+            ->assertDontSee('Darmowy stół VTT do sesji RPG online', false)
             ->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 
         $this->get('/jak-grac')->assertNotFound();
         $this->get('/widgety')->assertNotFound();
         $this->get('/karty-postaci')->assertNotFound();
+        $this->get('/changelog')->assertNotFound();
         $this->get('/sitemap.xml')->assertNotFound();
 
         $this->get('/robots.txt')
@@ -53,13 +54,14 @@ class SeoLandingTest extends TestCase
 
         $home->assertOk()
             ->assertSee('<h1', false)
-            ->assertSee('Darmowy stół VTT do gier RPG online', false)
+            ->assertSee('Darmowy stół VTT do sesji RPG online', false)
             ->assertDontSee('Legend of the Five Rings', false)
             ->assertDontSee('L5R', false)
             ->assertSee('<link rel="canonical" href="'.e(route('home')).'"', false)
             ->assertSee('application/ld+json', false)
             ->assertSee('SoftwareApplication', false)
             ->assertSee('FAQPage', false)
+            ->assertSee('<meta name="twitter:image:alt"', false)
             ->assertSee('https://github.com/jacek-korzemski/FreeRoll-VTT', false)
             ->assertSee('target="_blank"', false)
             ->assertSee('Jak grać', false)
@@ -75,7 +77,7 @@ class SeoLandingTest extends TestCase
 
         $tutorial->assertOk()
             ->assertSee('<h1', false)
-            ->assertSee('Jak zagrać na darmowym stole VTT', false)
+            ->assertSee('Jak rozpocząć sesję na stole VTT', false)
             ->assertSee('Przygoda', false)
             ->assertSee('przygoda.webp', false)
             ->assertSee('Scena narracyjna', false)
@@ -92,7 +94,7 @@ class SeoLandingTest extends TestCase
 
         $widgets->assertOk()
             ->assertSee('<h1', false)
-            ->assertSee('Jak zbudować widget', false)
+            ->assertSee('Jak stworzyć własny widget', false)
             ->assertSee('vtt-manifest', false)
             ->assertSee('VTT.state', false)
             ->assertSee('global/map', false)
@@ -147,7 +149,8 @@ class SeoLandingTest extends TestCase
             ->assertSee(route('home'), false)
             ->assertSee(route('tutorial'), false)
             ->assertSee(route('widgets'), false)
-            ->assertSee(route('sheets'), false);
+            ->assertSee(route('sheets'), false)
+            ->assertSee(route('changelog'), false);
 
         $user = User::factory()->create();
 

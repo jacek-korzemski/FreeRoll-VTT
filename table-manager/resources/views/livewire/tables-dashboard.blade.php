@@ -7,10 +7,7 @@
 
     @if (! $sourceReady)
         <x-status-banner type="warning">
-            Brak paczki źródłowej VTT. Złóż obie paczki do
-            <code class="font-mono break-all">{{ $sourcePath }}/mode_1</code>
-            i
-            <code class="font-mono break-all">{{ $sourcePath }}/mode_2</code>.
+            Nie można teraz utworzyć stołu, ponieważ pakiety aplikacji nie są dostępne. Skontaktuj się z administratorem serwisu.
         </x-status-banner>
     @endif
 
@@ -27,7 +24,7 @@
 
     @if ($tables->isEmpty())
         <x-content-panel class="p-5">
-            <p class="text-sm text-gray-400">Nie masz jeszcze żadnego stołu. Utwórz pierwszy poniżej.</p>
+            <p class="text-sm text-gray-400">Nie masz jeszcze żadnego stołu. Utwórz pierwszy poniżej, aby przygotować link dla swojej drużyny.</p>
         </x-content-panel>
     @else
         <ul class="grid gap-4 lg:grid-cols-2">
@@ -113,7 +110,7 @@
                         </div>
                     @elseif ($confirmingUpdateId === $table->id)
                         <div class="mt-5 space-y-3 border-t border-white/10 pt-4">
-                            <p class="text-sm text-gray-200">Aktualizacja podmieni tylko program stołu (wersja {{ $version['installed'] }} → {{ $version['available'] }}). Adres stołu, hasła, stan gry, notatki w przeglądarce i wgrane pliki zostaną. Na czas aktualizacji nikt nie powinien rzucać kośćmi ani przesuwać tokenów. Po zakończeniu odśwież stronę stołu.</p>
+                            <p class="text-sm text-gray-200">Aktualizacja zmieni tylko aplikację stołu z wersji {{ $version['installed'] }} na {{ $version['available'] }}. Adres, hasła, stan gry, notatki w przeglądarce i przesłane pliki pozostaną bez zmian. W trakcie aktualizacji poproś uczestników, aby nie wykonywali rzutów ani nie przesuwali tokenów. Po zakończeniu odśwież stronę stołu.</p>
                             <x-input-error :messages="$errors->get('update')" />
                             <div class="flex gap-2">
                                 <x-success-button type="button" wire:click="updateTable">Aktualizuj stół</x-success-button>
@@ -144,9 +141,9 @@
     <section class="rounded-xl border border-white/10 bg-vtt-panel/90 p-5 shadow-lg">
         <h3 class="text-lg font-semibold text-white">Nowy stół</h3>
         @if (! $canCreate)
-            <p class="mt-2 text-sm text-gray-400">Osiągnięto limit {{ $max }} stołów. Usuń jeden, żeby dodać kolejny.</p>
+            <p class="mt-2 text-sm text-gray-400">Wykorzystano limit {{ $max }} stołów. Aby utworzyć kolejny, usuń jeden z istniejących stołów.</p>
         @else
-            <p class="mt-2 text-sm text-gray-400">Domyślnie każdy stół może mieć do {{ (int) ($storage['tableLimit'] / 1048576) }} MB wgranych materiałów (tokeny, mapy, tła, szablony, PDF). Limit konta: {{ (int) ($storage['userLimit'] / 1048576) }} MB.</p>
+            <p class="mt-2 text-sm text-gray-400">Każdy stół może domyślnie przechowywać do {{ (int) ($storage['tableLimit'] / 1048576) }} MB materiałów, takich jak tokeny, mapy, tła, szablony i pliki PDF. Łączny limit konta wynosi {{ (int) ($storage['userLimit'] / 1048576) }} MB.</p>
             <form wire:submit="createTable" class="mt-4 grid gap-4 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <x-input-label for="name" value="Nazwa stołu" />
@@ -189,14 +186,14 @@
                 </div>
                 <div class="sm:col-span-2">
                     <x-input-label value="Tryb stołu" />
-                    <p class="mt-1 text-xs text-gray-400">Tego wyboru nie da się później zmienić. Klasyczny stół i stół z widgetami to osobne aplikacje.</p>
+                    <p class="mt-1 text-xs text-gray-400">Tego wyboru nie można później zmienić. Klasyczny stół i pulpit widgetów są osobnymi aplikacjami.</p>
                     <div class="mt-2 space-y-2">
                         <label class="flex items-start gap-2 text-sm text-gray-200" for="engine_mode_1">
                             <input wire:model="engine" id="engine_mode_1" type="radio" value="mode_1" class="mt-1 border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-blue-600 shadow-sm focus:ring-blue-500 dark:focus:ring-blue-600 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50" @disabled(! $sourceReady || ! $enginesReady['mode_1'])>
                             <span>
                                 Klasyczny stół
                                 @unless ($enginesReady['mode_1'])
-                                    <span class="block text-xs text-gray-500">Paczka nie jest złożona.</span>
+                                    <span class="block text-xs text-gray-500">Ten tryb jest obecnie niedostępny.</span>
                                 @endunless
                             </span>
                         </label>
@@ -205,7 +202,7 @@
                             <span>
                                 Stół z widgetami
                                 @unless ($enginesReady['mode_2'])
-                                    <span class="block text-xs text-gray-500">Paczka nie jest złożona.</span>
+                                    <span class="block text-xs text-gray-500">Ten tryb jest obecnie niedostępny.</span>
                                 @endunless
                             </span>
                         </label>
@@ -217,7 +214,7 @@
                         <input wire:model="global_assets" id="global_assets" type="checkbox" class="rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-blue-600 shadow-sm focus:ring-blue-500 dark:focus:ring-blue-600 dark:focus:ring-offset-gray-800 disabled:cursor-not-allowed disabled:opacity-50" @disabled(! $sourceReady)>
                         <span>Załącz globalne assety</span>
                     </label>
-                    <p class="mt-1 text-xs text-gray-400">Wspólna biblioteka map, tokenów i teł. Pliki nie są kopiowane do stołu i nie wliczają się do limitu.</p>
+                    <p class="mt-1 text-xs text-gray-400">Wspólna biblioteka map, tokenów i teł. Materiały nie są kopiowane na stół, więc nie wykorzystują jego limitu miejsca.</p>
                 </div>
                 <div class="flex items-end">
                     <x-success-button :disabled="! $sourceReady">Utwórz stół</x-success-button>

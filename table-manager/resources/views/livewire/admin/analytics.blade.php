@@ -1,15 +1,15 @@
 <div class="space-y-6">
     <div class="grid gap-4 sm:grid-cols-3">
         <div class="rounded-xl border border-white/10 bg-vtt-panel/90 p-4">
-            <p class="text-xs uppercase tracking-wide text-gray-400">Unikalni klienci</p>
+            <p class="text-xs uppercase tracking-wide text-gray-400">Unikalni uczestnicy</p>
             <p class="mt-1 text-2xl font-semibold text-white">{{ $data['uniqueClients'] }}</p>
         </div>
         <div class="rounded-xl border border-white/10 bg-vtt-panel/90 p-4">
-            <p class="text-xs uppercase tracking-wide text-gray-400">Logowania gracz / MG / fail</p>
+            <p class="text-xs uppercase tracking-wide text-gray-400">Logowania: gracz / MG / nieudane</p>
             <p class="mt-1 text-2xl font-semibold text-white">{{ $data['logins']['player'] }} / {{ $data['logins']['gm'] }} / {{ $data['logins']['fail'] }}</p>
         </div>
         <div class="rounded-xl border border-white/10 bg-vtt-panel/90 p-4">
-            <p class="text-xs uppercase tracking-wide text-gray-400">Suma czasu sesji</p>
+            <p class="text-xs uppercase tracking-wide text-gray-400">Łączny czas sesji</p>
             <p class="mt-1 text-2xl font-semibold text-white">{{ \App\Services\Admin\TelemetryAggregator::formatDuration($data['sessionSecondsTotal']) }}</p>
         </div>
     </div>
@@ -53,7 +53,7 @@
                         <th class="py-2 pr-4 font-medium">Od</th>
                         <th class="py-2 pr-4 font-medium">Do</th>
                         <th class="py-2 pr-4 font-medium">Czas</th>
-                        <th class="py-2 pr-4 font-medium">Peak</th>
+                        <th class="py-2 pr-4 font-medium">Najwięcej uczestników</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -76,7 +76,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-6 text-gray-500">Brak sesji.</td>
+                            <td colspan="5" class="py-6 text-gray-500">Brak zapisanych sesji.</td>
                         </tr>
                     @endforelse
                 </tbody>

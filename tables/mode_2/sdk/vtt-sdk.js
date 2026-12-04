@@ -23,6 +23,9 @@
   var bannerCache = null;
   var widgetsCache = [];
 
+  var chatCache = [];
+  var chatMore = false;
+  var chatCbs = [];
   var changeCbs = [];
   var permCbs = [];
   var rollCbs = [];
@@ -392,6 +395,17 @@
       onChange: function (fn) { rollCbs.push(fn); return function () { rollCbs = rollCbs.filter(function (f) { return f !== fn; }); }; },
       clear: function () { return request('rolls.clear', {}); }
     },
+    chat: {
+      list: function () { return clone(chatCache); },
+      more: function () { return chatMore; },
+      onMessage: function (fn) { chatCbs.push(fn); return function () { chatCbs = chatCbs.filter(function (f) { return f !== fn; }); }; },
+      send: function (body) {
+        body = body || {};
+        return request('chat.send', { text: body.text || '', to: body.to || '', toName: body.toName || '' });
+      },
+      loadOlder: function () { return request('chat.older', {}); },
+      clear: function () { return request('chat.clear', {}); }
+    },
     players: {
       list: function () { return clone(playersCache); },
       onChange: function (fn) { playerCbs.push(fn); return function () { playerCbs = playerCbs.filter(function (f) { return f !== fn; }); }; }
@@ -445,6 +459,8 @@
         data = clone(m.data) || {};
         canEdit = !!m.canEdit;
         rollsCache = m.rolls || [];
+        chatCache = m.chat || [];
+        chatMore = !!m.chatMore;
         playersCache = m.players || [];
         bannerCache = m.banner || null;
         widgetsCache = m.widgets || [];
@@ -480,6 +496,11 @@
       case 'rolls':
         rollsCache = m.rolls || [];
         fire(rollCbs, rollsCache);
+        break;
+      case 'chat':
+        chatCache = m.messages || [];
+        chatMore = !!m.more;
+        fire(chatCbs, clone(chatCache));
         break;
       case 'reply':
         if (pending[m.id]) {

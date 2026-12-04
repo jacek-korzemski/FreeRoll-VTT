@@ -313,7 +313,9 @@
   var relocating = null;
   var noteFor = null;
   var pingTimer = 0;
-  var pingSeen = 0;
+  var pingSeen = '';
+  var pingBooted = false;
+  var pingBy = newId('c');
   var migrating = false;
   var migrateAttempts = 0;
   var migrateFailed = false;
@@ -993,11 +995,33 @@
     ghost.appendChild(wrap);
     ghost.hidden = false;
   }
+  function scrollToPing(p) {
+    if (!view || view.clientWidth < 8 || view.clientHeight < 8) return;
+    var c = cell();
+    var left = PAD + (p.x + 0.5) * c * zoom - view.clientWidth / 2;
+    var top = PAD + (p.y + 0.5) * c * zoom - view.clientHeight / 2;
+    var maxL = Math.max(0, view.scrollWidth - view.clientWidth);
+    var maxT = Math.max(0, view.scrollHeight - view.clientHeight);
+    left = Math.max(0, Math.min(maxL, left));
+    top = Math.max(0, Math.min(maxT, top));
+    // Starsze Safari (iPad) nie zna scrollTo({ behavior }) i potraktowałoby obiekt jak współrzędną.
+    if ('scrollBehavior' in document.documentElement.style && view.scrollTo) {
+      view.scrollTo({ left: left, top: top, behavior: 'smooth' });
+    } else {
+      view.scrollLeft = left;
+      view.scrollTop = top;
+    }
+  }
   function syncPing() {
     var p = VTT.state.get('ping', null);
-    if (!p || !p.ts || p.ts === pingSeen) return;
-    if (Math.abs(Date.now() - p.ts) > 8000) { pingSeen = p.ts; return; }
-    pingSeen = p.ts;
+    if (!pingBooted) {
+      pingBooted = true;
+      pingSeen = p && p.id ? p.id : '';
+      return;
+    }
+    if (!p || !p.id || p.id === pingSeen) return;
+    pingSeen = p.id;
+    if (!isFinite(Number(p.x)) || !isFinite(Number(p.y))) return;
     var c = cell();
     pingEl.style.left = (p.x + 0.5) * c + 'px';
     pingEl.style.top = (p.y + 0.5) * c + 'px';
@@ -1009,6 +1033,8 @@
     });
     clearTimeout(pingTimer);
     pingTimer = setTimeout(function () { pingEl.hidden = true; }, 2800);
+    // Autor widzi własny ping, ale mapa mu się nie przewija (zna to miejsce, bo kliknął).
+    if (p.by !== pingBy) scrollToPing(p);
   }
 
   function toolLabel(t) {
@@ -1199,7 +1225,7 @@
     }
     if (id === 'ping') {
       var p = cellFromPoint(e.clientX, e.clientY);
-      if (p) VTT.state.set('ping', { x: p.x, y: p.y, ts: Date.now() });
+      if (p) VTT.state.set('ping', { x: p.x, y: p.y, id: newId('pg'), by: pingBy, ts: Date.now() });
       return;
     }
     if (id === 'place-element' || id === 'place-token') {
@@ -1265,6 +1291,7 @@
     VTT.state.onChange(function (changes) {
       if ('bg' in changes) renderBg();
       migrateLegacy();
+      if ('ping' in changes) syncPing();
       if (pointerMode === 'idle') render();
     });
     VTT.tool.onChange(function () { if (pointerMode === 'idle') render(); });

@@ -60,7 +60,7 @@ class AdminPanelTest extends TestCase
         $this->get('/admin')
             ->assertOk()
             ->assertSee('Przegląd')
-            ->assertSee('Klienci online');
+            ->assertSee('Aktywni uczestnicy');
     }
 
     public function test_laravel_user_cannot_open_admin_without_admin_session(): void

@@ -22,9 +22,9 @@
         </ol>
     </nav>
 
-    <h1 class="mt-6 text-4xl font-semibold leading-tight text-white sm:text-5xl">Jak zagrać na darmowym stole VTT</h1>
+    <h1 class="mt-6 text-4xl font-semibold leading-tight text-white sm:text-5xl">Jak rozpocząć sesję na stole VTT</h1>
     <p class="mt-5 max-w-3xl text-lg leading-relaxed text-gray-200">
-        Krótka ścieżka od pustego konta do sesji. Najpierw panel i wybór trybu, potem klasyczny stół albo pulpit widgetów.
+        Przejdź od założenia konta do pierwszej sesji krok po kroku. Najpierw utwórz stół i wybierz tryb, a następnie przygotuj klasyczną planszę lub pulpit widgetów.
     </p>
     </div>
 
@@ -50,16 +50,16 @@
             @endforeach
             @if ($step['id'] === 'panel')
                 <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-                    Kartę postaci składa się z szablonu.
+                    Kartę postaci przygotujesz na podstawie szablonu.
                     <a href="{{ route('sheets') }}" class="font-semibold text-white underline decoration-white/40 underline-offset-4">Jak zrobić kartę postaci</a>
-                    opisuje edytor MG i pliki HTML.
+                    wyjaśnia działanie edytora Mistrza Gry i szablonów HTML.
                 </p>
             @endif
             @if ($step['id'] === 'pulpit')
                 <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-                    Własny moduł to jeden plik HTML.
+                    Własny moduł przygotujesz w pojedynczym pliku HTML.
                     <a href="{{ route('widgets') }}" class="font-semibold text-white underline decoration-white/40 underline-offset-4">Jak zbudować widget</a>
-                    opisuje manifest, stan i wgranie pliku.
+                    wyjaśnia manifest, współdzielony stan oraz dodawanie pliku do stołu.
                 </p>
             @endif
             <div class="mt-6">
@@ -69,9 +69,9 @@
     @endforeach
 
     <section class="mt-20 rounded-xl border border-white/10 bg-vtt-panel/95 p-6 sm:p-10" aria-labelledby="po-tutorialu">
-        <h2 id="po-tutorialu" class="text-3xl font-semibold text-white">Możesz usiąść do stołu</h2>
+        <h2 id="po-tutorialu" class="text-3xl font-semibold text-white">Czas rozpocząć sesję</h2>
         <p class="mt-3 max-w-3xl text-lg text-gray-200">
-            Konto zakładasz raz. Kolejne sesje to nowe stoły albo ten sam link, który drużyna już zna.
+            Konto zakładasz tylko raz. Kolejną sesję możesz prowadzić przy tym samym stole lub utworzyć nowy dla innej drużyny albo kampanii.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
             @auth

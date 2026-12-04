@@ -8,12 +8,12 @@
             <thead class="text-left text-gray-400 border-b border-white/10">
                 <tr>
                     <th class="px-4 py-3 font-medium">Stół</th>
-                    <th class="px-4 py-3 font-medium">Owner</th>
+                    <th class="px-4 py-3 font-medium">Właściciel</th>
                     <th class="px-4 py-3 font-medium">Język</th>
                     <th class="px-4 py-3 font-medium">Szablon</th>
                     <th class="px-4 py-3 font-medium">Utworzony</th>
                     <th class="px-4 py-3 font-medium">Ostatnia aktywność</th>
-                    <th class="px-4 py-3 font-medium">Online</th>
+                    <th class="px-4 py-3 font-medium">Aktywni teraz</th>
                     <th class="px-4 py-3 font-medium">Pliki</th>
                     <th class="px-4 py-3 font-medium">Hasło gracza</th>
                     <th class="px-4 py-3 font-medium">Hasło MG</th>
@@ -52,7 +52,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="11" class="px-4 py-8 text-center text-gray-500">Brak stołów.</td>
+                        <td colspan="11" class="px-4 py-8 text-center text-gray-500">Nie utworzono jeszcze żadnych stołów.</td>
                     </tr>
                 @endforelse
             </tbody>

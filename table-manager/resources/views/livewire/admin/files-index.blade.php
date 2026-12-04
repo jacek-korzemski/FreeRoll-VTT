@@ -13,7 +13,7 @@
                     <th class="px-4 py-3 font-medium">Podgląd</th>
                     <th class="px-4 py-3 font-medium">Plik</th>
                     <th class="px-4 py-3 font-medium">Stół</th>
-                    <th class="px-4 py-3 font-medium">Owner</th>
+                    <th class="px-4 py-3 font-medium">Właściciel</th>
                     <th class="px-4 py-3 font-medium">Rozmiar</th>
                     <th class="px-4 py-3 font-medium">Data</th>
                     <th class="px-4 py-3 font-medium"></th>
@@ -43,7 +43,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="7" class="px-4 py-8 text-center text-gray-500">Brak plików.</td>
+                        <td colspan="7" class="px-4 py-8 text-center text-gray-500">Nie znaleziono żadnych przesłanych plików.</td>
                     </tr>
                 @endforelse
             </tbody>

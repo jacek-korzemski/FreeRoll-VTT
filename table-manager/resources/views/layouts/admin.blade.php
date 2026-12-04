@@ -6,7 +6,7 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
         <meta name="robots" content="noindex, nofollow">
 
-        <title>{{ $title ?? 'Admin' }} — FreeRoll</title>
+        <title>{{ $title ?? 'Panel administracyjny' }} | FreeRoll</title>
 
         <link rel="icon" type="image/png" href="{{ asset('images/logo.png') }}">
 
@@ -22,7 +22,7 @@
                 <div class="px-4 py-5 border-b border-white/10">
                     <x-application-logo class="h-12 w-auto" />
                     <p class="mt-3 text-xs uppercase tracking-widest text-gray-500">Panel</p>
-                    <p class="mt-1 font-semibold text-white">Admin VTT</p>
+                    <p class="mt-1 font-semibold text-white">Panel administracyjny</p>
                 </div>
                 <nav class="flex-1 px-2 py-4 space-y-1 text-sm">
                     <a href="{{ route('admin.dashboard') }}"
@@ -51,7 +51,7 @@
             </aside>
             <div class="flex-1 min-w-0">
                 <header class="border-b border-white/10 bg-vtt-panel px-6 py-4">
-                    <h1 class="text-lg font-semibold text-white">{{ $heading ?? $title ?? 'Admin' }}</h1>
+                <h1 class="text-lg font-semibold text-white">{{ $heading ?? $title ?? 'Panel administracyjny' }}</h1>
                 </header>
                 <main class="px-6 py-6">
                     {{ $slot }}

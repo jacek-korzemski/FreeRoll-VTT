@@ -84,7 +84,7 @@ class TablesDashboard extends Component
         $validated = $this->validate($this->createRules());
 
         if (! $provisioner->sourceIsReady($validated['engine'])) {
-            $this->addError('engine', 'Paczka tego trybu nie jest złożona.');
+            $this->addError('engine', 'Wybrany tryb stołu jest obecnie niedostępny. Spróbuj ponownie później.');
 
             return;
         }
@@ -100,7 +100,7 @@ class TablesDashboard extends Component
         $this->reset('name', 'player_password', 'gm_password', 'global_assets');
         $this->language = 'pl';
         $this->color_template = app(ThemeCatalog::class)->defaultId();
-        session()->flash('status', 'Stół został utworzony.');
+        session()->flash('status', 'Stół został utworzony. Możesz teraz otworzyć go lub przesłać link drużynie.');
     }
 
     public function startEdit(int $tableId): void
@@ -146,7 +146,7 @@ class TablesDashboard extends Component
         ]);
 
         $this->cancelEdit();
-        session()->flash('status', 'Ustawienia stołu zapisane.');
+        session()->flash('status', 'Zapisano ustawienia stołu.');
     }
 
     public function confirmDelete(int $tableId): void
@@ -180,7 +180,7 @@ class TablesDashboard extends Component
         }
 
         $this->confirmingUpdateId = null;
-        session()->flash('status', 'Stół został zaktualizowany. Odśwież jego stronę.');
+        session()->flash('status', 'Stół został zaktualizowany. Odśwież jego stronę przed rozpoczęciem dalszej gry.');
     }
 
     public function deleteTable(TableProvisioner $provisioner): void
@@ -188,7 +188,7 @@ class TablesDashboard extends Component
         $table = $this->ownedTable((int) $this->confirmingDeleteId);
         $provisioner->destroy($table);
         $this->confirmingDeleteId = null;
-        session()->flash('status', 'Stół został usunięty.');
+        session()->flash('status', 'Stół wraz z zapisanymi na nim danymi został usunięty.');
     }
 
     public function render(TableProvisioner $provisioner, StorageQuota $quota, TableUpdater $updater)

@@ -20,7 +20,7 @@
                 Darmowy stół VTT do gier RPG online
             </h1>
             <p class="mt-5 text-lg leading-relaxed text-gray-200">
-                FreeRoll to wirtualny stół na sesję RPG. Mistrz Gry zakłada pokój, wysyła drużynie link i gracie na wspólnej mapie albo na pulpicie widgetów. Wystarczy przeglądarka: bez instalacji u graczy i bez osobnego programu.
+                FreeRoll to wirtualny stół do prowadzenia sesji RPG. Mistrz Gry tworzy stół, wysyła drużynie link i wspólnie korzystacie z mapy albo pulpitu widgetów. Wystarczy przeglądarka — bez instalacji i dodatkowych programów.
             </p>
             <div class="mt-8 flex flex-wrap gap-3">
                 @auth
@@ -49,7 +49,7 @@
     <section class="mt-20" aria-labelledby="start">
         <h2 id="start" class="text-3xl font-semibold text-white">Od konta do pierwszej sesji</h2>
         <p class="mt-3 max-w-3xl text-lg text-gray-200">
-            Trzy kroki. Potem drużyna siedzi przy tym samym stole, każde na swoim ekranie.
+            W trzech krokach przygotujesz stół i zaprosisz drużynę. Każda osoba dołączy z własnej przeglądarki.
         </p>
         <ol class="mt-8 grid gap-4 md:grid-cols-3">
             @foreach (\App\Support\MarketingCopy::startSteps() as $index => $step)
@@ -67,7 +67,7 @@
     <section class="mt-20" aria-labelledby="tryby">
         <h2 id="tryby" class="text-3xl font-semibold text-white">Dwa stoły, jeden panel</h2>
         <p class="mt-3 max-w-3xl text-lg text-gray-200">
-            Przy tworzeniu stołu wybierasz tryb. Zostaje na stałe. Oba tryby dzielą hasła, motyw kolorystyczny i globalne assety.
+            Podczas tworzenia stołu wybierasz tryb, który pozostaje stały. Oba tryby korzystają z tych samych haseł, motywów kolorystycznych i wspólnej biblioteki materiałów.
         </p>
         <div class="mt-8 grid gap-4 lg:grid-cols-2">
             @foreach (\App\Support\MarketingCopy::modes() as $mode)
@@ -92,7 +92,7 @@
     <section class="mt-20" aria-labelledby="funkcje">
         <h2 id="funkcje" class="text-3xl font-semibold text-white">Co jest na stole</h2>
         <p class="mt-3 max-w-3xl text-lg text-gray-200">
-            Klasyczny stół trzyma jedną scenę dla wszystkich. Pulpit widgetów układa obok siebie mapę, karty i własne moduły.
+            Klasyczny stół prowadzi drużynę przez sceny na wspólnej planszy. Pulpit widgetów pozwala ułożyć obok siebie mapę, karty i własne moduły.
         </p>
         <ul class="mt-8 grid gap-4 sm:grid-cols-2">
             @foreach (\App\Support\MarketingCopy::features() as $feature)
@@ -123,7 +123,7 @@
     <section class="mt-20 rounded-xl border border-white/10 bg-vtt-panel/95 p-6 sm:p-10" aria-labelledby="zaczynaj">
         <h2 id="zaczynaj" class="text-3xl font-semibold text-white">Postaw drużynę przy stole</h2>
         <p class="mt-3 max-w-3xl text-lg text-gray-200">
-            Konto jest darmowe. Stół otwiera się w przeglądarce, a kod projektu możesz przeczytać na GitHubie.
+            Załóż bezpłatne konto, utwórz stół i zaproś drużynę. Wszystko działa w przeglądarce, a kod projektu jest dostępny na GitHubie.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
             @auth

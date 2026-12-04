@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Chat & Session Log</title>
 <script type="application/json" id="vtt-manifest">
-{ "name": "Czat i dziennik", "size": [4, 7], "singleton": true, "rolls": true }
+{ "name": "Czat i dziennik", "size": [4, 7], "singleton": true, "rolls": true, "chat": true }
 </script>
 <style>
   html, body { height: 100%; }
@@ -34,11 +34,14 @@
   .btn-accent { background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 76%, #000) 100%); color: var(--accent-text); border-color: rgba(var(--accent-hover-rgb), 0.72); font-weight: 700; padding: 7px 12px; text-shadow: 0 1px 2px rgba(0,0,0,0.35); box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 2px 10px rgba(var(--accent-rgb), 0.28); }
   .btn-whisper { background: linear-gradient(180deg, #9333ea 0%, #7e22ce 100%); color: #fff; border-color: #a855f7; font-weight: 700; padding: 7px 12px; }
   .locked-bar { padding: 8px; text-align: center; font-size: 12px; color: var(--dim); border-top: 1px solid rgba(var(--text-strong-rgb), 0.07); background: rgba(var(--panel-rgb), 0.55); }
+  #older { margin: 8px 10px 0; font-size: 12px; }
+  .spectator-note { font-size: 11px; color: var(--dim); padding: 0 2px; }
 </style>
 </head>
 <body>
 <div id="app" style="display:flex;flex-direction:column;height:100%;">
   <div class="tabs" id="tabs"></div>
+  <button type="button" id="older" hidden></button>
   <div class="feed" id="feed"></div>
   <div id="comp-wrap"></div>
 </div>
@@ -64,7 +67,10 @@
       empty: 'Brak wpisów w dzienniku sesji.',
       locked: 'Czat jest chwilowo zablokowany przez MG.',
       gmLabel: 'MG',
-      playerLabel: 'Gracz'
+      playerLabel: 'Gracz',
+      earlier: 'Starsze wiadomości',
+      loading: 'Wczytuję...',
+      spectator: 'Wysyłasz jako MG'
     },
     en: {
       all: 'All',
@@ -85,7 +91,10 @@
       empty: 'Session log is empty.',
       locked: 'Chat is locked by GM.',
       gmLabel: 'GM',
-      playerLabel: 'Player'
+      playerLabel: 'Player',
+      earlier: 'Older messages',
+      loading: 'Loading...',
+      spectator: 'Sending as GM'
     }
   };
 
@@ -96,8 +105,16 @@
 
   function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
   function isGm() { return VTT.me && VTT.me.role === 'gm'; }
+  function spectating() { return !!(VTT.me && VTT.me.spectator); }
   function myCid() { return (VTT.me && VTT.me.id) || ''; }
-  function myName() { return (VTT.me && VTT.me.name) || (isGm() ? L().gmLabel : L().playerLabel); }
+  function myName() {
+    if (spectating()) return (VTT.me && VTT.me.actorName) || L().gmLabel;
+    return (VTT.me && VTT.me.name) || (isGm() ? L().gmLabel : L().playerLabel);
+  }
+  function stamp(ts) {
+    var n = Number(ts) || 0;
+    return n < 1e12 ? n * 1000 : n;
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function uid() { return 'm_' + Math.random().toString(36).slice(2, 9); }
   function fmtTime(ts) {
@@ -110,32 +127,19 @@
 
   function collectEntries() {
     var items = [];
-    if (filter === 'all' || filter === 'chat') {
-      var msgs = VTT.state.get('messages');
-      (Array.isArray(msgs) ? msgs : []).forEach(function (m) {
-        items.push({ kind: 'chat', ts: Number(m.ts) || 0, item: m });
-      });
-    }
-    if (filter === 'all' || filter === 'whispers') {
-      var wMap = {};
-      var addW = function (arr) {
-        (Array.isArray(arr) ? arr : []).forEach(function (w) {
-          if (w && w.id && !wMap[w.id]) {
-            wMap[w.id] = true;
-            items.push({ kind: 'whisper', ts: Number(w.ts) || 0, item: w });
-          }
-        });
-      };
-      if (isGm()) {
-        addW(VTT.state.get('gm:whispers'));
-        addW(VTT.state.get('inbox:whispers'));
+    (VTT.chat.list() || []).forEach(function (m) {
+      var whisper = !!(m && m.to);
+      if (whisper) {
+        if (filter !== 'all' && filter !== 'whispers') return;
+        items.push({ kind: 'whisper', ts: stamp(m.ts), item: m });
       } else {
-        addW(VTT.state.get('priv:' + myCid() + ':whispers'));
+        if (filter !== 'all' && filter !== 'chat') return;
+        items.push({ kind: 'chat', ts: stamp(m.ts), item: m });
       }
-    }
+    });
     if (filter === 'all' || filter === 'rolls') {
       (VTT.rolls.list() || []).forEach(function (r) {
-        items.push({ kind: 'roll', ts: (Number(r.ts) || 0) * 1000, item: r });
+        items.push({ kind: 'roll', ts: stamp(r.ts), item: r });
       });
     }
     items.sort(function (a, b) { return a.ts - b.ts; });
@@ -153,12 +157,12 @@
       (isGm() ? '<button type="button" id="btn-clear" style="font-size:11px;padding:2px 7px;">' + esc(t.clear) + '</button>' : '');
 
     Array.prototype.forEach.call(tabs.querySelectorAll('[data-tab]'), function (b) {
-      b.addEventListener('click', function () { filter = b.getAttribute('data-tab'); renderTabs(); renderFeed(true); });
+      b.addEventListener('click', function () { filter = b.getAttribute('data-tab'); renderTabs(); renderFeed(true); syncOlder(); });
     });
     var cl = document.getElementById('btn-clear');
     if (cl) cl.addEventListener('click', function () {
       if (!confirm(t.confirmClear)) return;
-      VTT.state.commit({ unset: ['messages', 'gm:whispers', 'inbox:whispers', 'priv:*:whispers'] }).catch(function () {});
+      VTT.chat.clear().catch(function (e) { alert(e.message); });
     });
   }
 
@@ -177,14 +181,14 @@
       if (e.kind === 'chat') {
         var m = e.item;
         return '<div class="msg">' +
-          '<div class="msg-head"><span class="msg-author">' + esc(m.author || '?') + '</span>' +
+          '<div class="msg-head"><span class="msg-author">' + esc(m.name || m.author || '?') + '</span>' +
           '<span class="msg-time">' + fmtTime(m.ts) + '</span></div>' +
           '<div class="msg-body">' + esc(m.text) + '</div>' +
         '</div>';
       }
       if (e.kind === 'whisper') {
         var w = e.item;
-        var dir = (w.fromName || '?') + ' → ' + (w.toName || '?');
+        var dir = (w.name || w.fromName || '?') + ' → ' + (w.toName || '?');
         return '<div class="msg is-whisper">' +
           '<div class="msg-head"><span class="msg-author">' + esc(dir) + '</span>' +
           '<span class="msg-badge">' + esc(t.whisperBadge) + '</span>' +
@@ -221,10 +225,25 @@
     if (nearBottom) feed.scrollTop = feed.scrollHeight;
   }
 
+  function syncOlder() {
+    var btn = document.getElementById('older');
+    if (!btn) return;
+    var show = VTT.chat.more() && (filter === 'all' || filter === 'chat' || filter === 'whispers');
+    btn.hidden = !show;
+    btn.textContent = btn.disabled ? L().loading : L().earlier;
+  }
+
   function renderRecipientOptions() {
     var t = L();
     var sel = document.getElementById('sel-target');
     if (!sel) return;
+    if (spectating()) {
+      sel.innerHTML = '<option value="all">' + esc(t.toAll) + '</option>';
+      target = 'all';
+      sel.value = 'all';
+      updateWhisperUi();
+      return;
+    }
     var players = (VTT.players.list() || []).filter(function (p) {
       var pid = p.id || p.cid;
       return pid && pid !== myCid();
@@ -267,7 +286,7 @@
 
   function mountComposer() {
     var t = L();
-    var modeKey = VTT.canEdit ? (isGm() ? 'gm' : 'player') : 'locked';
+    var modeKey = VTT.canEdit ? (spectating() ? 'spectator' : (isGm() ? 'gm' : 'player')) : 'locked';
     if (compMountedFor === modeKey) {
       renderRecipientOptions();
       return;
@@ -285,6 +304,7 @@
           '<textarea id="msg-inp" rows="1" maxlength="1000" placeholder="' + esc(t.placeholder) + '"></textarea>' +
           '<button type="button" id="btn-send" class="btn-accent">' + esc(t.send) + '</button>' +
         '</div>' +
+        (spectating() ? '<div class="spectator-note">' + esc(t.spectator) + (VTT.me && VTT.me.actorName ? ': ' + esc(VTT.me.actorName) : '') + '</div>' : '') +
       '</div>';
 
     renderRecipientOptions();
@@ -322,37 +342,49 @@
     var now = Date.now();
     if (target === 'all') {
       inp.value = '';
-      VTT.state.push('messages', { id: uid(), author: myName(), cid: myCid(), text: text, ts: now }, { limit: 200 }).then(function () {
-        renderFeed(true);
-      });
+      VTT.chat.send({ text: text, to: '' }).then(function () { renderFeed(true); }).catch(function (e) { alert(e.message); });
       return;
     }
 
     if (isGm() && target) {
       var players = VTT.players.list() || [];
       var p = players.filter(function (x) { return (x.id || x.cid) === target; })[0];
-      var wObj = { id: uid(), fromCid: myCid(), fromName: myName(), toCid: target, toName: (p && p.name) || L().playerLabel, text: text, ts: now };
-      var pushSpec = { 'gm:whispers': { value: wObj, limit: 150 } };
-      pushSpec['priv:' + target + ':whispers'] = { value: wObj, limit: 150 };
       inp.value = '';
-      VTT.state.commit({ push: pushSpec }).then(function () { renderFeed(true); }).catch(function (e) { alert(e.message); });
+      VTT.chat.send({ text: text, to: target, toName: (p && p.name) || L().playerLabel }).then(function () {
+        renderFeed(true);
+      }).catch(function (e) { alert(e.message); });
       return;
     }
 
     if (!isGm() && target === '@gm') {
-      var wGm = { id: uid(), fromCid: myCid(), fromName: myName(), toCid: '@gm', toName: L().gmLabel, text: text, ts: now };
-      var pSpec = { 'inbox:whispers': { value: wGm, limit: 150 } };
-      pSpec['priv:' + myCid() + ':whispers'] = { value: wGm, limit: 150 };
       inp.value = '';
-      VTT.state.commit({ push: pSpec }).then(function () { renderFeed(true); }).catch(function (e) { alert(e.message); });
+      VTT.chat.send({ text: text, to: '@gm', toName: L().gmLabel }).then(function () {
+        renderFeed(true);
+      }).catch(function (e) { alert(e.message); });
     }
   }
 
   VTT.ready(function () {
     renderTabs();
     renderFeed(true);
+    syncOlder();
     mountComposer();
-    VTT.state.onChange(function () { renderFeed(false); });
+    var older = document.getElementById('older');
+    if (older) older.addEventListener('click', function () {
+      if (older.disabled) return;
+      var feed = document.getElementById('feed');
+      var prev = feed.scrollHeight;
+      older.disabled = true;
+      syncOlder();
+      VTT.chat.loadOlder().then(function () {
+        renderFeed(false);
+        feed.scrollTop += feed.scrollHeight - prev;
+      }).catch(function (e) { alert(e.message); }).then(function () {
+        older.disabled = false;
+        syncOlder();
+      });
+    });
+    VTT.chat.onMessage(function () { renderFeed(false); syncOlder(); });
     VTT.rolls.onChange(function () { renderFeed(false); });
     VTT.players.onChange(renderRecipientOptions);
     VTT.onPermission(mountComposer);

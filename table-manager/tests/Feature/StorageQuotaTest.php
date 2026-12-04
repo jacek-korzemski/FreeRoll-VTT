@@ -102,7 +102,7 @@ class StorageQuotaTest extends TestCase
         Livewire::actingAs($user)
             ->test(TablesDashboard::class)
             ->assertSee('50 MB na stół')
-            ->assertSee('Limit konta: 150 MB')
+            ->assertSee('Łączny limit konta wynosi 150 MB')
             ->assertSee('2.0 KB');
     }
 
@@ -124,7 +124,7 @@ class StorageQuotaTest extends TestCase
         Livewire::actingAs($user)
             ->test(TablesDashboard::class)
             ->assertSee('200.0 MB')
-            ->assertSee('Limit konta: 400 MB');
+            ->assertSee('Łączny limit konta wynosi 400 MB');
     }
 
     public function test_admin_can_set_and_clear_limits(): void

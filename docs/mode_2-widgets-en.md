@@ -53,13 +53,15 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 2. Open **Files** (GM), create a folder `widgets` and upload `hello.html` there (`files/widgets/hello.html`).
 3. Click **+ Widget** and pick "Hello". Open the eye to show it to players and the padlock to let them click.
 
-Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`.
+Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`. `pdf.html` and `pdf-legacy.html` are only a manifest with a `host` field: the table draws them itself, not inside a frame.
 
 `assets.html` ("Assety") and `map.html` ("Mapa") are the tactical scene. The tool (select, place, erasers, element edit, ping) is this client's cursor: `VTT.tool`. It lives only in the browser, not in `state.json`, and a reload clears it. Escape, right-click, and closing the widget that set the tool also put it away. The same cursor applies to every open map; tokens and elements stay separate on each map.
 
 Assets shows a library: an elements or tokens tab, and a table or `global/map|tokens` source. Clicking a picture picks it up, and clicking it again puts it away. A drag (`map-asset`) places the object on the map under the pointer and does not change the tool.
 
 The map stores each token at `tok.<id>` and each map element at `el.<id>` (`n` is the draw order). A GM note on a token is `gm:note.<id>` and is not sent to players. Older data in the `tokens` and `elements` arrays and the `gm:notes` object is still read, and when the widget can save, it is moved in one `VTT.state.commit` with `expect`. With no tool, the left button pans the map, and on a token it moves the token. Space plus the left button pans even while a tool is held.
+
+A ping stores `ping` as `{ x, y, id, by, ts }`. `by` is a per-map-instance token. Every map shows the animation; every map except the one that sent the ping also scrolls so that cell is centered. Opening the widget only remembers the current ping, with no animation. Freshness does not depend on the client's clock.
 
 ## Anatomy of a widget
 
@@ -94,6 +96,8 @@ An optional JSON block in the page. The server reads it when the GM adds the wid
 | `exports` | Keys other widgets may read from this widget. `["*"]` exports everything. Not listed = private. |
 | `accepts` | Drag kinds this widget accepts as a drop target (`"*"` = any). |
 | `rolls` | `true` = the table pushes the shared roll history to you (`VTT.rolls`). |
+| `chat` | `true` = the table pushes the chat log (`VTT.chat`). A separate file, not widget data. |
+| `host` | Built-in widgets only. `pdf` or `pdf-legacy`: the table draws a component instead of a frame. The field is ignored in `files/widgets/`. |
 
 The manifest is stored when the widget is added. Change it later by removing and re-adding the widget.
 
@@ -104,7 +108,7 @@ The manifest is stored when the widget is added. Change it later by removing and
 | Call | Meaning |
 |---|---|
 | `VTT.ready(fn)` | Runs `fn` when the table has sent the widget its data. |
-| `VTT.me` | `{ role: 'gm' \| 'player', name, id }` (`id` is the client's session id for `priv:` keys). |
+| `VTT.me` | `{ role: 'gm' \| 'player', name, id, spectator?, actorName? }`. `id` is the stable profile (`pid`): a hash of the name, the same after logging in again and on another computer. Private keys are `priv:<pid>:`. `spectator` means the GM is viewing that player's table. |
 | `VTT.widget` | `{ id, alias, title }` |
 | `VTT.canEdit` | `true` if this client may write the widget's data (the GM always may). |
 | `VTT.onPermission(fn)` | Called with the new `canEdit` when the GM toggles the padlock. |
@@ -127,7 +131,7 @@ Rules: keys match `[A-Za-z0-9_.:*-]`, max 64 chars. Values are anything JSON. On
 
 Server-enforced private key prefixes:
 - `gm:<name>` — readable and writable only by the GM (stripped from player JSON responses).
-- `priv:<id>:<name>` — readable only by the client with that `VTT.me.id` (and GM); GM can also unset `priv:*` or `priv:*:<suffix>`.
+- `priv:<id>:<name>` — `id` is the profile `pid`. That profile can read it. The GM's own view does not include other players' keys, but the player tab (the `as` view) shows them and the GM can change them. The GM can also unset `priv:*` or `priv:*:<suffix>`. Old `priv:c_…` keys (session ids) are orphaned.
 - `inbox:<name>` — readable only by the GM, while players may append entries using `VTT.state.push` (e.g. player-to-GM whispers).
 
 ### Rolls
@@ -139,6 +143,21 @@ Server-enforced private key prefixes:
 | `VTT.rollL5r({ name, label, dice, totals })` | Stores an L5R roll (the widget rolls the faces). |
 | `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` / `VTT.rolls.clear()` | Shared history (needs `"rolls": true` in the manifest). `clear` is GM only. |
 | `VTT.expand(text)` | Replaces `@fields` in a text. |
+
+### Chat (`VTT.chat`)
+
+Requires `"chat": true` in the manifest. The log lives in `data/chat/log.jsonl`, not in widget data, and it does not bump `state.version`. The 2 s poll appends only new lines (`check` with `chat` and `chatEpoch`); the client asks for chat only while a widget with `chat` is on the board. The server refuses reads and writes (403) when the player cannot see such a widget (writes: also when it is locked). A whisper (`to` empty = public, `@gm`, or a `pid`) is delivered to the sender, the recipient and the GM.
+
+| Call | Meaning |
+|---|---|
+| `VTT.chat.list()` | Messages already fetched (`{ seq, ts, from, name, role, to, toName, text }`). |
+| `VTT.chat.more()` | `true` when older messages can be loaded. |
+| `VTT.chat.onMessage(fn)` | `fn(list)` after every update. |
+| `VTT.chat.send({ text, to, toName })` | Sends. Author and role come from the session. |
+| `VTT.chat.loadOlder()` | The previous page. |
+| `VTT.chat.clear()` | Clears the log. GM only. Bumps the epoch and clients drop their buffer. |
+
+The old chat stored messages in the widget's `messages` and `priv:*:whispers`. The new widget does not read that.
 
 ### Assets
 
@@ -287,6 +306,10 @@ The **Files** panel (GM) is a small file browser for `files/`. Accepted types: `
 - Players cannot browse files, but widgets can show any file the GM referenced (`VTT.assets.url`).
 - Widgets you want in the **+ Widget** menu go to `files/widgets/*.html`.
 - Character sheet templates go anywhere, for example `files/templates/`.
+
+The **PDF** widget shows the file the GM picked (a path in the widget data) in the browser's native PDF viewer. **PDF - legacy device** draws the same files with pdf.js (the same approach as mode_1's bottom panel) and works on older tablets, such as a 2015 iPad. In both, every player can also open a PDF from their own disk. The file stays in that browser's IndexedDB. Only the list of names (`pdfs` in the profile) is stored on the server, so on another computer the row is greyed out until the file is there locally.
+
+The name at login is required. It decides the profile `data/profiles/<pid>.json`: the player's own layout, minimized widgets and the local PDF list. On entry the server overwrites the browser copy. The GM gets a tab per profile and can rearrange widgets there and edit data (including that player's `priv:` keys). Names saved in this browser come back as a list; "New player" adds another one.
 
 ## Using an old template as a character sheet
 

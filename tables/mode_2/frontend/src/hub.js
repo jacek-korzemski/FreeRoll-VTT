@@ -2,8 +2,21 @@ import { assetBase, apiGet, fetchAssetText, LANG } from './api.js'
 
 const MARK = 'vtt2'
 
-function canEditWidget(widget, isGm) {
+function canEditWidget(widget, me) {
+  if (me && me.spectator) return true
+  const isGm = !!(me && me.isGm)
   return isGm || (!!widget.visible && !!widget.editable)
+}
+
+function mePayload(me) {
+  const spectator = !!(me && me.spectator)
+  return {
+    role: spectator ? 'player' : (me && me.isGm ? 'gm' : 'player'),
+    name: (me && me.name) || '',
+    id: (me && me.id) || '',
+    spectator,
+    actorName: (me && me.actorName) || '',
+  }
 }
 
 function exportsAllow(widget, key) {
@@ -96,6 +109,7 @@ export class Hub {
       lastRolls: prev ? prev.lastRolls : null,
       lastMeta: prev ? prev.lastMeta : null,
       lastWidgets: prev ? prev.lastWidgets : null,
+      lastChat: prev ? prev.lastChat : null,
     })
     if (prev && prev.ready) this.sync(true)
   }
@@ -166,16 +180,25 @@ export class Hub {
   metaPayload() {
     const { state, me } = this.ctx || {}
     return {
-      me: { role: me && me.isGm ? 'gm' : 'player', name: (me && me.name) || '', id: (me && me.id) || '' },
+      me: mePayload(me),
       players: (state && state.players) || [],
       banner: (state && state.banner) || null,
     }
   }
 
+  chatKey(chat) {
+    if (!chat) return ''
+    const first = chat.messages && chat.messages.length ? chat.messages[0].seq : 0
+    const last = chat.messages && chat.messages.length ? chat.messages[chat.messages.length - 1].seq : 0
+    return [chat.epoch || 0, chat.seq || 0, chat.messages ? chat.messages.length : 0, first, last, chat.more ? 1 : 0].join(':')
+  }
+
   sync(force = false) {
     const { state, me } = this.ctx || {}
-    if (!state) return
+    if (!state || !me) return
     const isGm = !!me.isGm
+    const chat = this.ctx.chat
+    const chatSig = this.chatKey(chat)
     if (this.lastEventId === null) {
       this.lastEventId = state.events.reduce((m, e) => Math.max(m, e.id), 0)
     }
@@ -192,7 +215,7 @@ export class Hub {
       const w = state.widgets.find((x) => x.id === id)
       if (!w) return
       const dataJson = JSON.stringify(w.data || {})
-      const canEdit = canEditWidget(w, isGm)
+      const canEdit = canEditWidget(w, me)
       if (force || dataJson !== f.lastData || canEdit !== f.lastCanEdit) {
         f.lastData = dataJson
         f.lastCanEdit = canEdit
@@ -205,6 +228,18 @@ export class Hub {
       if (force || wlistJson !== f.lastWidgets) {
         f.lastWidgets = wlistJson
         this.send(id, { t: 'widgets.changed', widgets: wlist })
+      }
+      if (w.manifest && w.manifest.chat) {
+        if (force || chatSig !== f.lastChat) {
+          f.lastChat = chatSig
+          this.send(id, {
+            t: 'chat',
+            messages: (chat && chat.messages) || [],
+            more: !!(chat && chat.more),
+            seq: chat ? chat.seq : 0,
+            epoch: chat ? chat.epoch : 0,
+          })
+        }
       }
       if (w.manifest && w.manifest.rolls) {
         const last = state.rolls.length ? state.rolls[state.rolls.length - 1] : null
@@ -290,7 +325,7 @@ export class Hub {
           const f = this.frames.get(id)
           f.ready = true
           f.lastData = JSON.stringify(w.data || {})
-          f.lastCanEdit = canEditWidget(w, isGm)
+          f.lastCanEdit = canEditWidget(w, me)
           const meta = this.metaPayload()
           f.lastMeta = JSON.stringify(meta)
           const wlist = this.widgetsList()
@@ -311,6 +346,8 @@ export class Hub {
             data: w.data || {},
             canEdit: f.lastCanEdit,
             rolls: w.manifest && w.manifest.rolls ? this.ctx.state.rolls : [],
+            chat: w.manifest && w.manifest.chat && this.ctx.chat ? this.ctx.chat.messages : [],
+            chatMore: !!(w.manifest && w.manifest.chat && this.ctx.chat && this.ctx.chat.more),
             players: meta.players,
             banner: meta.banner,
             widgets: wlist,
@@ -421,6 +458,30 @@ export class Hub {
             this.reply(id, m.id, null, err.message)
           }
           break
+        case 'chat.send':
+          try {
+            const message = await this.ctx.chatSend({ text: m.text, to: m.to || '', toName: m.toName || '' })
+            this.reply(id, m.id, message)
+          } catch (err) {
+            this.reply(id, m.id, null, err.message)
+          }
+          break
+        case 'chat.older':
+          try {
+            const older = await this.ctx.loadOlder()
+            this.reply(id, m.id, older)
+          } catch (err) {
+            this.reply(id, m.id, null, err.message)
+          }
+          break
+        case 'chat.clear':
+          try {
+            await this.ctx.clearChat()
+            this.reply(id, m.id, true)
+          } catch (err) {
+            this.reply(id, m.id, null, err.message)
+          }
+          break
         case 'emit':
           this.ctx.mutate([{ op: 'emit', topic: m.topic, data: m.data ?? null, scope: id, to: m.to || null }]).catch((err) => this.ctx.toast(err.message))
           break
@@ -496,7 +557,7 @@ export class Hub {
       if (!w) return
       const accepts = (w.manifest && w.manifest.accepts) || []
       if (!accepts.includes(this.drag.kind) && !accepts.includes('*')) return
-      if (!canEditWidget(w, me.isGm)) return
+      if (!canEditWidget(w, me)) return
       const rect = f.el.getBoundingClientRect()
       if (rect.width === 0 || rect.height === 0) return
       if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom) return

@@ -36,7 +36,7 @@ class TableShow extends Component
         $provisioner->setL5rEnabled($this->table->load('user'), $this->l5rEnabled);
         $this->table->refresh()->load('user');
         $this->l5rEnabled = $this->table->l5rEnabled();
-        session()->flash('admin_status', 'Wsparcie L5R zapisane.');
+        session()->flash('admin_status', 'Zapisano ustawienie wsparcia L5R.');
     }
 
     public function saveLimits(TableProvisioner $provisioner): void
@@ -70,7 +70,7 @@ class TableShow extends Component
         $provisioner->writeEnv($this->table->load('user'));
         $this->table->refresh()->load('user');
         $this->fillLimitFields();
-        session()->flash('admin_status', 'Limity zapisane.');
+        session()->flash('admin_status', 'Zapisano limity stołu i konta użytkownika.');
     }
 
     /**
@@ -106,7 +106,7 @@ class TableShow extends Component
     {
         $reader->resetGameState($this->table);
         $this->confirmingReset = false;
-        session()->flash('admin_status', 'Stan gry i rzuty kości zostały zresetowane.');
+        session()->flash('admin_status', 'Stan gry oraz historia rzutów zostały zresetowane.');
     }
 
     public function deleteFile(string $relative, TableDiskReader $reader): void
@@ -114,7 +114,7 @@ class TableShow extends Component
         if ($reader->deleteAsset($this->table, $relative)) {
             session()->flash('admin_status', 'Usunięto plik: '.$relative);
         } else {
-            session()->flash('admin_error', 'Nie udało się usunąć pliku.');
+            session()->flash('admin_error', 'Nie udało się usunąć pliku. Odśwież widok i spróbuj ponownie.');
         }
     }
 
@@ -123,7 +123,7 @@ class TableShow extends Component
         $this->table->loadMissing('user');
         $reader->destroyTable($this->table);
 
-        return redirect()->route('admin.tables')->with('admin_status', 'Stół został usunięty.');
+        return redirect()->route('admin.tables')->with('admin_status', 'Stół wraz z zapisanymi plikami został usunięty.');
     }
 
     public function render(TableDiskReader $reader, StorageQuota $quota)

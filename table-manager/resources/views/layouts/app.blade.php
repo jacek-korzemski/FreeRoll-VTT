@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'FreeRoll Table Manager') }}</title>
+        <title>{{ $title ?? (request()->routeIs('profile') ? 'Profil | FreeRoll' : 'Twoje stoły | FreeRoll') }}</title>
 
         @if (config('vtt.seo'))
             <meta name="robots" content="noindex, nofollow">

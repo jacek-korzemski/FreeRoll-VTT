@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchWidgetHtml } from './api.js'
 import { buildSrcdoc, FRAME_CSP } from './srcdoc.js'
+import PdfNative from './PdfNative.jsx'
 
-/** iframe z widgetem (sandbox bez allow-same-origin). Rejestruje sie w Hub po zaladowaniu. */
-export default function WidgetFrame({ widget, hub, blocked }) {
+const PdfLegacy = lazy(() => import('./PdfLegacy.jsx'))
+
+function IframeWidget({ widget, hub, blocked }) {
   const iframeRef = useRef(null)
   const [html, setHtml] = useState(null)
   const [error, setError] = useState('')
@@ -48,4 +50,18 @@ export default function WidgetFrame({ widget, hub, blocked }) {
       style={blocked ? { pointerEvents: 'none' } : undefined}
     />
   )
+}
+
+/** Ramka widgetu. `host` w manifeście rysuje komponent stołu zamiast iframe. */
+export default function WidgetFrame({ widget, hub, blocked, me, mutate, pickAsset }) {
+  const host = widget.manifest && widget.manifest.host
+  if (host === 'pdf' || host === 'pdf-legacy') {
+    const Viewer = host === 'pdf' ? PdfNative : PdfLegacy
+    return (
+      <Suspense fallback={<div className="widget-loading" />}>
+        <Viewer widget={widget} me={me} mutate={mutate} pickAsset={pickAsset} blocked={blocked} />
+      </Suspense>
+    )
+  }
+  return <IframeWidget widget={widget} hub={hub} blocked={blocked} />
 }

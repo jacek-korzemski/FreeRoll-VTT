@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { apiGet, LOGOUT_URL } from './api.js'
+import { apiGet, IS_DEV, LOGOUT_URL } from './api.js'
 import { t } from './i18n.js'
 import PresetBar from './PresetBar.jsx'
 
@@ -64,10 +64,11 @@ function StatusDot({ status, flash }) {
 }
 
 export default function Toolbar({
-  me, state, apiStatus, apiFlash, hasLocal, onResetLocal,
+  me, account, state, apiStatus, apiFlash, hasLocal, onResetLocal,
   autoLayout, onToggleAuto, showHorizontal, horizontal, onToggleHorizontal,
   onAdd, onFiles, onGrid, onName, presetActions, toast,
 }) {
+  const name = (account && account.name) || me.name || ''
   return (
     <header className="toolbar">
       <strong className="brand">
@@ -87,7 +88,9 @@ export default function Toolbar({
         </>
       )}
       {!me.isGm && hasLocal && (
-        <button type="button" onClick={onResetLocal} title={t('resetLayoutTitle')}>{t('resetLayout')}</button>
+        <button type="button" onClick={onResetLocal} title={t('resetLayoutTitle')}>
+          {me.spectator ? t('resetPlayerLayout') : t('resetLayout')}
+        </button>
       )}
       <button
         type="button"
@@ -113,10 +116,16 @@ export default function Toolbar({
           {state.layout.cols} x {state.layout.rows}
         </button>
       )}
-      <button type="button" className="ghost" title={t('setName')} onClick={onName}>
-        {me.name || t('setName')}
-      </button>
-      <span className={'role' + (me.isGm ? ' is-gm' : '')}>{me.isGm ? t('gm') : t('player')}</span>
+      {IS_DEV ? (
+        <button type="button" className="ghost" title={t('setName')} onClick={onName}>
+          {name || t('setName')}
+        </button>
+      ) : (
+        <span className="who" title={t('name')}>{name || t('name')}</span>
+      )}
+      <span className={'role' + ((account && account.isGm) || me.isGm ? ' is-gm' : '')}>
+        {me.spectator ? `${t('editing')}: ${me.name}` : (me.isGm ? t('gm') : t('player'))}
+      </span>
       {LOGOUT_URL && <a className="btn" href={LOGOUT_URL}>{t('logout')}</a>}
     </header>
   )

@@ -3,6 +3,7 @@
  * FreeRoll mode_2 - jedno lekkie API.
  *
  * Stan gry: data/state.json. Pliki uzytkownika: files/. Polling: ?action=check&version=N.
+ * Profile graczy: data/profiles/<pid>.json (indeks index.json). Czat: data/chat/log.jsonl.
  * PHP 7.4+. Bez zaleznosci.
  *
  * index.php wczytuje ten plik z VTT2_NO_DISPATCH, zeby uzyc helperow sesji i .env.
@@ -16,6 +17,16 @@ const VTT2_LOCK_FILE = VTT2_DATA_DIR . '/state.lock';
 const VTT2_PRESENCE_FILE = VTT2_DATA_DIR . '/presence.json';
 const VTT2_PRESENCE_LOCK = VTT2_DATA_DIR . '/presence.lock';
 const VTT2_PRESENCE_TTL = 45;
+const VTT2_PROFILES_DIR = VTT2_DATA_DIR . '/profiles';
+const VTT2_PROFILES_INDEX = VTT2_PROFILES_DIR . '/index.json';
+const VTT2_PROFILES_LOCK = VTT2_PROFILES_DIR . '/profiles.lock';
+const VTT2_PROFILE_MAX_BYTES = 200000;
+const VTT2_CHAT_DIR = VTT2_DATA_DIR . '/chat';
+const VTT2_CHAT_LOG = VTT2_CHAT_DIR . '/log.jsonl';
+const VTT2_CHAT_OLD = VTT2_CHAT_DIR . '/log.1.jsonl';
+const VTT2_CHAT_META = VTT2_CHAT_DIR . '/meta.json';
+const VTT2_CHAT_LOCK = VTT2_CHAT_DIR . '/chat.lock';
+const VTT2_CHAT_MAX_BYTES = 2000000;
 const VTT2_FILES_DIR = __DIR__ . '/files';
 const VTT2_WIDGETS_DIR = __DIR__ . '/widgets';
 const VTT2_MAX_STATE_BYTES = 4000000;
@@ -280,22 +291,47 @@ function vtt2StartSession()
     session_start();
 }
 
-/** Zwraca [authenticated, isGm, name, cid] i zamyka sesje (brak blokady przy pollingu). */
+/** Stabilne id profilu: skrót dokładnego imienia. `p` gracz, `g` MG. Puste imię tylko w dev. */
+function vtt2Pid($name, $isGm)
+{
+    $name = trim((string)$name);
+    // Ten sam napis z innej klawiatury/systemu (np. "ą" złożone vs rozłożone) ma dać ten sam profil.
+    if ($name !== '' && class_exists('Normalizer')) {
+        $norm = Normalizer::normalize($name, Normalizer::FORM_C);
+        if ($norm !== false && $norm !== null) {
+            $name = $norm;
+        }
+    }
+    $prefix = $isGm ? 'g' : 'p';
+    if ($name === '') {
+        return $prefix . 'dev';
+    }
+    return $prefix . substr(hash('sha256', $name), 0, 20);
+}
+
+function vtt2ValidPid($pid)
+{
+    return is_string($pid) && preg_match('/^(?:[pg][a-f0-9]{20}|[pg]dev)$/', $pid) === 1;
+}
+
+/** Zwraca [authenticated, gm, name, cid, pid] i zamyka sesje (brak blokady przy pollingu). */
 function vtt2Auth()
 {
     if (vtt2IsDev()) {
         $role = $_SERVER['HTTP_X_DEV_ROLE'] ?? 'gm';
         $rawName = rawurldecode((string)($_SERVER['HTTP_X_DEV_NAME'] ?? ''));
         $name = mb_substr(trim($rawName), 0, 40);
+        $isGm = $role !== 'player';
         $rawCid = (string)($_SERVER['HTTP_X_VTT_CLIENT'] ?? '');
         $cid = preg_match('/^[A-Za-z0-9_-]{4,36}$/', $rawCid)
             ? 'dev_' . $rawCid
-            : 'dev_' . ($role !== 'player' ? 'gm' : 'player');
+            : 'dev_' . ($isGm ? 'gm' : 'player');
         return [
             'authenticated' => true,
-            'gm' => $role !== 'player',
+            'gm' => $isGm,
             'name' => $name !== '' ? $name : 'Dev',
             'cid' => $cid,
+            'pid' => vtt2Pid($name, $isGm),
         ];
     }
     vtt2StartSession();
@@ -303,11 +339,19 @@ function vtt2Auth()
     if ($authed && empty($_SESSION['vtt2_cid'])) {
         $_SESSION['vtt2_cid'] = 'c_' . bin2hex(random_bytes(8));
     }
+    $isGm = !empty($_SESSION['vtt2_gm']);
+    $name = (string)($_SESSION['vtt2_name'] ?? '');
+    $pid = (string)($_SESSION['vtt2_pid'] ?? '');
+    if ($authed && !vtt2ValidPid($pid)) {
+        $pid = vtt2Pid($name, $isGm);
+        $_SESSION['vtt2_pid'] = $pid;
+    }
     $auth = [
         'authenticated' => $authed,
-        'gm' => !empty($_SESSION['vtt2_gm']),
-        'name' => (string)($_SESSION['vtt2_name'] ?? ''),
+        'gm' => $isGm,
+        'name' => $name,
         'cid' => (string)($_SESSION['vtt2_cid'] ?? ''),
+        'pid' => $pid,
     ];
     session_write_close();
     return $auth;
@@ -349,6 +393,10 @@ function vtt2TouchPresence($auth, $force = false)
         $cid = (string)$auth['cid'];
         $name = mb_substr(trim((string)($auth['name'] ?? '')), 0, 40);
         $role = !empty($auth['gm']) ? 'gm' : 'player';
+        $pid = (string)($auth['pid'] ?? '');
+        if (!vtt2ValidPid($pid)) {
+            $pid = vtt2Pid($name, $role === 'gm');
+        }
         $prev = $map[$cid] ?? null;
         if (
             !$force &&
@@ -356,11 +404,12 @@ function vtt2TouchPresence($auth, $force = false)
             is_array($prev) &&
             ($prev['name'] ?? '') === $name &&
             ($prev['role'] ?? '') === $role &&
+            ($prev['pid'] ?? '') === $pid &&
             ($now - (int)($prev['ts'] ?? 0)) < 10
         ) {
             return;
         }
-        $map[$cid] = ['id' => $cid, 'name' => $name, 'role' => $role, 'ts' => $now];
+        $map[$cid] = ['id' => $cid, 'pid' => $pid, 'name' => $name, 'role' => $role, 'ts' => $now];
         $json = json_encode($map, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         if ($json !== false) {
             $tmp = VTT2_PRESENCE_FILE . '.tmp';
@@ -417,16 +466,31 @@ function vtt2ReadPlayers()
         return [];
     }
     $now = time();
-    $out = [];
+    $byPid = [];
     foreach ($map as $id => $entry) {
         if (!is_array($entry) || ($now - (int)($entry['ts'] ?? 0)) > VTT2_PRESENCE_TTL) {
             continue;
         }
-        $out[] = [
-            'id' => (string)($entry['id'] ?? $id),
-            'name' => (string)($entry['name'] ?? ''),
-            'role' => (($entry['role'] ?? '') === 'gm') ? 'gm' : 'player',
+        $role = (($entry['role'] ?? '') === 'gm') ? 'gm' : 'player';
+        $name = (string)($entry['name'] ?? '');
+        $pid = (string)($entry['pid'] ?? '');
+        if (!vtt2ValidPid($pid)) {
+            $pid = vtt2Pid($name, $role === 'gm');
+        }
+        $row = [
+            'id' => $pid,
+            'name' => $name,
+            'role' => $role,
+            'ts' => (int)($entry['ts'] ?? 0),
         ];
+        if (!isset($byPid[$pid]) || $row['ts'] > $byPid[$pid]['ts']) {
+            $byPid[$pid] = $row;
+        }
+    }
+    $out = [];
+    foreach ($byPid as $row) {
+        unset($row['ts']);
+        $out[] = $row;
     }
     usort($out, function ($a, $b) {
         if ($a['role'] !== $b['role']) {
@@ -455,7 +519,7 @@ function vtt2Fail($message, $code = 400)
 
 function vtt2Ensure()
 {
-    foreach ([VTT2_DATA_DIR, VTT2_FILES_DIR, VTT2_FILES_DIR . '/widgets', VTT2_FILES_DIR . '/templates'] as $dir) {
+    foreach ([VTT2_DATA_DIR, VTT2_FILES_DIR, VTT2_FILES_DIR . '/widgets', VTT2_FILES_DIR . '/templates', VTT2_PROFILES_DIR, VTT2_CHAT_DIR] as $dir) {
         if (!is_dir($dir)) {
             @mkdir($dir, 0775, true);
         }
@@ -541,11 +605,12 @@ function vtt2RefreshManifests(&$state)
             continue;
         }
         $mtime = @filemtime($path);
-        $cacheKey = $path . '|' . $mtime;
+        $builtin = strpos((string)($w['src'] ?? ''), 'builtin:') === 0;
+        $cacheKey = $path . '|' . $mtime . '|' . ($builtin ? '1' : '0');
         if (!isset($cache[$cacheKey])) {
             $html = (string)file_get_contents($path);
             $fallback = pathinfo($path, PATHINFO_FILENAME);
-            $cache[$cacheKey] = vtt2NormalizeManifest(vtt2ParseManifest($html), $fallback);
+            $cache[$cacheKey] = vtt2NormalizeManifest(vtt2ParseManifest($html), $fallback, $builtin);
         }
         $state['widgets'][$i]['manifest'] = $cache[$cacheKey];
     }
@@ -603,7 +668,7 @@ function vtt2KeyScope($key)
     return ['scope' => 'public', 'owner' => null];
 }
 
-function vtt2FilterWidgetData($data, $isGm, $cid)
+function vtt2FilterWidgetData($data, $isGm, $owner)
 {
     $out = [];
     foreach ((array)$data as $k => $v) {
@@ -611,7 +676,7 @@ function vtt2FilterWidgetData($data, $isGm, $cid)
         if (($info['scope'] === 'gm' || $info['scope'] === 'inbox') && !$isGm) {
             continue;
         }
-        if ($info['scope'] === 'priv' && $info['owner'] !== $cid) {
+        if ($info['scope'] === 'priv' && $info['owner'] !== $owner) {
             continue;
         }
         $out[$k] = $v;
@@ -619,14 +684,17 @@ function vtt2FilterWidgetData($data, $isGm, $cid)
     return $out === [] ? new stdClass() : $out;
 }
 
-/** Widok stanu dla klienta. Gracz nie dostaje ukrytych widgetow, sekretow MG ani cudzych kluczy priv:. */
-function vtt2View($state, $isGm, $cid = '')
+/**
+ * Widok stanu dla klienta. Gracz nie dostaje ukrytych widgetow, sekretow MG ani cudzych kluczy priv:.
+ * $owner to pid: klucze priv:<pid>: widzi ten profil (oraz, przy osobnym podgladzie, MG ogladajacy go).
+ */
+function vtt2View($state, $isGm, $owner = '')
 {
     $widgets = [];
     $visibleIds = [];
     foreach ($state['widgets'] as $w) {
         if (vtt2WidgetVisibleTo($w, $isGm)) {
-            $w['data'] = vtt2FilterWidgetData($w['data'], $isGm, $cid);
+            $w['data'] = vtt2FilterWidgetData($w['data'], $isGm, $owner);
             $widgets[] = $w;
             $visibleIds[$w['id']] = true;
         }
@@ -745,7 +813,7 @@ function vtt2ParseManifest($html)
     return [];
 }
 
-function vtt2NormalizeManifest($raw, $fallbackName)
+function vtt2NormalizeManifest($raw, $fallbackName, $builtin = false)
 {
     $size = [4, 3];
     if (isset($raw['size']) && is_array($raw['size']) && count($raw['size']) === 2) {
@@ -762,14 +830,20 @@ function vtt2NormalizeManifest($raw, $fallbackName)
         }
         return $out;
     };
-    return [
+    $manifest = [
         'name' => isset($raw['name']) && is_string($raw['name']) ? mb_substr($raw['name'], 0, 60) : $fallbackName,
         'singleton' => !empty($raw['singleton']),
         'size' => $size,
         'exports' => $list($raw['exports'] ?? []),
         'accepts' => $list($raw['accepts'] ?? []),
         'rolls' => !empty($raw['rolls']),
+        'chat' => !empty($raw['chat']),
     ];
+    // host: widget rysowany przez stol, nie w ramce. Tylko wbudowane pliki, znane wartosci.
+    if ($builtin && isset($raw['host']) && in_array($raw['host'], ['pdf', 'pdf-legacy'], true)) {
+        $manifest['host'] = $raw['host'];
+    }
+    return $manifest;
 }
 
 /** src: "builtin:nazwa.html" albo "file:sciezka/w/files.html". Zwraca [path, relTag]. */
@@ -1121,13 +1195,14 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
 
     switch ($type) {
         case 'add':
-            $path = vtt2ResolveWidgetSrc($op['src'] ?? '');
+            $src = (string)($op['src'] ?? '');
+            $path = vtt2ResolveWidgetSrc($src);
             $html = (string)file_get_contents($path);
             $fallbackName = pathinfo($path, PATHINFO_FILENAME);
-            $manifest = vtt2NormalizeManifest(vtt2ParseManifest($html), $fallbackName);
+            $manifest = vtt2NormalizeManifest(vtt2ParseManifest($html), $fallbackName, strpos($src, 'builtin:') === 0);
             if ($manifest['singleton']) {
                 foreach ($state['widgets'] as $w) {
-                    if ($w['src'] === $op['src']) {
+                    if ($w['src'] === $src) {
                         throw new Vtt2Error('Ten widget moze wystapic tylko raz', 409);
                     }
                 }
@@ -1146,7 +1221,7 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             $id = 'w' . $state['nextId']++;
             $state['widgets'][] = [
                 'id' => $id,
-                'src' => $op['src'],
+                'src' => $src,
                 'alias' => vtt2SlugAlias($alias, $state),
                 'title' => $title,
                 'grid' => $grid,
@@ -1591,7 +1666,7 @@ function vtt2ListWidgetCatalog()
         $out[] = [
             'src' => 'builtin:' . basename($path),
             'origin' => 'builtin',
-            'manifest' => vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME)),
+            'manifest' => vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME), true),
         ];
     }
     foreach ((array)glob(VTT2_FILES_DIR . '/widgets/*.html') as $path) {
@@ -1599,7 +1674,7 @@ function vtt2ListWidgetCatalog()
         $out[] = [
             'src' => 'file:widgets/' . basename($path),
             'origin' => 'file',
-            'manifest' => vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME)),
+            'manifest' => vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME), false),
         ];
     }
     return $out;
@@ -1646,6 +1721,700 @@ function vtt2AssetKeyOk($given)
     return hash_equals(vtt2AssetKey(), $given);
 }
 
+// ---------------------------------------------------------------- profile graczy (data/profiles)
+
+function vtt2WithFileLock($lockPath, callable $fn)
+{
+    $dir = dirname($lockPath);
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0775, true);
+    }
+    $lock = fopen($lockPath, 'c');
+    if (!$lock || !flock($lock, LOCK_EX)) {
+        if ($lock) {
+            fclose($lock);
+        }
+        throw new Vtt2Error('Nie mozna zablokowac pliku', 500);
+    }
+    try {
+        return $fn();
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+}
+
+function vtt2WriteJsonAtomic($path, $json)
+{
+    $tmp = $path . '.tmp';
+    if (file_put_contents($tmp, $json) === false || !@rename($tmp, $path)) {
+        @unlink($tmp);
+        throw new Vtt2Error('Zapis nie powiodl sie', 500);
+    }
+}
+
+function vtt2ProfilePath($pid)
+{
+    if (!vtt2ValidPid($pid)) {
+        throw new Vtt2Error('Nieprawidlowy profil');
+    }
+    return VTT2_PROFILES_DIR . '/' . $pid . '.json';
+}
+
+function vtt2ReadProfileIndex()
+{
+    if (!is_file(VTT2_PROFILES_INDEX)) {
+        return [];
+    }
+    $decoded = json_decode((string)@file_get_contents(VTT2_PROFILES_INDEX), true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+function vtt2WriteProfileIndex($index)
+{
+    $json = json_encode($index, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+        throw new Vtt2Error('Indeks profili nie daje sie zapisac', 500);
+    }
+    vtt2WriteJsonAtomic(VTT2_PROFILES_INDEX, $json);
+}
+
+function vtt2ReadProfileFile($pid)
+{
+    $path = vtt2ProfilePath($pid);
+    if (!is_file($path)) {
+        return null;
+    }
+    $decoded = json_decode((string)@file_get_contents($path), true);
+    return is_array($decoded) ? $decoded : null;
+}
+
+function vtt2ProfileIndexRow($doc)
+{
+    return [
+        'name' => (string)($doc['name'] ?? ''),
+        'gm' => !empty($doc['gm']),
+        'rev' => (int)($doc['rev'] ?? 0),
+        'updated' => (int)($doc['updated'] ?? time()),
+    ];
+}
+
+function vtt2WriteProfileDoc($doc)
+{
+    $json = json_encode($doc, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+        throw new Vtt2Error('Profil nie daje sie zapisac', 500);
+    }
+    if (strlen($json) > VTT2_PROFILE_MAX_BYTES) {
+        throw new Vtt2Error('Profil jest za duzy', 413);
+    }
+    vtt2WriteJsonAtomic(vtt2ProfilePath((string)$doc['pid']), $json);
+}
+
+function vtt2CleanUi($ui)
+{
+    if (!is_array($ui)) {
+        $ui = [];
+    }
+    $min = [];
+    if (isset($ui['min']) && is_array($ui['min'])) {
+        $n = 0;
+        foreach ($ui['min'] as $id => $on) {
+            if ($n++ > 80) {
+                break;
+            }
+            if (!is_string($id) || !preg_match('/^w\d{1,8}$/', $id) || !$on) {
+                continue;
+            }
+            $min[$id] = true;
+        }
+    }
+    $max = null;
+    if (isset($ui['max']) && is_string($ui['max']) && preg_match('/^w\d{1,8}$/', $ui['max'])) {
+        $max = $ui['max'];
+    }
+    $grid = [];
+    if (isset($ui['grid']) && is_array($ui['grid'])) {
+        $n = 0;
+        foreach ($ui['grid'] as $id => $entry) {
+            if ($n++ > 80) {
+                break;
+            }
+            if (!is_string($id) || !preg_match('/^w\d{1,8}$/', $id) || !is_array($entry)) {
+                continue;
+            }
+            $g = isset($entry['grid']) && is_array($entry['grid']) ? $entry['grid'] : null;
+            if ($g === null) {
+                continue;
+            }
+            $grid[$id] = [
+                'grid' => [
+                    'c' => max(1, min(24, (int)($g['c'] ?? 1))),
+                    'r' => max(1, min(24, (int)($g['r'] ?? 1))),
+                    'w' => max(1, min(24, (int)($g['w'] ?? 1))),
+                    'h' => max(1, min(24, (int)($g['h'] ?? 1))),
+                ],
+                'gv' => max(0, min(1000000, (int)($entry['gv'] ?? 0))),
+            ];
+        }
+    }
+    return [
+        'min' => $min === [] ? new stdClass() : $min,
+        'max' => $max,
+        'grid' => $grid === [] ? new stdClass() : $grid,
+        'autoLayout' => !empty($ui['autoLayout']),
+        'horizontal' => !empty($ui['horizontal']),
+    ];
+}
+
+function vtt2CleanPdfs($list)
+{
+    if (!is_array($list)) {
+        return [];
+    }
+    $out = [];
+    foreach ($list as $item) {
+        if (count($out) >= 40 || !is_array($item)) {
+            continue;
+        }
+        $id = (string)($item['id'] ?? '');
+        if (!preg_match('/^local_[A-Za-z0-9_]{6,48}$/', $id)) {
+            continue;
+        }
+        $name = mb_substr(trim((string)($item['name'] ?? '')), 0, 120);
+        if ($name === '') {
+            continue;
+        }
+        $out[] = [
+            'id' => $id,
+            'name' => $name,
+            'size' => max(0, min(200000000, (int)($item['size'] ?? 0))),
+        ];
+    }
+    return $out;
+}
+
+function vtt2CleanPdfOpen($map)
+{
+    if (!is_array($map)) {
+        return new stdClass();
+    }
+    $out = [];
+    $n = 0;
+    foreach ($map as $id => $entry) {
+        if ($n++ > 40) {
+            break;
+        }
+        if (!is_string($id) || !preg_match('/^w\d{1,8}$/', $id) || !is_array($entry)) {
+            continue;
+        }
+        $source = (($entry['source'] ?? '') === 'local') ? 'local' : 'shared';
+        $localId = (string)($entry['id'] ?? '');
+        if ($source === 'local' && !preg_match('/^local_[A-Za-z0-9_]{6,48}$/', $localId)) {
+            continue;
+        }
+        $row = ['source' => $source];
+        if ($source === 'local') {
+            $row['id'] = $localId;
+        }
+        $out[$id] = $row;
+    }
+    return $out === [] ? new stdClass() : $out;
+}
+
+function vtt2CleanProfileData($set, $prev)
+{
+    if (!is_array($set)) {
+        throw new Vtt2Error('Brak danych profilu');
+    }
+    $data = is_array($prev) ? $prev : [];
+    if (array_key_exists('ui', $set)) {
+        $data['ui'] = vtt2CleanUi($set['ui']);
+    }
+    if (array_key_exists('pdfs', $set)) {
+        $data['pdfs'] = vtt2CleanPdfs($set['pdfs']);
+    }
+    if (array_key_exists('pdfOpen', $set)) {
+        $data['pdfOpen'] = vtt2CleanPdfOpen($set['pdfOpen']);
+    }
+    return $data;
+}
+
+function vtt2ProfileDataForClient($data)
+{
+    if (!is_array($data)) {
+        return new stdClass();
+    }
+    if (isset($data['ui']) && is_array($data['ui'])) {
+        foreach (['min', 'grid'] as $key) {
+            if (!isset($data['ui'][$key]) || !is_array($data['ui'][$key])) {
+                $data['ui'][$key] = new stdClass();
+            } else {
+                $data['ui'][$key] = (object)$data['ui'][$key];
+            }
+        }
+    }
+    if (isset($data['pdfs']) && is_array($data['pdfs'])) {
+        $data['pdfs'] = array_values($data['pdfs']);
+    }
+    if (isset($data['pdfOpen']) && is_array($data['pdfOpen'])) {
+        $data['pdfOpen'] = (object)$data['pdfOpen'];
+    }
+    return $data === [] ? new stdClass() : $data;
+}
+
+function vtt2ProfileClient($doc)
+{
+    return [
+        'pid' => (string)($doc['pid'] ?? ''),
+        'name' => (string)($doc['name'] ?? ''),
+        'gm' => !empty($doc['gm']),
+        'rev' => (int)($doc['rev'] ?? 0),
+        'data' => vtt2ProfileDataForClient($doc['data'] ?? []),
+    ];
+}
+
+function vtt2ProfileBlank($pid, $name, $gm)
+{
+    $now = time();
+    return [
+        'pid' => $pid,
+        'name' => $name !== '' ? $name : $pid,
+        'gm' => (bool)$gm,
+        'rev' => 0,
+        'created' => $now,
+        'updated' => $now,
+        'data' => new stdClass(),
+    ];
+}
+
+/** Tworzy plik profilu przy pierwszym wejsciu, zeby MG zobaczyl zakladke. */
+function vtt2ProfileEnsure($auth)
+{
+    $pid = (string)($auth['pid'] ?? '');
+    if (!vtt2ValidPid($pid)) {
+        return;
+    }
+    $name = mb_substr(trim((string)($auth['name'] ?? '')), 0, 40);
+    if ($name === '') {
+        $name = $pid;
+    }
+    $gm = !empty($auth['gm']);
+    vtt2WithFileLock(VTT2_PROFILES_LOCK, function () use ($pid, $name, $gm) {
+        $doc = vtt2ReadProfileFile($pid);
+        $index = vtt2ReadProfileIndex();
+        if (!is_array($doc)) {
+            $doc = vtt2ProfileBlank($pid, $name, $gm);
+            vtt2WriteProfileDoc($doc);
+            $index[$pid] = vtt2ProfileIndexRow($doc);
+            vtt2WriteProfileIndex($index);
+            return;
+        }
+        $changed = false;
+        if ((string)($doc['name'] ?? '') !== $name) {
+            $doc['name'] = $name;
+            $changed = true;
+        }
+        if ((!empty($doc['gm'])) !== $gm) {
+            $doc['gm'] = $gm;
+            $changed = true;
+        }
+        if ($changed) {
+            $doc['updated'] = time();
+            vtt2WriteProfileDoc($doc);
+        }
+        $row = $index[$pid] ?? null;
+        if ($changed || !is_array($row) || (int)($row['rev'] ?? -1) !== (int)($doc['rev'] ?? 0) || ($row['name'] ?? '') !== $name) {
+            $index[$pid] = vtt2ProfileIndexRow($doc);
+            vtt2WriteProfileIndex($index);
+        }
+    });
+}
+
+function vtt2ProfileSave($pid, $baseRev, $set, $createName, $createGm)
+{
+    return vtt2WithFileLock(VTT2_PROFILES_LOCK, function () use ($pid, $baseRev, $set, $createName, $createGm) {
+        $doc = vtt2ReadProfileFile($pid);
+        if (!is_array($doc)) {
+            if ((int)$baseRev !== 0 || $createName === null) {
+                throw new Vtt2Error('Brak profilu', 404);
+            }
+            $doc = vtt2ProfileBlank($pid, $createName, $createGm);
+        }
+        $rev = (int)($doc['rev'] ?? 0);
+        if ((int)$baseRev !== $rev) {
+            return ['conflict' => true, 'doc' => $doc];
+        }
+        $doc['data'] = vtt2CleanProfileData($set, $doc['data'] ?? []);
+        $doc['rev'] = $rev + 1;
+        $doc['updated'] = time();
+        vtt2WriteProfileDoc($doc);
+        $index = vtt2ReadProfileIndex();
+        $index[$pid] = vtt2ProfileIndexRow($doc);
+        vtt2WriteProfileIndex($index);
+        return ['conflict' => false, 'doc' => $doc];
+    });
+}
+
+function vtt2ProfileTabs($index, $selfPid, $online)
+{
+    $out = [];
+    foreach ($index as $pid => $meta) {
+        if (!vtt2ValidPid((string)$pid) || (string)$pid === $selfPid || !is_array($meta)) {
+            continue;
+        }
+        $out[] = [
+            'pid' => (string)$pid,
+            'name' => (string)($meta['name'] ?? ''),
+            'gm' => !empty($meta['gm']),
+            'rev' => (int)($meta['rev'] ?? 0),
+            'online' => !empty($online[(string)$pid]),
+        ];
+    }
+    usort($out, function ($a, $b) {
+        return strcasecmp($a['name'] !== '' ? $a['name'] : $a['pid'], $b['name'] !== '' ? $b['name'] : $b['pid']);
+    });
+    return $out;
+}
+
+/** MG moze prosic o widok gracza (?as=pid). Gracz nie. Wlasny pid tez nie zmienia widoku MG. */
+function vtt2RequestedAs($auth)
+{
+    $as = (string)($_GET['as'] ?? '');
+    if ($as === '' || empty($auth['gm']) || !vtt2ValidPid($as)) {
+        return null;
+    }
+    if ($as === (string)($auth['pid'] ?? '')) {
+        return null;
+    }
+    return $as;
+}
+
+function vtt2StateView($state, $auth)
+{
+    $as = vtt2RequestedAs($auth);
+    if ($as !== null) {
+        return vtt2View($state, false, $as);
+    }
+    return vtt2View($state, !empty($auth['gm']), (string)($auth['pid'] ?? ''));
+}
+
+function vtt2ResolveProfilePid($auth)
+{
+    $pid = (string)($_GET['pid'] ?? '');
+    if ($pid === '') {
+        $pid = (string)($auth['pid'] ?? '');
+    }
+    if (!vtt2ValidPid($pid)) {
+        throw new Vtt2Error('Nieprawidlowy profil');
+    }
+    if ($pid !== (string)($auth['pid'] ?? '') && empty($auth['gm'])) {
+        throw new Vtt2Error('Tylko MG', 403);
+    }
+    return $pid;
+}
+
+// ---------------------------------------------------------------- czat (data/chat, bez ruszania state.json)
+
+function vtt2ChatMeta()
+{
+    if (!is_file(VTT2_CHAT_META)) {
+        return ['seq' => 0, 'epoch' => 1];
+    }
+    $decoded = json_decode((string)@file_get_contents(VTT2_CHAT_META), true);
+    if (!is_array($decoded)) {
+        return ['seq' => 0, 'epoch' => 1];
+    }
+    return [
+        'seq' => max(0, (int)($decoded['seq'] ?? 0)),
+        'epoch' => max(1, (int)($decoded['epoch'] ?? 1)),
+    ];
+}
+
+function vtt2ChatWriteMeta($meta)
+{
+    $json = json_encode([
+        'seq' => (int)$meta['seq'],
+        'epoch' => (int)$meta['epoch'],
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+        throw new Vtt2Error('Czat nie daje sie zapisac', 500);
+    }
+    vtt2WriteJsonAtomic(VTT2_CHAT_META, $json);
+}
+
+function vtt2ChatVisible($msg, $isGm, $pid)
+{
+    $to = (string)($msg['to'] ?? '');
+    if ($to === '' || $to === 'all') {
+        return true;
+    }
+    if ($isGm) {
+        return true;
+    }
+    if ((string)($msg['from'] ?? '') === $pid) {
+        return true;
+    }
+    return $to === $pid;
+}
+
+function vtt2ChatClient($msg)
+{
+    return [
+        'seq' => (int)($msg['seq'] ?? 0),
+        'ts' => (int)($msg['ts'] ?? 0),
+        'from' => (string)($msg['from'] ?? ''),
+        'name' => (string)($msg['name'] ?? ''),
+        'role' => (($msg['role'] ?? '') === 'gm') ? 'gm' : 'player',
+        'to' => (string)($msg['to'] ?? ''),
+        'toName' => (string)($msg['toName'] ?? ''),
+        'text' => (string)($msg['text'] ?? ''),
+    ];
+}
+
+/**
+ * Czyta plik od konca. $decide zwraca keep / skip / stop.
+ * Wynik: rows od najnowszej, reason = limit | stop | eof.
+ */
+function vtt2ScanFileBackward($file, callable $decide, $limit)
+{
+    $limit = max(1, (int)$limit);
+    $out = [];
+    if (!is_file($file)) {
+        return ['rows' => [], 'reason' => 'eof'];
+    }
+    $size = @filesize($file);
+    if ($size === false || $size === 0) {
+        return ['rows' => [], 'reason' => 'eof'];
+    }
+    $fh = fopen($file, 'rb');
+    if (!$fh) {
+        return ['rows' => [], 'reason' => 'eof'];
+    }
+    $pos = $size;
+    $carry = '';
+    $reason = 'eof';
+    while ($pos > 0 && count($out) < $limit) {
+        $read = (int)min(16384, $pos);
+        $pos -= $read;
+        fseek($fh, $pos);
+        $data = (string)fread($fh, $read) . $carry;
+        $parts = explode("\n", $data);
+        if ($pos > 0) {
+            $carry = array_shift($parts);
+        } else {
+            $carry = '';
+        }
+        for ($i = count($parts) - 1; $i >= 0; $i--) {
+            $line = trim($parts[$i]);
+            if ($line === '') {
+                continue;
+            }
+            $msg = json_decode($line, true);
+            if (!is_array($msg)) {
+                continue;
+            }
+            $decision = $decide($msg);
+            if ($decision === 'stop') {
+                $reason = 'stop';
+                break 2;
+            }
+            if ($decision === 'keep') {
+                $out[] = $msg;
+                if (count($out) >= $limit) {
+                    $reason = 'limit';
+                    break 2;
+                }
+            }
+        }
+    }
+    fclose($fh);
+    return ['rows' => $out, 'reason' => $reason];
+}
+
+function vtt2ChatCollect($after, $before, $limit, $isGm, $pid)
+{
+    $limit = max(1, min(200, (int)$limit));
+    $decide = function ($msg) use ($after, $before, $isGm, $pid) {
+        $seq = (int)($msg['seq'] ?? 0);
+        if ($seq < 1) {
+            return 'skip';
+        }
+        if ($after !== null && $seq <= $after) {
+            return 'stop';
+        }
+        if ($before !== null && $seq >= $before) {
+            return 'skip';
+        }
+        return vtt2ChatVisible($msg, $isGm, $pid) ? 'keep' : 'skip';
+    };
+    $rows = [];
+    $reason = 'eof';
+    foreach ([VTT2_CHAT_LOG, VTT2_CHAT_OLD] as $file) {
+        $need = $limit - count($rows);
+        if ($need < 1) {
+            break;
+        }
+        $res = vtt2ScanFileBackward($file, $decide, $need);
+        foreach ($res['rows'] as $row) {
+            $rows[] = $row;
+        }
+        $reason = $res['reason'];
+        if ($reason === 'stop' || $reason === 'limit') {
+            break;
+        }
+    }
+    $rows = array_reverse($rows);
+    $gap = false;
+    if ($after !== null) {
+        if ($reason === 'limit') {
+            $gap = true;
+        } elseif ($reason === 'eof' && $rows !== [] && (int)$rows[0]['seq'] > $after + 1) {
+            $gap = true;
+        }
+    }
+    $messages = [];
+    foreach ($rows as $row) {
+        $messages[] = vtt2ChatClient($row);
+    }
+    return [
+        'messages' => $messages,
+        'gap' => $gap,
+        'more' => $reason === 'limit',
+    ];
+}
+
+function vtt2ChatAppend($msg)
+{
+    return vtt2WithFileLock(VTT2_CHAT_LOCK, function () use ($msg) {
+        if (!is_dir(VTT2_CHAT_DIR)) {
+            @mkdir(VTT2_CHAT_DIR, 0775, true);
+        }
+        if (is_file(VTT2_CHAT_LOG)) {
+            $size = @filesize(VTT2_CHAT_LOG);
+            if ($size !== false && $size >= VTT2_CHAT_MAX_BYTES) {
+                if (is_file(VTT2_CHAT_OLD)) {
+                    @unlink(VTT2_CHAT_OLD);
+                }
+                @rename(VTT2_CHAT_LOG, VTT2_CHAT_OLD);
+            }
+        }
+        $meta = vtt2ChatMeta();
+        $meta['seq'] = (int)$meta['seq'] + 1;
+        $msg['seq'] = $meta['seq'];
+        $line = json_encode($msg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($line === false) {
+            throw new Vtt2Error('Wiadomosc nie daje sie zapisac', 500);
+        }
+        if (file_put_contents(VTT2_CHAT_LOG, $line . "\n", FILE_APPEND) === false) {
+            throw new Vtt2Error('Zapis czatu nie powiodl sie', 500);
+        }
+        vtt2ChatWriteMeta($meta);
+        $msg['epoch'] = (int)$meta['epoch'];
+        return $msg;
+    });
+}
+
+function vtt2ChatClear()
+{
+    return vtt2WithFileLock(VTT2_CHAT_LOCK, function () {
+        $meta = vtt2ChatMeta();
+        if (is_file(VTT2_CHAT_LOG)) {
+            @unlink(VTT2_CHAT_LOG);
+        }
+        if (is_file(VTT2_CHAT_OLD)) {
+            @unlink(VTT2_CHAT_OLD);
+        }
+        $meta['epoch'] = (int)$meta['epoch'] + 1;
+        vtt2ChatWriteMeta($meta);
+        return $meta;
+    });
+}
+
+function vtt2ChatDelta($clientSeq, $clientEpoch, $isGm, $pid)
+{
+    $peek = vtt2ChatMeta();
+    if ((int)$clientEpoch === (int)$peek['epoch'] && (int)$clientSeq >= (int)$peek['seq']) {
+        return null;
+    }
+    return vtt2WithFileLock(VTT2_CHAT_LOCK, function () use ($clientSeq, $clientEpoch, $isGm, $pid) {
+        $meta = vtt2ChatMeta();
+        if ((int)$clientEpoch !== (int)$meta['epoch']) {
+            $pack = vtt2ChatCollect(null, null, 50, $isGm, $pid);
+            return [
+                'seq' => (int)$meta['seq'],
+                'epoch' => (int)$meta['epoch'],
+                'reset' => true,
+                'messages' => $pack['messages'],
+                'more' => $pack['more'],
+            ];
+        }
+        if ((int)$clientSeq >= (int)$meta['seq']) {
+            return null;
+        }
+        $pack = vtt2ChatCollect((int)$clientSeq, null, 100, $isGm, $pid);
+        return [
+            'seq' => (int)$meta['seq'],
+            'epoch' => (int)$meta['epoch'],
+            'messages' => $pack['messages'],
+            'gap' => $pack['gap'],
+            'more' => $pack['more'],
+        ];
+    });
+}
+
+/**
+ * Czat jest dostępny tylko przy widgecie z manifestem `chat`, który stoi na planszy.
+ * Gracz musi go widzieć (odczyt) i mieć odblokowanego (zapis). MG ma dostęp zawsze, gdy widget stoi na planszy.
+ */
+function vtt2ChatAccess($state, $viewerGm, $needEdit)
+{
+    foreach ($state['widgets'] as $w) {
+        if (empty($w['manifest']['chat']) || !empty($w['shelf'])) {
+            continue;
+        }
+        if ($viewerGm) {
+            return true;
+        }
+        if (empty($w['visible']) || ($needEdit && empty($w['editable']))) {
+            continue;
+        }
+        return true;
+    }
+    return false;
+}
+
+function vtt2CheckExtras($auth, $players, $state)
+{
+    $as = vtt2RequestedAs($auth);
+    $self = (string)($auth['pid'] ?? '');
+    $profilePid = $as !== null ? $as : $self;
+    $index = vtt2ReadProfileIndex();
+    $extras = [
+        'profile' => [
+            'pid' => $profilePid,
+            'rev' => (int)($index[$profilePid]['rev'] ?? 0),
+        ],
+    ];
+    if (!empty($auth['gm'])) {
+        $online = [];
+        foreach ($players as $player) {
+            if (!empty($player['id'])) {
+                $online[(string)$player['id']] = true;
+            }
+        }
+        $extras['profiles'] = vtt2ProfileTabs($index, $self, $online);
+    }
+    $seeAll = !empty($auth['gm']) && $as === null;
+    if (isset($_GET['chat']) && vtt2ChatAccess($state, $seeAll, false)) {
+        $delta = vtt2ChatDelta((int)$_GET['chat'], (int)($_GET['chatEpoch'] ?? 0), $seeAll, $profilePid);
+        if ($delta !== null) {
+            $extras['chat'] = $delta;
+        }
+    }
+    return $extras;
+}
+
 function vtt2Dispatch()
 {
     $action = (string)($_GET['action'] ?? '');
@@ -1658,6 +2427,7 @@ function vtt2Dispatch()
                 'isGameMaster' => $auth['authenticated'] && $auth['gm'],
                 'name' => $auth['name'],
                 'cid' => $auth['cid'],
+                'pid' => $auth['pid'],
                 'dev' => vtt2IsDev(),
                 'assetKey' => $auth['authenticated'] ? vtt2AssetKey() : '',
             ]);
@@ -1669,35 +2439,42 @@ function vtt2Dispatch()
             }
         }
         $isGm = $auth['gm'];
-        $cid = $auth['cid'];
 
         switch ($action) {
             case 'set-name':
+                // Imie jest tozsamoscia profilu (pid). Zmiana w trakcie sesji jest wylaczona.
                 vtt2RequirePost();
-                $body = vtt2ReadBody();
-                $newName = mb_substr(trim((string)($body['name'] ?? '')), 0, 40);
-                if (!vtt2IsDev()) {
-                    vtt2StartSession();
-                    $_SESSION['vtt2_name'] = $newName;
-                    session_write_close();
-                }
-                $auth['name'] = $newName !== '' ? $newName : (vtt2IsDev() ? 'Dev' : '');
-                vtt2TouchPresence($auth, true);
-                vtt2Json(['success' => true, 'name' => $auth['name'], 'players' => vtt2ReadPlayers()]);
+                vtt2Json(['success' => true, 'name' => $auth['name'], 'pid' => $auth['pid'], 'players' => vtt2ReadPlayers()]);
 
             case 'state':
                 vtt2Ensure();
                 vtt2TouchPresence($auth);
-                vtt2Json(['success' => true, 'state' => vtt2View(vtt2ReadState(), $isGm, $cid)]);
+                if (vtt2RequestedAs($auth) === null) {
+                    vtt2ProfileEnsure($auth);
+                }
+                vtt2Json(['success' => true, 'state' => vtt2StateView(vtt2ReadState(), $auth)]);
 
             case 'check':
                 $since = (int)($_GET['version'] ?? 0);
                 vtt2TouchPresence($auth);
                 $state = vtt2ReadState();
-                if ((int)$state['version'] === $since) {
-                    vtt2Json(['success' => true, 'changed' => false, 'version' => $since, 'players' => vtt2ReadPlayers()]);
+                $changed = (int)$state['version'] !== $since;
+                $view = $changed ? vtt2StateView($state, $auth) : null;
+                $players = $view !== null ? $view['players'] : vtt2ReadPlayers();
+                $payload = [
+                    'success' => true,
+                    'changed' => $changed,
+                    'version' => $changed ? (int)$state['version'] : $since,
+                ];
+                if ($changed) {
+                    $payload['state'] = $view;
+                } else {
+                    $payload['players'] = $players;
                 }
-                vtt2Json(['success' => true, 'changed' => true, 'state' => vtt2View($state, $isGm, $cid)]);
+                foreach (vtt2CheckExtras($auth, $players, $state) as $extraKey => $extraVal) {
+                    $payload[$extraKey] = $extraVal;
+                }
+                vtt2Json($payload);
 
             case 'patch':
                 vtt2RequirePost();
@@ -1707,14 +2484,14 @@ function vtt2Dispatch()
                 if (!is_array($ops) || $ops === [] || count($ops) > 20) {
                     throw new Vtt2Error('Brak operacji');
                 }
-                list($state, $results) = vtt2Mutate(function (&$state) use ($ops, $isGm, $auth, $cid) {
+                list($state, $results) = vtt2Mutate(function (&$state) use ($ops, $isGm, $auth) {
                     $results = [];
                     foreach ($ops as $op) {
-                        $results[] = vtt2ApplyOp($state, is_array($op) ? $op : [], $isGm, $auth['name'], $cid);
+                        $results[] = vtt2ApplyOp($state, is_array($op) ? $op : [], $isGm, $auth['name'], (string)($auth['pid'] ?? ''));
                     }
                     return $results;
                 });
-                vtt2Json(['success' => true, 'results' => $results, 'state' => vtt2View($state, $isGm, $cid)]);
+                vtt2Json(['success' => true, 'results' => $results, 'state' => vtt2StateView($state, $auth)]);
 
             case 'roll-clear':
                 vtt2RequirePost();
@@ -1725,7 +2502,7 @@ function vtt2Dispatch()
                 list($state) = vtt2Mutate(function (&$state) {
                     $state['rolls'] = [];
                 });
-                vtt2Json(['success' => true, 'state' => vtt2View($state, $isGm, $cid)]);
+                vtt2Json(['success' => true, 'state' => vtt2StateView($state, $auth)]);
 
             case 'roll':
                 vtt2RequirePost();
@@ -1777,7 +2554,7 @@ function vtt2Dispatch()
                             $state['rolls'] = array_slice($state['rolls'], -100);
                         }
                     });
-                    vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2View($state, $isGm, $cid)]);
+                    vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2StateView($state, $auth)]);
                 }
                 if (($body['type'] ?? '') === 'fate') {
                     $count = (int)($body['count'] ?? 4);
@@ -1818,7 +2595,7 @@ function vtt2Dispatch()
                             $state['rolls'] = array_slice($state['rolls'], -100);
                         }
                     });
-                    vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2View($state, $isGm, $cid)]);
+                    vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2StateView($state, $auth)]);
                 }
                 $roll = vtt2RollFormula($body['formula'] ?? '');
                 $label = mb_substr(trim((string)($body['label'] ?? '')), 0, 80);
@@ -1848,7 +2625,7 @@ function vtt2Dispatch()
                         $state['rolls'] = array_slice($state['rolls'], -100);
                     }
                 });
-                vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2View($state, $isGm, $cid)]);
+                vtt2Json(['success' => true, 'roll' => end($state['rolls']), 'state' => vtt2StateView($state, $auth)]);
 
             case 'widget-file':
                 $state = vtt2ReadState();
@@ -1936,6 +2713,154 @@ function vtt2Dispatch()
                 }
                 vtt2Cleanup($rel);
                 vtt2Json(['success' => true]);
+
+            case 'profile-get':
+                $pid = vtt2ResolveProfilePid($auth);
+                $doc = vtt2ReadProfileFile($pid);
+                if (!is_array($doc)) {
+                    $own = $pid === (string)($auth['pid'] ?? '');
+                    $doc = vtt2ProfileBlank($pid, $own ? (string)$auth['name'] : $pid, $own && !empty($auth['gm']));
+                }
+                vtt2Json(['success' => true, 'profile' => vtt2ProfileClient($doc)]);
+
+            case 'profile-save':
+                vtt2RequirePost();
+                $pid = vtt2ResolveProfilePid($auth);
+                $body = vtt2ReadBody();
+                $createName = null;
+                $createGm = false;
+                if ($pid === (string)($auth['pid'] ?? '')) {
+                    $createName = (string)$auth['name'];
+                    $createGm = !empty($auth['gm']);
+                }
+                $result = vtt2ProfileSave($pid, (int)($body['baseRev'] ?? -1), $body['set'] ?? null, $createName, $createGm);
+                if (!empty($result['conflict'])) {
+                    vtt2Json([
+                        'success' => false,
+                        'error' => 'Profil sie zmienil',
+                        'profile' => vtt2ProfileClient($result['doc']),
+                    ], 409);
+                }
+                vtt2Json(['success' => true, 'profile' => vtt2ProfileClient($result['doc'])]);
+
+            case 'profile-list':
+                if (!$isGm) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+                $online = [];
+                foreach (vtt2ReadPlayers() as $player) {
+                    if (!empty($player['id'])) {
+                        $online[(string)$player['id']] = true;
+                    }
+                }
+                vtt2Json([
+                    'success' => true,
+                    'profiles' => vtt2ProfileTabs(vtt2ReadProfileIndex(), (string)($auth['pid'] ?? ''), $online),
+                ]);
+
+            case 'chat-send':
+                vtt2RequirePost();
+                vtt2TouchPresence($auth);
+                if (!vtt2ChatAccess(vtt2ReadState(), $isGm, true)) {
+                    throw new Vtt2Error('Czat jest niedostepny', 403);
+                }
+                $body = vtt2ReadBody();
+                $text = str_replace("\r", '', trim((string)($body['text'] ?? '')));
+                if ($text === '') {
+                    throw new Vtt2Error('Pusta wiadomosc');
+                }
+                if (mb_strlen($text) > 1000) {
+                    $text = mb_substr($text, 0, 1000);
+                }
+                $to = trim((string)($body['to'] ?? ''));
+                if ($to === 'all') {
+                    $to = '';
+                }
+                $toName = '';
+                if ($to === '@gm') {
+                    if ($isGm) {
+                        throw new Vtt2Error('MG nie szepcze do MG');
+                    }
+                    $toName = 'MG';
+                } elseif ($to !== '') {
+                    if (!$isGm) {
+                        throw new Vtt2Error('Tylko MG', 403);
+                    }
+                    if (!vtt2ValidPid($to)) {
+                        throw new Vtt2Error('Nieznany odbiorca');
+                    }
+                    foreach (vtt2ReadPlayers() as $player) {
+                        if (($player['id'] ?? '') === $to) {
+                            $toName = (string)$player['name'];
+                            break;
+                        }
+                    }
+                    if ($toName === '') {
+                        $toName = mb_substr(trim((string)($body['toName'] ?? '')), 0, 40);
+                    }
+                }
+                $who = trim((string)$auth['name']);
+                if ($who === '') {
+                    $who = $isGm ? 'MG' : 'Gracz';
+                }
+                $saved = vtt2ChatAppend([
+                    'ts' => time(),
+                    'from' => (string)$auth['pid'],
+                    'name' => mb_substr($who, 0, 40),
+                    'role' => $isGm ? 'gm' : 'player',
+                    'to' => $to,
+                    'toName' => mb_substr($toName, 0, 40),
+                    'text' => $text,
+                ]);
+                vtt2Json([
+                    'success' => true,
+                    'message' => vtt2ChatClient($saved),
+                    'seq' => (int)$saved['seq'],
+                    'epoch' => (int)$saved['epoch'],
+                ]);
+
+            case 'chat-since':
+                $before = isset($_GET['before']) ? (int)$_GET['before'] : null;
+                $after = isset($_GET['after']) ? (int)$_GET['after'] : null;
+                if ($before !== null && $before < 1) {
+                    $before = null;
+                }
+                if ($after !== null && $after < 0) {
+                    $after = 0;
+                }
+                if ($before === null && $after === null) {
+                    $after = 0;
+                }
+                $limit = (int)($_GET['limit'] ?? ($before !== null ? 50 : 100));
+                $asPid = vtt2RequestedAs($auth);
+                $seeAll = $isGm && $asPid === null;
+                if (!vtt2ChatAccess(vtt2ReadState(), $seeAll, false)) {
+                    throw new Vtt2Error('Czat jest niedostepny', 403);
+                }
+                $chatPid = $asPid !== null ? $asPid : (string)($auth['pid'] ?? '');
+                $pack = vtt2WithFileLock(VTT2_CHAT_LOCK, function () use ($after, $before, $limit, $seeAll, $chatPid) {
+                    $meta = vtt2ChatMeta();
+                    $got = vtt2ChatCollect($before !== null ? null : $after, $before, $limit, $seeAll, $chatPid);
+                    $got['seq'] = (int)$meta['seq'];
+                    $got['epoch'] = (int)$meta['epoch'];
+                    return $got;
+                });
+                vtt2Json([
+                    'success' => true,
+                    'seq' => $pack['seq'],
+                    'epoch' => $pack['epoch'],
+                    'messages' => $pack['messages'],
+                    'gap' => $pack['gap'],
+                    'more' => $pack['more'],
+                ]);
+
+            case 'chat-clear':
+                vtt2RequirePost();
+                if (!$isGm) {
+                    throw new Vtt2Error('Tylko MG', 403);
+                }
+                $meta = vtt2ChatClear();
+                vtt2Json(['success' => true, 'seq' => (int)$meta['seq'], 'epoch' => (int)$meta['epoch']]);
         }
         throw new Vtt2Error('Nieznana akcja', 404);
     } catch (Vtt2Error $e) {

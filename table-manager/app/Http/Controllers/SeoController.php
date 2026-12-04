@@ -30,6 +30,13 @@ class SeoController extends Controller
         return view('marketing.widgets');
     }
 
+    public function changelog(): View
+    {
+        abort_unless(config('vtt.seo'), 404);
+
+        return view('marketing.changelog');
+    }
+
     public function robots(): Response
     {
         if (! config('vtt.seo')) {
@@ -67,6 +74,7 @@ class SeoController extends Controller
             ['loc' => route('tutorial'), 'changefreq' => 'monthly', 'priority' => '0.8'],
             ['loc' => route('widgets'), 'changefreq' => 'monthly', 'priority' => '0.8'],
             ['loc' => route('sheets'), 'changefreq' => 'monthly', 'priority' => '0.8'],
+            ['loc' => route('changelog'), 'changefreq' => 'weekly', 'priority' => '0.5'],
         ];
 
         $body = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";

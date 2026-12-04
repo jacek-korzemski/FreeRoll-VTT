@@ -141,7 +141,7 @@ function Flyer({ fly }) {
  * `displayGrids` to pozycje na ekranie (przy auto-ukladzie zagęszczone).
  */
 export default function Desktop({
-  state, isGm, hub, ui, grids, displayGrids, allowGrowCols, autoLayout,
+  state, isGm, me, mutate, pickAsset, hub, ui, grids, displayGrids, allowGrowCols, autoLayout,
   dragTargetId, interacting, minimized = [], shelved = [],
   onMin, onRestore, onPlaceShelf, onMax, onUpdate, onRemove, onLayout,
 }) {
@@ -484,7 +484,7 @@ export default function Desktop({
           onPlacementStart={startPlacement}
         />
         <div className="widget-body">
-          <WidgetFrame widget={w} hub={hub} blocked={interacting || !!placing} />
+          <WidgetFrame widget={w} hub={hub} blocked={interacting || !!placing} me={me} mutate={mutate} pickAsset={pickAsset} />
           {!maximized && !minimized && (
             <>
               <div className="resize-handle rh-e" onPointerDown={(e) => startPlacement(e, w, 'resize-e')} />

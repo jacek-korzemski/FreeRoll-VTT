@@ -5,7 +5,7 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
-        <title>{{ config('app.name', 'FreeRoll Table Manager') }}</title>
+        <title>{{ $title ?? (request()->routeIs('password.request') ? 'Zmiana hasła | FreeRoll' : (request()->routeIs('password.reset') ? 'Ustaw nowe hasło | FreeRoll' : (request()->routeIs('verification.notice') ? 'Potwierdź adres e-mail | FreeRoll' : (request()->routeIs('password.confirm') ? 'Potwierdź hasło | FreeRoll' : 'Zaloguj się | FreeRoll')))) }}</title>
 
         @if (config('vtt.seo'))
             <meta name="robots" content="noindex, nofollow">

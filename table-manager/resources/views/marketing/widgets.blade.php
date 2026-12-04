@@ -25,21 +25,21 @@
             </ol>
         </nav>
 
-        <h1 class="mt-6 text-4xl font-semibold leading-tight text-white sm:text-5xl">Jak zbudować widget</h1>
+        <h1 class="mt-6 text-4xl font-semibold leading-tight text-white sm:text-5xl">Jak stworzyć własny widget</h1>
         <p class="mt-5 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Na stole z widgetami każde okno to moduł: jeden plik HTML z własnym stylem i skryptem. Stół wstrzykuje obiekt <code class="text-blue-200">VTT</code>, synchronizuje dane i pozwala oknom czytać swoje pola. Aplikacji budować nie trzeba.
+            Ta strona jest dla osób tworzących własne moduły. Na pulpicie każde okno jest widgetem — pojedynczym plikiem HTML z własnym stylem i skryptem. API <code class="text-blue-200">VTT</code> pozwala zapisywać dane oraz bezpiecznie wymieniać je z innymi oknami, bez budowania całej aplikacji.
         </p>
     </div>
 
     <article id="pulpit" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
-        <h2 class="text-3xl font-semibold text-white">Gdzie moduł staje na stole</h2>
+        <h2 class="text-3xl font-semibold text-white">Jak widget działa na pulpicie</h2>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Pulpit to siatka. MG dodaje okno przyciskiem „+ Widget”, przeciąga je za nagłówek i zmienia rozmiar krawędzią. Oczko pokazuje je graczom, kłódka puszcza im zapis. Gotowe układy na górnym pasku przełączają całą drużynę.
+            Pulpit jest siatką okien. Mistrz Gry dodaje widget przyciskiem „+ Widget”, przeciąga go za nagłówek i zmienia jego rozmiar. Ikona oka udostępnia okno graczom, a ikona kłódki pozwala im zapisywać dane. Zapisane układy na górnym pasku przełączają całej drużynie rozmieszczenie widgetów.
             <a href="{{ route('tutorial') }}#pulpit" class="font-semibold text-white underline decoration-white/40 underline-offset-4">Jak grać na pulpicie</a>
             prowadzi przez te gesty krok po kroku.
         </p>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            W paczce są już moduły: Tekst, Obrazek, Rzuty kością, Karta postaci, Mapa, Assety, Inicjatywa, Zegary postępu, Talia kart, Tabele losowe, Przeglądarka pomocy, Karty bezpieczeństwa, Podgląd drużyny oraz Czat i dziennik. Własny plik dokładujesz obok nich.
+            FreeRoll zawiera między innymi widgety tekstu, obrazka, kości, karty postaci, mapy, assetów, inicjatywy, zegarów postępu, talii kart, tabel losowych, pomocy, kart bezpieczeństwa, podglądu drużyny oraz czatu i dziennika. Własny plik dodasz obok nich.
         </p>
         <div class="mt-6">
             <x-marketing.shot :shot="$images['pulpit']" />
@@ -49,7 +49,7 @@
     <article id="plik" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
         <h2 class="text-3xl font-semibold text-white">Jeden plik HTML</h2>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Plik jest w UTF-8. Styl w <code class="text-blue-200">&lt;style&gt;</code>, skrypt gdziekolwiek w dokumencie. Zewnętrznych skryptów i arkuszy ramka nie uruchamia. Praca zaczyna się w <code class="text-blue-200">VTT.ready</code>, gdy stół poda dane okna. Kolory bierz ze zmiennych motywu: <code class="text-blue-200">--bg</code>, <code class="text-blue-200">--panel</code>, <code class="text-blue-200">--text</code>, <code class="text-blue-200">--accent</code>. Wtedy moduł pasuje do każdego szablonu kolorystycznego stołu.
+            Zapisz plik w kodowaniu UTF-8. Style umieść w <code class="text-blue-200">&lt;style&gt;</code>, a skrypt w dokumencie HTML. Ze względów bezpieczeństwa ramka widgetu nie uruchamia zewnętrznych skryptów ani arkuszy stylów. Kod rozpocznij w <code class="text-blue-200">VTT.ready</code>, gdy stół przekaże dane okna. Korzystaj ze zmiennych motywu: <code class="text-blue-200">--bg</code>, <code class="text-blue-200">--panel</code>, <code class="text-blue-200">--text</code> i <code class="text-blue-200">--accent</code>, aby widget pasował do każdego motywu stołu.
         </p>
         <pre class="mt-6 overflow-x-auto rounded-lg bg-black/40 p-4 text-sm leading-relaxed text-gray-100"><code>&lt;!DOCTYPE html&gt;
 &lt;html&gt;
@@ -80,39 +80,39 @@
     <article id="manifest" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
         <h2 class="text-3xl font-semibold text-white">Manifest</h2>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Opcjonalny blok JSON o id <code class="text-blue-200">vtt-manifest</code>. Serwer czyta go, gdy MG dodaje widget. <code class="text-blue-200">name</code> to tytuł, który MG może potem zmienić. <code class="text-blue-200">size</code> to szerokość i wysokość w komórkach siatki. <code class="text-blue-200">singleton: true</code> pozwala na jedno takie okno, na przykład kości. <code class="text-blue-200">exports</code> to klucze, które inne okna mogą czytać. <code class="text-blue-200">["*"]</code> eksportuje wszystko, brak listy zostawia dane u siebie. <code class="text-blue-200">rolls: true</code> dostarcza wspólną historię rzutów.
+            Manifest to opcjonalny blok JSON o identyfikatorze <code class="text-blue-200">vtt-manifest</code>, odczytywany w chwili dodawania widgetu. Właściwość <code class="text-blue-200">name</code> określa tytuł, który Mistrz Gry może później zmienić, a <code class="text-blue-200">size</code> — szerokość i wysokość w komórkach siatki. <code class="text-blue-200">singleton: true</code> ogranicza widget do jednego okna, na przykład panelu kości. Lista <code class="text-blue-200">exports</code> wskazuje dane dostępne dla innych okien; <code class="text-blue-200">["*"]</code> udostępnia wszystko. Opcja <code class="text-blue-200">rolls: true</code> daje dostęp do wspólnej historii rzutów.
         </p>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Manifest zapisuje się w chwili dodania okna. Po zmianie pliku usuń widget i dodaj go jeszcze raz, żeby stół wczytał nowy blok.
+            Manifest jest zapamiętywany podczas dodawania okna. Po zmianie pliku usuń istniejący widget i dodaj go ponownie, aby stół odczytał nowe ustawienia.
         </p>
     </article>
 
     <article id="stan" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
-        <h2 class="text-3xl font-semibold text-white">Stan, który widzą wszyscy</h2>
+        <h2 class="text-3xl font-semibold text-white">Współdzielony stan widgetu</h2>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            <code class="text-blue-200">VTT.state.get</code> czyta klucz, <code class="text-blue-200">VTT.state.set</code> go zapisuje, <code class="text-blue-200">VTT.state.onChange</code> reaguje na zmiany u Ciebie i u reszty stołu. Zapis zwraca fałsz i nic nie robi, gdy kłódka jest zamknięta dla gracza. MG zapisuje zawsze. Klucze kończące się na <code class="text-blue-200">Html</code> trzymają tekst, który serwer czyści do bezpiecznych znaczników.
+            <code class="text-blue-200">VTT.state.get</code> odczytuje wartość, <code class="text-blue-200">VTT.state.set</code> ją zapisuje, a <code class="text-blue-200">VTT.state.onChange</code> reaguje na zmiany u Ciebie i pozostałych osób przy stole. Zapis nie powiedzie się, gdy gracz nie ma uprawnień do edycji widgetu; Mistrz Gry może zapisywać zawsze. Klucze kończące się na <code class="text-blue-200">Html</code> przechowują treść, którą serwer oczyszcza do bezpiecznych znaczników.
         </p>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            <code class="text-blue-200">VTT.me</code> mówi, czy to MG czy gracz, i podaje imię. <code class="text-blue-200">VTT.widget</code> ma id, alias i tytuł tego okna. Tekst wpisywany często zapisuj z opóźnieniem, bo stół odświeża stan co około dwie sekundy.
+            <code class="text-blue-200">VTT.me</code> informuje, czy z widgetu korzysta Mistrz Gry czy gracz, oraz podaje imię użytkownika. <code class="text-blue-200">VTT.widget</code> zawiera identyfikator, alias i tytuł bieżącego okna. Tekst wpisywany często zapisuj z opóźnieniem, ponieważ stan stołu jest odświeżany co około dwie sekundy.
         </p>
     </article>
 
     <article id="rzuty" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
-        <h2 class="text-3xl font-semibold text-white">Rzut i pola</h2>
+        <h2 class="text-3xl font-semibold text-white">Rzuty kośćmi i pola danych</h2>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            <code class="text-blue-200">VTT.roll</code> rzuca na serwerze i dopisuje wynik do wspólnej historii. Formuła wygląda tak samo jak na karcie postaci: <code class="text-blue-200">d20+@str</code> bierze liczbę z własnych danych okna. <code class="text-blue-200">@alias.klucz</code> albo <code class="text-blue-200">@{alias.klucz}</code> czyta pole wyeksportowane przez inne okno. Nawiasy są potrzebne, gdy alias ma myślnik.
+            <code class="text-blue-200">VTT.roll</code> wykonuje rzut na serwerze i dodaje wynik do wspólnej historii. Formuła działa tak samo jak na karcie postaci: <code class="text-blue-200">d20+@str</code> używa wartości z własnego okna. Zapis <code class="text-blue-200">@alias.klucz</code> albo <code class="text-blue-200">@{alias.klucz}</code> odczytuje dane udostępnione przez inne okno. Nawiasy są potrzebne, gdy alias zawiera myślnik.
         </p>
         <pre class="mt-6 overflow-x-auto rounded-lg bg-black/40 p-4 text-sm leading-relaxed text-gray-100"><code>VTT.roll('d20+@str', { label: 'Siła' });
 VTT.roll('d20+@{karta-a.str}', { label: 'Atak' });</code></pre>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Alias ustawiasz przyciskiem @ w nagłówku. To odczyt: tą drogą nie zapiszesz nic w cudzym oknie. Drugi sposób to przeciągnięcie przedmiotu z okna do okna. Obie zmiany idą jedną transakcją, więc przedmiot nie dubluje się i nie znika w połowie drogi. Składnia transferu jest w pełnym przewodniku.
+            Alias ustawisz przyciskiem „@” w nagłówku widgetu. W ten sposób można tylko odczytywać dane z innego okna, nie można ich tam zapisywać. Możesz także przenosić elementy między oknami metodą przeciągnij i upuść; transfer jest wykonywany jako jedna transakcja, więc element nie zostanie zduplikowany ani utracony. Pełną składnię transferu opisuje przewodnik API.
         </p>
     </article>
 
     <article id="czytanie" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
-        <h2 class="text-3xl font-semibold text-white">Czytanie innego okna</h2>
+        <h2 class="text-3xl font-semibold text-white">Odczytywanie danych z innego okna</h2>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Gdy manifest karty eksportuje <code class="text-blue-200">str</code>, licznik obok może wziąć tę liczbę po aliasie. Klucz spoza <code class="text-blue-200">exports</code> zostaje prywatny.
+            Jeżeli manifest karty udostępnia pole <code class="text-blue-200">str</code>, inny widget może odczytać je przez alias. Wartości niewymienione w <code class="text-blue-200">exports</code> pozostają prywatne dla danego okna.
         </p>
         <pre class="mt-6 overflow-x-auto rounded-lg bg-black/40 p-4 text-sm leading-relaxed text-gray-100"><code>VTT.read('karta-a', 'str').then(function (n) {
   document.getElementById('sila').textContent = n;
@@ -124,12 +124,12 @@ VTT.watch('karta-a', 'str', function (n) {
     </article>
 
     <article id="wgranie" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
-        <h2 class="text-3xl font-semibold text-white">Wgranie na stół</h2>
+        <h2 class="text-3xl font-semibold text-white">Dodawanie widgetu do stołu</h2>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Jako MG otwórz „Pliki”, załóż folder <code class="text-blue-200">widgets</code> i wgraj tam <code class="text-blue-200">licznik.html</code>. Potem „+ Widget” i nazwa z manifestu. Otwórz oczko, żeby drużyna widziała okno, i kłódkę, jeśli ma klikać.
+            Zaloguj się hasłem Mistrza Gry, otwórz „Pliki”, utwórz katalog <code class="text-blue-200">widgets</code> i prześlij do niego, na przykład, <code class="text-blue-200">licznik.html</code>. Następnie wybierz „+ Widget” i wskaż pozycję z nazwą z manifestu. Udostępnij okno drużynie ikoną oka, a jeśli gracze mają zmieniać dane, odblokuj ikonę kłódki.
         </p>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Panel przyjmuje PDF, HTML, JSON i obrazy JPG, PNG, GIF oraz WebP, do 20 MB. Gracze plików nie przeglądają. Obraz w module ładujesz przez <code class="text-blue-200">VTT.assets.url('ścieżka')</code>, względnie wobec katalogu plików stołu. Gdy stół ma globalne assety, to samo wywołanie czyta wspólną bibliotekę: <code class="text-blue-200">global/map</code>, <code class="text-blue-200">global/tokens</code> i <code class="text-blue-200">global/backgrounds</code>. Tych plików z poziomu stołu się nie zmienia.
+            Panel przyjmuje PDF, HTML, JSON oraz obrazy JPG, PNG, GIF i WebP do 20 MB. Gracze nie przeglądają tych plików. Obraz w module wczytasz przez <code class="text-blue-200">VTT.assets.url('ścieżka')</code>, podając ścieżkę względną wobec katalogu plików stołu. Jeżeli stół korzysta ze wspólnej biblioteki, tym samym wywołaniem odczytasz <code class="text-blue-200">global/map</code>, <code class="text-blue-200">global/tokens</code> i <code class="text-blue-200">global/backgrounds</code>. Materiałów z biblioteki nie można zmieniać z poziomu stołu.
         </p>
         <div class="mt-6">
             <x-marketing.shot :shot="$images['plik']" />
@@ -139,11 +139,11 @@ VTT.watch('karta-a', 'str', function (n) {
     <article id="karta" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
         <h2 class="text-3xl font-semibold text-white">Karta postaci z gotowego HTML</h2>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Widget „Karta postaci” wczytuje szablony znane z klasycznego stołu. Zostają pola <code class="text-blue-200">data-field</code>, przyciski <code class="text-blue-200">data-roll</code> i style. Skrypt szablonu jest wycinany, więc liczenie modyfikatorów przez obiekt <code class="text-blue-200">vtt</code> zostaje przy klasycznym notatniku. Na pulpicie wartości pól są danymi okna i inne moduły czytają je po aliasie.
+            Widget „Karta postaci” korzysta z szablonów znanych z klasycznego stołu. Zachowuje pola <code class="text-blue-200">data-field</code>, przyciski <code class="text-blue-200">data-roll</code> i style. Skrypt szablonu nie jest uruchamiany, dlatego automatyczne obliczenia przez obiekt <code class="text-blue-200">vtt</code> działają wyłącznie w klasycznym notatniku. Na pulpicie wartości pól są danymi widgetu, które inne moduły mogą odczytać przez alias.
         </p>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
             <a href="{{ route('sheets') }}" class="font-semibold text-white underline decoration-white/40 underline-offset-4">Karty postaci i szablony</a>
-            opisują edytor MG i atrybuty <code class="text-blue-200">data-field</code>. Tu dokładujesz obok karty własny licznik, tabelę albo obraz.
+            opisuje edytor Mistrza Gry i atrybuty <code class="text-blue-200">data-field</code>. Obok karty możesz umieścić własny licznik, tabelę lub obraz.
         </p>
         <div class="mt-6">
             <x-marketing.shot :shot="$images['mapa']" />
@@ -151,20 +151,20 @@ VTT.watch('karta-a', 'str', function (n) {
     </article>
 
     <article id="bezpieczenstwo" class="mt-16 scroll-mt-8 rounded-xl border border-white/10 bg-vtt-panel/95 p-5 sm:p-8">
-        <h2 class="text-3xl font-semibold text-white">Co moduł może, a czego nie</h2>
+        <h2 class="text-3xl font-semibold text-white">Bezpieczeństwo własnych modułów</h2>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Okno działa w ramce bez dostępu do ciasteczek i do reszty strony. Nie woła serwera samo: wszystko idzie przez <code class="text-blue-200">VTT</code>. Wgrywaj moduły od osób, którym ufasz. Złośliwy plik może oszukać tylko w swoim oknie, ale i to wystarczy, żeby pokazać graczom fałszywy rzut.
+            Widget działa w odizolowanej ramce, bez dostępu do ciasteczek i pozostałej części strony. Komunikuje się ze stołem wyłącznie przez API <code class="text-blue-200">VTT</code>. Dodawaj tylko moduły ze źródeł, którym ufasz — złośliwy kod może wprowadzić w błąd osoby oglądające dane w swoim oknie.
         </p>
         <p class="mt-4 max-w-3xl text-lg leading-relaxed text-gray-200">
-            Pełne API, transfer między oknami i przykłady wbudowanych modułów są w instrukcji w repozytorium.
+            Pełny opis API, transferu między oknami i przykłady wbudowanych modułów znajdziesz w dokumentacji repozytorium.
             <a href="{{ $guide }}" class="font-semibold text-white underline decoration-white/40 underline-offset-4" target="_blank" rel="noopener noreferrer">Przewodnik widgetów na GitHubie</a>.
         </p>
     </article>
 
     <section class="mt-20 rounded-xl border border-white/10 bg-vtt-panel/95 p-6 sm:p-10" aria-labelledby="po-widgetach">
-        <h2 id="po-widgetach" class="text-3xl font-semibold text-white">Połóż moduł na pulpicie</h2>
+        <h2 id="po-widgetach" class="text-3xl font-semibold text-white">Dodaj widget do swojej sesji</h2>
         <p class="mt-3 max-w-3xl text-lg text-gray-200">
-            Stół z widgetami wybierasz przy tworzeniu pokoju. Plik HTML wgrywasz już przy sesji, hasłem MG.
+            Tryb widgetów wybierasz podczas tworzenia stołu. Gotowy plik HTML dodasz już w trakcie sesji, po zalogowaniu hasłem Mistrza Gry.
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
             <a href="{{ route('tutorial') }}#stol" class="inline-flex min-h-11 items-center rounded-md bg-blue-700 px-5 font-semibold text-white hover:bg-blue-600">

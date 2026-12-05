@@ -227,16 +227,58 @@ button.ghost:hover:not(:disabled) {
   top: calc(100% + 6px);
   left: 0;
   z-index: 2000;
-  min-width: 256px;
+  min-width: 280px;
+  max-width: min(92vw, 360px);
+  max-height: min(72vh, 540px);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 6px;
+  padding: 0;
+  overflow: hidden;
   background: linear-gradient(180deg, rgba(var(--color-panel-alt-rgb), 0.98) 0%, rgba(var(--color-bg-deep-rgb), 0.99) 100%);
   border: 1px solid rgba(var(--color-accent-rgb), 0.32);
   border-radius: 10px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7), 0 0 16px rgba(var(--color-accent-rgb), 0.1);
   backdrop-filter: blur(8px);
+}
+.menu-search {
+  flex: 0 0 auto;
+  padding: 6px;
+  border-bottom: 1px solid rgba(var(--color-accent-rgb), 0.22);
+  background: rgba(var(--color-bg-deep-rgb), 0.98);
+}
+.menu-search input {
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-text);
+  background: rgba(var(--color-bg-deep-rgb), 0.55);
+  border: 1px solid rgba(var(--color-text-strong-rgb), 0.14);
+  border-radius: 7px;
+  padding: 6px 10px;
+  outline: none;
+}
+.menu-search input::placeholder { color: var(--color-text-dim); }
+.menu-search input:focus { border-color: rgba(var(--color-accent-rgb), 0.7); }
+.menu-scroll {
+  position: relative;
+  overflow: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.menu-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-dim);
+  padding: 8px 10px 2px;
+}
+.menu-empty {
+  color: var(--color-text-dim);
+  font-size: 13px;
+  padding: 8px 10px;
 }
 .menu-list button {
   justify-content: flex-start;
@@ -248,7 +290,8 @@ button.ghost:hover:not(:disabled) {
   border-radius: 6px;
   padding: 6px 10px;
 }
-.menu-list button:hover:not(:disabled) {
+.menu-list button:hover:not(:disabled),
+.menu-list button.is-active:not(:disabled) {
   background: rgba(var(--color-accent-rgb), 0.14);
   border-color: rgba(var(--color-accent-rgb), 0.28);
   box-shadow: none;

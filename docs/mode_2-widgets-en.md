@@ -343,6 +343,8 @@ The sheet widget loads the HTML templates used by mode_1 (`data-field`, `data-ro
 
 Not supported: scripts inside a template (`<script>`, `<iframe>`, `<link>` are stripped). Template styles are kept. The `data-roll-check` attribute understands `lte` and `gte`.
 
+If the player does not yet have a field in the widget data, a non-empty `value` attribute (and `checked` on a checkbox) is stored the first time the template opens. A list option with `data-set` in the form `field=value|field2=value` writes those fields when the choice changes — that is how weapon stats fill in on the sheet, which the mode_1 notepad computes with a script instead.
+
 ## Security rules
 
 - Widgets run without `allow-same-origin`, with a CSP (`default-src 'none'`) that blocks `fetch`, XHR, WebSocket, forms and nested frames. Only images, media and fonts may load from other origins. They cannot reach the session, the DOM of the table, or other widgets directly.

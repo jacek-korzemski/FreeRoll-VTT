@@ -343,6 +343,8 @@ Widget karty wczytuje szablony HTML z mode_1 (`data-field`, `data-roll`, `data-r
 
 Nieobsługiwane: skrypty w szablonie (`<script>`, `<iframe>`, `<link>` są usuwane). Style szablonu zostają. Atrybut `data-roll-check` rozumie `lte` i `gte`.
 
+Jeśli gracz nie ma jeszcze danego pola w danych widgetu, niepusty atrybut `value` (oraz `checked` przy checkboxie) jest zapisywany przy pierwszym otwarciu. Opcja listy z atrybutem `data-set` w postaci `pole=wartość|pole2=wartość` wpisuje te pola przy zmianie wyboru — stąd bierze się uzupełnianie broni na karcie, która w dolnym panelu mode_1 liczy to samo skryptem.
+
 ## Bezpieczeństwo
 
 - Widgety działają bez `allow-same-origin`, z CSP (`default-src 'none'`), które blokuje `fetch`, XHR, WebSocket, formularze i ramki zagnieżdżone. Z innych domen mogą się ładować tylko obrazy, media i fonty. Nie dosięgną sesji, DOM stołu ani innych widgetów bezpośrednio.

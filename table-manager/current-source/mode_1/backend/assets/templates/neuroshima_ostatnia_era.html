@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <title>Neuroshima: Ostatnia Era</title>
+  <style>
+
+.ns { container-type: inline-size; container-name: nsheet; color: #e8dcc8; background: #16130f; font: 13px/1.35 "Segoe UI", Arial, sans-serif; padding: 8px; color-scheme: dark; }
+.ns, .ns * { box-sizing: border-box; }
+.ns-stripe { height: 6px; margin: 6px 0 8px; background: repeating-linear-gradient(90deg, #e0a045 0 10px, #1a120c 10px 20px); }
+.ns-brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.ns-kicker { color: #e07a3d; letter-spacing: .22em; font-size: 11px; font-weight: 700; }
+.ns-title { font-size: 20px; letter-spacing: .08em; font-weight: 800; color: #f3ead8; }
+.ns-id { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: flex-end; }
+.ns-row, .ns-rolls { display: flex; flex-wrap: wrap; gap: 14px 14px; align-items: flex-end; }
+.ns-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; }
+.ns-id { margin-top: 6px; }
+.ns label { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: #b7a48c; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; }
+.ns label.grow { flex: 1 1 140px; }
+.ns label.inline, .ns .sk, .ns .save, .ns .tick, .ns label:has(input[type="checkbox"]) { flex-direction: row; align-items: center; text-transform: none; letter-spacing: 0; font-size: 13px; color: #e8dcc8; }
+.ns input[type="text"], .ns textarea, .ns select { color: #f3ead8; background: #2a231c; border: 1px solid #5c4a38; border-radius: 4px; font: inherit; font-size: 15px; text-transform: none; letter-spacing: 0; padding: 7px 8px; min-height: 38px; max-width: 100%; }
+.ns textarea { width: 100%; resize: vertical; }
+.ns input.wide, .ns textarea.wide { width: 100%; }
+.ns input.box { text-align: center; }
+.ns input.xs { width: 64px; } .ns input.sm { width: 96px; } .ns input.md { width: 160px; }
+.ns input.ns-calc { background: #3a2e1c; border-color: #e0a045; color: #f0d090; font-weight: 700; }
+.ns input.circle { width: 48px; height: 48px; border-radius: 50%; text-align: center; font-weight: 800; font-size: 16px; border: 2px solid #e0a045; background: #1a140f; padding: 0; }
+.ns .roll-btn { background: #3a2418; color: #f0c48a; border: 1px solid #a86830; border-radius: 4px; padding: 7px 10px; min-height: 38px; cursor: pointer; font: inherit; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.ns .roll-btn:hover { background: #5a3824; }
+.ns-help-btn { background: transparent; color: #e0a045; border: 1px solid #6a5438; border-radius: 999px; padding: 5px 12px; min-height: 32px; cursor: pointer; font: inherit; font-size: 13px; text-transform: none; letter-spacing: 0; }
+.ns-help-btn:hover { background: #3a2e1c; }
+.ns-info { width: 22px; height: 22px; min-height: 22px; padding: 0; border-radius: 50%; border: 1px solid #e0a045; background: transparent; color: #e0a045; font: inherit; font-size: 13px; font-weight: 700; line-height: 20px; cursor: pointer; }
+.ns-info:hover { background: #3a2e1c; }
+.ns label.ns-line, .ns-inline { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 13px; color: #e8dcc8; }
+.ns-ab .ns-help-btn { margin: 10px 0 8px; }
+.ns-modal { border: 1px solid #e0a045; background: #1c1814; color: #e8dcc8; border-radius: 12px; padding: 16px 18px 18px; width: min(640px, calc(100vw - 28px)); max-height: min(78vh, 720px); overflow: auto; }
+.ns-modal::backdrop { background: rgba(8, 6, 4, .72); }
+.ns-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 12px; }
+.ns-modal-head strong { color: #f3ead8; font-size: 18px; letter-spacing: .03em; }
+.ns-modal p { margin: 0 0 8px; line-height: 1.45; }
+.ns-modal table { margin-top: 4px; }
+.ns .roll-btn.is-rec { background: #e07a3d; color: #1a100c; border-color: #f0d090; font-weight: 700; }
+.ns .roll-btn.is-bad { opacity: .45; text-decoration: line-through; }
+.ns-card { background: #221c16; border: 1px solid #4a3c30; border-radius: 8px; padding: 14px 16px; margin: 0 0 12px; }
+.ns .ns-card > * + * { margin-top: 18px; }
+.ns .ns-card > .sk + .sk { margin-top: 2px; }
+.ns h2 { margin: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #e0a045; }
+.ns h3 { margin: 0; font-size: 12px; color: #f0d090; }
+.ns-row > strong { display: inline-flex; align-items: center; min-height: 38px; }
+.ns-headrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 10px; }
+.ns-headrow h2, .ns-headrow h3 { margin: 0; }
+.ns-hint, .ns-scale, .ns [data-calc] { color: #b7a48c; font-size: 11px; text-transform: none; letter-spacing: 0; line-height: 1.4; }
+.ns-rules { margin: 0; padding-left: 16px; } .ns-rules li { margin: 0 0 3px; }
+.ns-main { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.ns-card, .ns-row, .ns-id, .ns-rolls, .ns-hp, .ns-stat, .ns label { min-width: 0; max-width: 100%; }
+.ns select { width: 100%; }
+.ns-vitals { order: 1; } .ns-gear { order: 2; } .ns-skills { order: 3; }
+.ns-ab { display: grid; grid-template-columns: 48px 1fr; gap: 4px 8px; align-items: center; margin: 0 0 8px; padding-bottom: 6px; border-bottom: 1px solid #3a3128; }
+.ns-ab strong { color: #f3ead8; font-size: 13px; letter-spacing: .06em; }
+.ns .sk { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; }
+.ns .sk:hover { background: #342b22; }
+.ns .sk:hover .roll-btn:not(.is-bad) { background: #e07a3d; color: #1a100c; border-color: #f0d090; }
+.ns-hp { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.ns-hp input { font-size: 22px; font-weight: 800; width: 88px; min-height: 44px; }
+.ns-stat { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.ns-w { border-top: 1px solid #3a3128; padding-top: 16px; margin-top: 18px; }
+.ns-w:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+.ns-w > .ns-row, .ns-w > .ns-rolls, .ns-w > label { margin-top: 12px; }
+.ns-w > :first-child { margin-top: 0; }
+.ns table { width: 100%; border-collapse: collapse; margin: 0 0 8px; max-width: 100%; }
+.ns td, .ns th { word-break: break-word; }
+.ns td, .ns th { border: 1px solid #4a3c30; padding: 3px 5px; text-align: left; vertical-align: top; font-size: 12px; }
+.ns th { color: #f0d090; font-weight: 700; background: #2a2118; }
+.ns-mini td { border: 0; padding: 6px 8px 6px 0; vertical-align: middle; }
+.ns .tick { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.ns .tick input { width: 16px; height: 16px; }
+.ns summary { cursor: pointer; color: #e0a045; font-weight: 700; }
+.ns:not(:has(.ns-mercury-toggle:checked)) .ns-opt-mercury { display: none; }
+@container nsheet (min-width: 720px) {
+  .ns-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ns-vitals { grid-column: 1 / -1; }
+}
+@container nsheet (min-width: 1040px) {
+  .ns-main { grid-template-columns: minmax(240px, 1.05fr) minmax(230px, .9fr) minmax(300px, 1.2fr); }
+  .ns-vitals { grid-column: auto; order: 2; }
+  .ns-skills { order: 1; }
+  .ns-gear { order: 3; }
+}
+
+  </style>
+</head>
+<body>
+
+<div class="ns">
+  <header>
+    <div class="ns-brand"><span class="ns-kicker">NEUROSHIMA</span><span class="ns-title">OSTATNIA ERA</span></div>
+    <div class="ns-stripe"></div>
+    <div class="ns-id">
+      <label class="grow">Imię <input data-field="name" type="text" class="wide" autocomplete="off"></label>
+      <label class="grow">Gracz <input data-field="player" type="text" class="wide" autocomplete="off"></label>
+      <label class="grow">Pochodzenie <input data-field="origin" type="text" class="wide" autocomplete="off"></label>
+    </div>
+    <div class="ns-id">
+      <label>Klasa
+        <select data-field="class_id">
+          <option value="">—</option>
+          <option value="brutal">Brutal (k10)</option>
+          <option value="ranger">Ranger (k10)</option>
+          <option value="twardziel">Twardziel (k10)</option>
+          <option value="cwaniak">Cwaniak (k8)</option>
+          <option value="lotr">Łotr (k8)</option>
+          <option value="spec">Spec (k8)</option>
+        </select>
+      </label>
+      <label>Poziom <input data-field="level" type="text" class="box xs" value="1" inputmode="numeric" autocomplete="off"></label>
+      <label>Premia z biegłości <input data-field="prof" type="text" class="box xs ns-calc" value="+2" autocomplete="off"></label>
+      <label>Kość <input data-field="hd_type" type="text" class="box xs ns-calc" autocomplete="off"></label>
+      <span class="ns-inline"><label class="inline"><input data-field="rules_mercury" class="ns-mercury-toggle" type="checkbox"> Rtęć: choroba i fobia</label><button type="button" class="ns-info" popovertarget="ns-m23" title="Rtęć">i</button><div id="ns-m23" class="ns-modal" popover><div class="ns-modal-head"><strong>Rtęć</strong><button type="button" class="ns-help-btn" popovertarget="ns-m23" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Zaznaczenie pokazuje chorobę i fobię. To wersja Rtęć z jazdy próbnej, trudniejsza. Bez zaznaczenia karta jest w wersji Chrom i tych sekcji nie ma.</p></div></div></span>
+      <span class="ns-inline"><label class="inline"><input data-field="calc_lock" type="checkbox"> nie przeliczaj</label><button type="button" class="ns-info" popovertarget="ns-m24" title="Nie przeliczaj">i</button><div id="ns-m24" class="ns-modal" popover><div class="ns-modal-head"><strong>Nie przeliczaj</strong><button type="button" class="ns-help-btn" popovertarget="ns-m24" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>W dolnym panelu karta sama wpisuje żółte pola: modyfikatory cech, premię z biegłości, klasę pancerza, punkty wytrzymałości, inicjatywę, pasywną percepcję i szybkość.</p><p>Ta kratka to zatrzymuje, żeby wpisać te liczby ręcznie. W widgecie karty skrypt szablonu i tak się nie uruchamia, więc żółte pola wpisujesz sam.</p></div></div></span>
+    </div>
+    <p class="ns-hint" data-calc="prof_note"></p>
+    <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m1" title="Modyfikatory z cech">Modyfikatory z cech</button><div id="ns-m1" class="ns-modal" popover><div class="ns-modal-head"><strong>Modyfikatory z cech</strong><button type="button" class="ns-help-btn" popovertarget="ns-m1" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><table><tr><th>Wartość cechy</th><th>Modyfikator</th></tr><tr><td>1</td><td>−5</td></tr><tr><td>2–3</td><td>−4</td></tr><tr><td>4–5</td><td>−3</td></tr><tr><td>6–7</td><td>−2</td></tr><tr><td>8–9</td><td>−1</td></tr><tr><td>10–11</td><td>0</td></tr><tr><td>12–13</td><td>+1</td></tr><tr><td>14–15</td><td>+2</td></tr><tr><td>16–17</td><td>+3</td></tr><tr><td>18–19</td><td>+4</td></tr><tr><td>20–21</td><td>+5</td></tr><tr><td>22–23</td><td>+6</td></tr></table><p>To ta sama skala co w tabeli jazdy próbnej. Żółte pola liczy dolny panel stołu. Na pulpicie widgetów skrypt karty nie działa — wpisujesz modyfikator sam, a kości biorą liczbę z pola.</p></div></div><button type="button" class="ns-help-btn" popovertarget="ns-m2" title="Jak rzucać">Jak rzucać</button><div id="ns-m2" class="ns-modal" popover><div class="ns-modal-head"><strong>Jak rzucać</strong><button type="button" class="ns-help-btn" popovertarget="ns-m2" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><ul class="ns-rules"><li>Test: k20 + modyfikator cechy + premia z biegłości, gdy kratka jest zaznaczona. Sukces od ST wzwyż. Atak: od KP celu wzwyż.</li><li>Ułatwienie: dwie k20, zostaje wyższa. Utrudnienie: niższa. Jedno ułatwienie znosi dowolną liczbę utrudnień i odwrotnie.</li><li>20 na ataku: trafienie bez względu na KP, kości obrażeń razy dwa (premie z cech bez zmian), plus jeden Poziom Zranienia. 1: chybienie, broń biała spada o jedną kość (k12 staje się k10, aż do k4), palna się zacina.</li><li>Pasywnie: 10 + cecha + biegłość. Ułatwienie +5, utrudnienie −5. Pomoc: test pomocnika co najmniej 10 daje ułatwienie wykonawcy.</li></ul></div></div> <button type="button" class="roll-btn" data-roll="d20" data-roll-label="Druga k20">druga k20</button></div>
+  </header>
+
+  <div class="ns-main">
+    <section class="ns-card ns-vitals">
+      <h2>Przy życiu</h2>
+      <div class="ns-stat">
+        <label>KP <input data-field="ac" type="text" class="circle ns-calc" inputmode="numeric" autocomplete="off"></label>
+        <label>Inicjatywa <input data-field="initiative" type="text" class="circle ns-calc" autocomplete="off">
+          <button type="button" class="roll-btn" data-roll="d20+@dex_mod" data-roll-label="Inicjatywa">rzuć</button>
+        </label>
+        <label>Percepcja pasywna <input data-field="passive_perception" type="text" class="circle ns-calc" autocomplete="off"></label>
+      </div>
+      <p class="ns-hint" data-calc="armor_note"></p>
+      <div class="ns-hp">
+        <label>PW <input data-field="hp_current" type="text" class="box ns-calc" inputmode="numeric" autocomplete="off"></label>
+        <label>maks. <input data-field="hp_max" type="text" class="box ns-calc" inputmode="numeric" autocomplete="off"></label>
+        <label>tymczasowe <input data-field="hp_temp" type="text" class="box sm" inputmode="numeric" autocomplete="off"></label>
+        <label>inne do maks. <input data-field="hp_bonus" type="text" class="box xs" value="0" inputmode="numeric" autocomplete="off"></label>
+      </div>
+      <p class="ns-hint" data-calc="hp_note"></p>
+      <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m3" title="Punkty wytrzymałości">Punkty wytrzymałości</button><div id="ns-m3" class="ns-modal" popover><div class="ns-modal-head"><strong>Punkty wytrzymałości</strong><button type="button" class="ns-help-btn" popovertarget="ns-m3" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Na 1. poziomie są 2 kości wytrzymałości, a maksimum PW to 16 + Kondycja (cwaniak, łotr, spec, kość k8) albo 20 + Kondycja (brutal, ranger, twardziel, kość k10). To sufit dwóch kości, plus Kondycja raz.</p><p>Każdy kolejny poziom dodaje 2 + Kondycja albo 3 + Kondycja. Nie rzuca się kością na awans. Wyczerpanie 4 i wyżej obcina maksimum do połowy, w dół.</p></div></div></div>
+      <div class="ns-row">
+        <label class="ns-line">Kości <input data-field="hd_current" type="text" class="box xs" value="2" autocomplete="off"> <span>/</span> <input data-field="hd_max" type="text" class="box xs" value="2" autocomplete="off"></label>
+        <button type="button" class="roll-btn" data-die="1d8" data-roll="1d8+@con_mod" data-roll-label="Kość wytrzymałości k8">k8 + Kon</button>
+        <button type="button" class="roll-btn" data-die="1d10" data-roll="1d10+@con_mod" data-roll-label="Kość wytrzymałości k10">k10 + Kon</button>
+        <button type="button" class="ns-help-btn" popovertarget="ns-m4" title="Odpoczynek">Odpoczynek</button><div id="ns-m4" class="ns-modal" popover><div class="ns-modal-head"><strong>Odpoczynek</strong><button type="button" class="ns-help-btn" popovertarget="ns-m4" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Krótki odpoczynek trwa 4 godziny: wydaj kości, do każdej dolicz Kondycję. Długi trwa 24 godziny i oddaje wszystkie PW oraz kości. Między długimi wchodzą najwyżej dwa krótkie.</p><p>Broszura podaje liczbę kości tylko na 1. poziomie (dwie). Wyżej wpisz ją sam.</p></div></div>
+      </div>
+      <div class="ns-row">
+        <label>Szybkość bazowa (m) <input data-field="speed_base" type="text" class="box xs" value="9" autocomplete="off"></label>
+        <label>aktualna <input data-field="speed" type="text" class="box md ns-calc" autocomplete="off"></label>
+      </div>
+      <p class="ns-hint" data-calc="speed_note"></p>
+      <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m5" title="Szybkość">Szybkość</button><div id="ns-m5" class="ns-modal" popover><div class="ns-modal-head"><strong>Szybkość</strong><button type="button" class="ns-help-btn" popovertarget="ns-m5" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Kratka na mapie to 1,5 m. W przykładach jazdy próbnej ludzie chodzą 9 m (6 kratek). Broszura nie podaje osobnej szybkości klas.</p><p>Trudny teren i czołganie: połowa. Wstanie z gleby kosztuje połowę ruchu.</p></div></div></div>
+
+      <h3>Pancerz</h3>
+      <div class="ns-row">
+        <label class="grow">Na sobie
+          <select data-field="armor_id">
+            <option value="">bez pancerza — 10 + cała Zrc</option>
+            <option value="tactical">kamizelka taktyczna — 12 + cała Zrc, 6 kg, 50 gb, 50%</option>
+            <option value="frag">kamizelka przeciwodłamkowa — 14 + cała Zrc, 10 kg, 100 gb, 40%</option>
+            <option value="junk_poor">kiepska zbroja śmieciowa — 13 + Zrc max +2, Sił 10+, 15 kg, skradanie utrudnione</option>
+            <option value="junk_good">dobra zbroja śmieciowa — 14 + Zrc max +2, Sił 13+, 30 kg, skradanie utrudnione</option>
+            <option value="junk_heavy">ciężka zbroja śmieciowa — 16 + Zrc max +0, Sił 15+, 40 kg, skradanie utrudnione</option>
+            <option value="junk_full">pełna zbroja śmieciowa — 17 + Zrc max +0, Sił 15+, 60 kg, skradanie utrudnione</option>
+            <option value="riot">pancerz szturmowy RIOT — 17 + Zrc max +2, Sił 13+, 30 kg, skradanie utrudnione</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-row">
+        <label class="inline"><input data-field="armor_helm" type="checkbox"> hełm kevlarowy +1 (3 kg, 15 gb)</label>
+        <label class="inline"><input data-field="armor_shield" type="checkbox"> tarcza balistyczna +2 (Sił 13+, 15 kg, 40 gb)</label>
+        <label>KP z zdolności <input data-field="ac_misc" type="text" class="box xs" value="0" autocomplete="off"></label>
+      </div>
+      <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m6" title="Klasa pancerza">Klasa pancerza</button><div id="ns-m6" class="ns-modal" popover><div class="ns-modal-head"><strong>Klasa pancerza</strong><button type="button" class="ns-help-btn" popovertarget="ns-m6" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>KP = baza pancerza (albo 10) + Zręczność do limitu pancerza + hełm + tarcza + zdolności. Ujemna Zręczność schodzi poniżej limitu. Dwie takie same premie do KP się nie łączą.</p><p>Bez biegłości w pancerzu: utrudnienie ataków, rzutów obronnych na Zręczność i Siłę, inicjatywy i Percepcji. Za mała Siła: połowa szybkości. Średni i ciężki pancerz: utrudnienie Skradania. Jeden pancerz, jeden hełm, jedna tarcza.</p></div></div></div>
+
+      <h3>Pancerz, rany, oddech</h3>
+      <table class="ns-mini">
+        <tr>
+          <td>Śmierć, próg</td>
+          <td><span class="ns-inline"><input data-field="death_dc" type="text" class="box xs" value="10" autocomplete="off">
+            <button type="button" class="roll-btn" data-roll="d20" data-roll-check="gte" data-roll-label="Obrona przed śmiercią">k20</button></span></td>
+          <td class="tick">sukces
+            <input data-field="ds_s1" type="checkbox"><input data-field="ds_s2" type="checkbox"><input data-field="ds_s3" type="checkbox">
+            porażka
+            <input data-field="ds_f1" type="checkbox"><input data-field="ds_f2" type="checkbox"><input data-field="ds_f3" type="checkbox">
+            <button type="button" class="roll-btn" data-roll="1d8" data-roll-label="Godziny do ocknięcia">1k8 h</button>
+          </td>
+        </tr>
+      </table>
+      <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m7" title="Śmierć">Śmierć</button><div id="ns-m7" class="ns-modal" popover><div class="ns-modal-head"><strong>Śmierć</strong><button type="button" class="ns-help-btn" popovertarget="ns-m7" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Przy 0 PW tracisz przytomność i dostajesz Poziom Zranienia. Na początku swojej tury rzuć k20 bez premii. 10+ to sukces, mniej to porażka.</p><p>Trzy sukcesy: stabilizacja, po 1k8 godzin budzisz się z 1 PW. Trzy porażki: śmierć. Wypadła 1: dwie porażki. Wypadło 20: od razu 1 PW.</p><p>Każde obrażenie przy 0 PW to porażka, krytyk to dwie. Atak wręcz w takiego leżącego ma ułatwienie i każde trafienie jest krytykiem.</p></div></div></div>
+      <div class="ns-row">
+        <label>Poziom zranienia
+          <select data-field="wound">
+            <option value="">brak</option>
+            <option value="light">lekki — szybkość połowa</option>
+            <option value="mid">znaczny — też brak akcji dodatkowej</option>
+            <option value="heavy">poważny — też brak reakcji</option>
+            <option value="crit">krytyczny — też 1 poziom wyczerpania</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m8" title="Zranienia">Zranienia</button><div id="ns-m8" class="ns-modal" popover><div class="ns-modal-head"><strong>Zranienia</strong><button type="button" class="ns-help-btn" popovertarget="ns-m8" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Poziomy się kumulują. Kolejny po krytycznym zaczyna umieranie. Lekkie zranienie i 2. poziom wyczerpania naraz ścinają szybkość do 25%, w dół.</p><p>Zdejmowanie: po 3 dniach rzut obronny na Kondycję ST 10 albo po dniu opieki / trzech użyciach torby test Medycyny ST 10. Sukces zdejmuje jeden poziom.</p></div></div></div>
+      <div class="tick">Wyczerpanie
+        <label class="inline" title="utrudnienie testów cech"><input data-field="exhaustion_1" type="checkbox"> 1</label>
+        <label class="inline" title="szybkość połowa"><input data-field="exhaustion_2" type="checkbox"> 2</label>
+        <label class="inline" title="utrudnienie ataków i rzutów obronnych"><input data-field="exhaustion_3" type="checkbox"> 3</label>
+        <label class="inline" title="maksimum PW połowa"><input data-field="exhaustion_4" type="checkbox"> 4</label>
+        <label class="inline" title="szybkość 0"><input data-field="exhaustion_5" type="checkbox"> 5</label>
+        <label class="inline" title="śmierć"><input data-field="exhaustion_6" type="checkbox"> 6</label>
+      </div>
+      <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m9" title="Wyczerpanie">Wyczerpanie</button><div id="ns-m9" class="ns-modal" popover><div class="ns-modal-head"><strong>Wyczerpanie</strong><button type="button" class="ns-help-btn" popovertarget="ns-m9" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><table><tr><th>Poziom</th><th>Efekt, razem z niższymi</th></tr><tr><td>1</td><td>utrudnienie testów cech</td></tr><tr><td>2</td><td>szybkość o połowę</td></tr><tr><td>3</td><td>utrudnienie ataków i rzutów obronnych</td></tr><tr><td>4</td><td>maksimum PW o połowę, w dół</td></tr><tr><td>5</td><td>szybkość 0</td></tr><tr><td>6</td><td>śmierć</td></tr></table><p>Długi odpoczynek zjada jeden poziom, jeśli postać jadła i piła. Kliknięcie poziomu zaznacza też niższe.</p></div></div></div>
+      <label>Stany widoczne dla drużyny <textarea data-field="conditions" class="wide" rows="2" placeholder="powalony, oślepiony, strach…"></textarea></label>
+    </section>
+
+    <section class="ns-card ns-gear">
+      <div class="ns-headrow"><h2>Broń</h2><button type="button" class="ns-help-btn" popovertarget="ns-m10" title="Atak i obrażenia">Atak i obrażenia</button><div id="ns-m10" class="ns-modal" popover><div class="ns-modal-head"><strong>Atak i obrażenia</strong><button type="button" class="ns-help-btn" popovertarget="ns-m10" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Wręcz: k20 + Siła + biegłość w broni. Dystans i broń palna: + Zręczność. Finezyjna: Siła albo Zręczność, do ataku i do obrażeń. Rzut: cecha z opisu (toporek i oszczep Siła, nóż Zręczność).</p><p>Bez broni: zawsze biegłość, obrażenia to 1 + Siła, bez kości. Krytyk tej jedynki nie podwaja, Poziom Zranienia i tak dochodzi.</p><p>Odrzut: modyfikator Siły musi sięgnąć liczby przy broni, inaczej nie dodajesz Zręczności ani do ataku, ani do obrażeń. Podparcie obniża odrzut o 1. Pistolet albo rewolwer trzymany oburącz zeruje odrzut. Zasięg daleki oraz wróg w 1,5 m przy strzale: utrudnienie. Broń wyborowa: utrudnienie do 4,5 m.</p></div></div><button type="button" class="ns-help-btn" popovertarget="ns-m11" title="Serie">Serie</button><div id="ns-m11" class="ns-modal" popover><div class="ns-modal-head"><strong>Serie</strong><button type="button" class="ns-help-btn" popovertarget="ns-m11" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Krótka seria: raz na turę, jeden atak z utrudnieniem, obrażenia to trzy kości amunicji i zero premii z cechy.</p><p>Długa seria: raz na akcję, opróżnia magazynek (minimum 15 naboi). Obszar: stożek 90° na 4,5 m, stożek 45° na 9 m albo pas 1,5×18 m. Obrażenia: 15 naboi = 3 kości amunicji, 20 = 4, 25 = 5, 30 = 6, bez premii z cechy.</p><p>Cele robią rzut obronny na Zręczność o ST 8 + premia biegłości w tej broni (0, gdy brak biegłości). Leżący mają ułatwienie. Sukces = połowa obrażeń, w dół. Dolny panel sam wpisuje kości serii. Na widgecie wpisz je w pole.</p></div></div></div>
+      <div class="ns-row">
+        <strong style="color:#f3ead8">Bez broni</strong>
+        <button type="button" class="roll-btn" data-roll="d20+@str_mod+@prof" data-roll-label="Atak bez broni">atak</button>
+        <label>obrażenia <input data-field="unarmed_dmg" type="text" class="box sm ns-calc" autocomplete="off"></label>
+      </div>
+      <table class="ns-mini">
+        <tr>
+          <td>Odblokuj zacięcie, ST</td>
+          <td><span class="ns-inline"><input data-field="jam_dc" type="text" class="box xs" value="10" autocomplete="off">
+            <button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@sk_tec_prof" data-roll-check="gte" data-roll-label="Odblokowanie broni">Technika</button></span></td>
+        </tr>
+      </table>
+      <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m12" title="Zacięcie">Zacięcie</button><div id="ns-m12" class="ns-modal" popover><div class="ns-modal-head"><strong>Zacięcie</strong><button type="button" class="ns-help-btn" popovertarget="ns-m12" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>W walce odblokowanie kosztuje akcję i test Inteligencji (Technika) ST 10. Po walce: minuta i ten sam test z ułatwieniem. Wyszczerbioną broń białą naprawiają narzędzia kowalskie albo rusznikarz.</p></div></div></div>
+      <article class="ns-w" data-i="1">
+      <div class="ns-row">
+        <label class="grow">Broń 1
+          <select data-field="w1_cat">
+            <option value="">własna — wpisz kości obok</option>
+            <option value="knife" data-set="w1_name=Nóż bojowy|w1_mode=finesse|w1_dice=1d6|w1_range=1,5 m|w1_props=jednoręczna, finezyjna, kłute lub cięte|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Nóż bojowy — 1d6, finezyjna</option>
+            <option value="bat" data-set="w1_name=Bejsbol|w1_mode=melee|w1_dice=1d8|w1_range=1,5 m|w1_props=oburęczna, powalenie, obuchowe|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Bejsbol — 1d8, oburęczna, powalenie</option>
+            <option value="katana" data-set="w1_name=Katana|w1_mode=finesse|w1_dice=1d8|w1_range=1,5 m|w1_props=jednoręczna/oburęczna (oburącz 1d10), finezyjna, cięte|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Katana — 1d8 (1d10 oburącz), finezyjna</option>
+            <option value="bardiche" data-set="w1_name=Berdysz|w1_mode=melee|w1_dice=2d6|w1_range=3 m|w1_props=oburęczna, zasięgowa, powalenie, cięte|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Berdysz — 2d6, zasięg 3 m, powalenie</option>
+            <option value="spear" data-set="w1_name=Włócznia|w1_mode=melee|w1_dice=1d6|w1_range=1,5 m|w1_props=jednoręczna/oburęczna (oburącz 1d8), rzucana 6/18 m (4/12) Sił, kłute|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Włócznia — 1d6 (1d8 oburącz), rzut 6/18 m Sił</option>
+            <option value="tknife" data-set="w1_name=Nóż do rzucania|w1_mode=thrown_dex|w1_dice=1d4|w1_range=4,5/9 m (3/6)|w1_props=jednoręczna, finezyjna, rzucana, kłute|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Nóż do rzucania — 1d4, 4,5/9 m, Zrc</option>
+            <option value="handaxe" data-set="w1_name=Toporek|w1_mode=thrown_str|w1_dice=1d6|w1_range=6/18 m (4/12)|w1_props=jednoręczna, rzucana, cięte|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Toporek — 1d6, rzut 6/18 m Sił</option>
+            <option value="javelin" data-set="w1_name=Oszczep|w1_mode=thrown_str|w1_dice=1d6|w1_range=12/24 m (8/16)|w1_props=jednoręczna, rzucana, kłute|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Oszczep — 1d6, rzut 12/24 m Sił</option>
+            <option value="improv" data-set="w1_name=Broń improwizowana|w1_mode=melee|w1_dice=1d4|w1_range=1,5 m|w1_props=rodzaj i kość ustala MG, od 1d4 do 1d8|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Improwizowana — 1d4 (MG: do 1d8)</option>
+            <option value="longbow" data-set="w1_name=Łuk długi|w1_mode=ranged|w1_dice=1d8|w1_range=21/126 m (14/84)|w1_props=oburęczna, strzały, kłute|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Łuk długi — 1d8, 21/126 m</option>
+            <option value="compbow" data-set="w1_name=Łuk bloczkowy|w1_mode=ranged|w1_dice=1d10|w1_range=21/126 m (14/84)|w1_props=oburęczna, przeładowanie, strzały, kłute|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Łuk bloczkowy — 1d10, 21/126 m, przeładowanie</option>
+            <option value="xbow" data-set="w1_name=Kusza bloczkowa|w1_mode=ranged|w1_dice=1d10|w1_range=21/168 m (14/112)|w1_props=oburęczna, przeładowanie, szyna montażowa, bełty, kłute|w1_recoil=|w1_adie=|w1_magmax=|w1_magcur=|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Kusza bloczkowa — 1d10, 21/168 m, przeładowanie</option>
+            <option value="magnum" data-set="w1_name=Magnum .44|w1_mode=gun|w1_dice=1d10|w1_range=15/60 m (10/40)|w1_props=bębenek 6, jednoręczna, odrzut 1, powalenie, ogień pojedynczy, .44|w1_recoil=1|w1_adie=1d10|w1_magmax=6|w1_magcur=6|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Magnum .44 — 1d10, odrzut 1, bęben 6, 15/60 m</option>
+            <option value="deagle" data-set="w1_name=Desert Eagle|w1_mode=gun|w1_dice=1d10|w1_range=18/72 m (12/48)|w1_props=magazynek 8, jednoręczna, odrzut 1, powalenie, ogień pojedynczy, .44|w1_recoil=1|w1_adie=1d10|w1_magmax=8|w1_magcur=8|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Desert Eagle — 1d10, odrzut 1, mag 8, 18/72 m</option>
+            <option value="colt" data-set="w1_name=Colt Peacemaker|w1_mode=gun|w1_dice=1d6|w1_range=15/45 m (10/30)|w1_props=bębenek 6, jednoręczna, ogień pojedynczy, .45 ACP|w1_recoil=|w1_adie=1d6|w1_magmax=6|w1_magcur=6|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Colt Peacemaker — 1d6, bęben 6, 15/45 m</option>
+            <option value="p38" data-set="w1_name=Trzydziestka ósemka|w1_mode=gun|w1_dice=1d4|w1_range=15/45 m (10/30)|w1_props=bębenek 6, jednoręczna, ogień pojedynczy, .38|w1_recoil=|w1_adie=1d4|w1_magmax=6|w1_magcur=6|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Trzydziestka ósemka — 1d4, bęben 6, 15/45 m</option>
+            <option value="beretta" data-set="w1_name=Beretta 93R|w1_mode=gun|w1_dice=1d8|w1_range=21/93 m (14/62)|w1_props=magazynek 15, jednoręczna, odrzut 0, ogień pojedynczy i krótka seria, 9 mm|w1_recoil=0|w1_adie=1d8|w1_magmax=15|w1_magcur=15|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Beretta 93R — 1d8, odrzut 0, mag 15, P/KS</option>
+            <option value="uzi" data-set="w1_name=UZI|w1_mode=gun|w1_dice=1d8|w1_range=18/108 m (12/72)|w1_props=magazynek 32, jednoręczna, odrzut 2, ogień pojedynczy i długa seria, 9 mm|w1_recoil=2|w1_adie=1d8|w1_magmax=32|w1_magcur=32|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">UZI — 1d8, odrzut 2, mag 32, P/DS</option>
+            <option value="ump" data-set="w1_name=H&amp;K UMP|w1_mode=gun|w1_dice=1d6|w1_range=21/126 m (12/84)|w1_props=magazynek 30, oburęczna, ogień pojedynczy, krótka i długa seria, .45 ACP. Tabela nie podaje odrzutu.|w1_recoil=|w1_adie=1d6|w1_magmax=30|w1_magcur=30|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">H&amp;K UMP — 1d6, mag 30, P/KS/DS, bez odrzutu w tabeli</option>
+            <option value="obrzyn" data-set="w1_name=Obrzyn|w1_mode=gun|w1_dice=3d4|w1_range=9/27 m (6/18)|w1_props=magazynek 2, jednoręczna, odrzut 2, dublet, powalenie, ogień pojedynczy, śrut|w1_recoil=2|w1_adie=|w1_magmax=2|w1_magcur=2|w1_dublet=6d4|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Obrzyn — 3d4, dublet 6d4, odrzut 2, 2 nb</option>
+            <option value="db" data-set="w1_name=Dwururka|w1_mode=gun|w1_dice=4d4|w1_range=9/27 m (6/18)|w1_props=magazynek 2, oburęczna, odrzut 1, dublet, powalenie, ogień pojedynczy, śrut|w1_recoil=1|w1_adie=|w1_magmax=2|w1_magcur=2|w1_dublet=8d4|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Dwururka — 4d4, dublet 8d4, odrzut 1, 2 nb</option>
+            <option value="win" data-set="w1_name=Winchester|w1_mode=gun|w1_dice=1d12|w1_range=21/189 m (14/126)|w1_props=magazynek 15, oburęczna, odrzut 1, przeładowanie, powalenie, ogień pojedynczy, .44|w1_recoil=1|w1_adie=1d10|w1_magmax=15|w1_magcur=15|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Winchester — 1d12, odrzut 1, mag 15, .44</option>
+            <option value="spring" data-set="w1_name=Springfield|w1_mode=gun|w1_dice=2d8|w1_range=21/189 m (14/126)|w1_props=magazynek 5, oburęczna, odrzut 1, przeładowanie, ogień pojedynczy, 7,62 NATO|w1_recoil=1|w1_adie=2d6|w1_magmax=5|w1_magcur=5|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">Springfield — 2d8, odrzut 1, mag 5, 7,62 NATO</option>
+            <option value="ak" data-set="w1_name=AK|w1_mode=gun|w1_dice=2d6|w1_range=27/162 m (18/108)|w1_props=magazynek 30, oburęczna, odrzut 1, ogień pojedynczy i długa seria, 7,62 AK|w1_recoil=1|w1_adie=1d12|w1_magmax=30|w1_magcur=30|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">AK — 2d6, kość amunicji 1d12, odrzut 1, mag 30, DS</option>
+            <option value="m4" data-set="w1_name=M4A1|w1_mode=gun|w1_dice=2d6|w1_range=36/324 m (24/216)|w1_props=magazynek 30, oburęczna, odrzut 0, szyna montażowa, ogień pojedynczy, krótka i długa seria, 5,56 mm|w1_recoil=0|w1_adie=1d12|w1_magmax=30|w1_magcur=30|w1_dublet=|w1_dsdice=|w1_dsrounds=|w1_prof=false|w1_finesse_dex=false|w1_jam=false|w1_brace=false|w1_twohand=false">M4A1 — 2d6, kość amunicji 1d12, odrzut 0, mag 30, KS/DS</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-row">
+        <label class="grow">Nazwa <input data-field="w1_name" type="text" class="wide" autocomplete="off"></label>
+        <label>Tryb
+          <select data-field="w1_mode">
+            <option value="melee">wręcz, Siła</option>
+            <option value="finesse">finezyjna</option>
+            <option value="ranged">dystans, Zręczność</option>
+            <option value="thrown_str">rzut, Siła</option>
+            <option value="thrown_dex">rzut, Zręczność</option>
+            <option value="gun">broń palna</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-row">
+        <label><input data-field="w1_prof" type="checkbox"> biegłość</label>
+        <label><input data-field="w1_finesse_dex" type="checkbox"> finezyjna: Zrc</label>
+        <label><input data-field="w1_jam" type="checkbox"> zacięta / wyszczerbiona</label>
+      </div>
+      <div class="ns-row">
+        <label>Kości obrażeń <input data-field="w1_dice" type="text" class="box sm" placeholder="2d6" autocomplete="off"></label>
+        <label>Zasięg <input data-field="w1_range" type="text" class="box md" autocomplete="off"></label>
+        <label class="ns-line">W magazynku <input data-field="w1_magcur" type="text" class="box xs" autocomplete="off"> <span>/</span> <input data-field="w1_magmax" type="text" class="box xs" autocomplete="off"></label>
+      </div>
+      <div class="ns-row">
+        <label>Kość amunicji <input data-field="w1_adie" type="text" class="box sm" placeholder="1d12" autocomplete="off"></label>
+        <label>Dublet <input data-field="w1_dublet" type="text" class="box sm" placeholder="6d4" autocomplete="off"></label>
+        <label>Odrzut <input data-field="w1_recoil" type="text" class="box xs" placeholder="0" autocomplete="off"></label>
+        <label><input data-field="w1_brace" type="checkbox"> podparcie (−1)</label>
+        <label><input data-field="w1_twohand" type="checkbox"> pistolet oburącz</label>
+      </div>
+      <div class="ns-rolls">
+        <button type="button" class="roll-btn" data-ab="str" data-roll="d20+@str_mod+@prof?@w1_prof" data-roll-label="Atak Sił: @w1_name">atak Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="d20+@dex_mod+@prof?@w1_prof" data-roll-label="Atak Zrc: @w1_name">atak Zrc</button>
+        <button type="button" class="roll-btn" data-ab="none" data-roll="d20+@prof?@w1_prof" data-roll-label="Atak bez cechy: @w1_name">bez cechy</button>
+        <button type="button" class="roll-btn" data-ab="str" data-roll="@w1_dice+@str_mod" data-roll-label="Obrażenia Sił: @w1_name">ob Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="@w1_dice+@dex_mod" data-roll-label="Obrażenia Zrc: @w1_name">ob Zrc</button>
+        <button type="button" class="roll-btn" data-ab="str" data-roll="@w1_dice+@w1_dice+@str_mod" data-roll-label="Krytyk Sił: @w1_name">kryt Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="@w1_dice+@w1_dice+@dex_mod" data-roll-label="Krytyk Zrc: @w1_name">kryt Zrc</button>
+        <button type="button" class="roll-btn" data-roll="@w1_adie+@w1_adie+@w1_adie" data-roll-label="Krótka seria: @w1_name">KS ×3</button>
+        <button type="button" class="roll-btn" data-roll="@w1_dublet" data-roll-label="Dublet: @w1_name">dublet</button>
+      </div>
+      <div class="ns-row">
+        <label>Kości długiej serii <input data-field="w1_dsdice" type="text" class="box sm ns-calc" placeholder="3d12" autocomplete="off"></label>
+        <label>Naboi w serii
+          <select data-field="w1_dsrounds">
+            <option value="">—</option>
+            <option value="15">15 → 3 kości</option>
+            <option value="20">20 → 4</option>
+            <option value="25">25 → 5</option>
+            <option value="30">30 → 6</option>
+          </select>
+        </label>
+        <label>ST serii <input data-field="w1_dsdc" type="text" class="box xs ns-calc" placeholder="8+" autocomplete="off"></label>
+        <button type="button" class="roll-btn" data-roll="@w1_dsdice" data-roll-label="Długa seria: @w1_name">rzuć DS</button>
+      </div>
+      <label class="grow">Właściwości <input data-field="w1_props" type="text" class="wide" autocomplete="off"></label>
+    </article>
+<article class="ns-w" data-i="2">
+      <div class="ns-row">
+        <label class="grow">Broń 2
+          <select data-field="w2_cat">
+            <option value="">własna — wpisz kości obok</option>
+            <option value="knife" data-set="w2_name=Nóż bojowy|w2_mode=finesse|w2_dice=1d6|w2_range=1,5 m|w2_props=jednoręczna, finezyjna, kłute lub cięte|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Nóż bojowy — 1d6, finezyjna</option>
+            <option value="bat" data-set="w2_name=Bejsbol|w2_mode=melee|w2_dice=1d8|w2_range=1,5 m|w2_props=oburęczna, powalenie, obuchowe|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Bejsbol — 1d8, oburęczna, powalenie</option>
+            <option value="katana" data-set="w2_name=Katana|w2_mode=finesse|w2_dice=1d8|w2_range=1,5 m|w2_props=jednoręczna/oburęczna (oburącz 1d10), finezyjna, cięte|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Katana — 1d8 (1d10 oburącz), finezyjna</option>
+            <option value="bardiche" data-set="w2_name=Berdysz|w2_mode=melee|w2_dice=2d6|w2_range=3 m|w2_props=oburęczna, zasięgowa, powalenie, cięte|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Berdysz — 2d6, zasięg 3 m, powalenie</option>
+            <option value="spear" data-set="w2_name=Włócznia|w2_mode=melee|w2_dice=1d6|w2_range=1,5 m|w2_props=jednoręczna/oburęczna (oburącz 1d8), rzucana 6/18 m (4/12) Sił, kłute|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Włócznia — 1d6 (1d8 oburącz), rzut 6/18 m Sił</option>
+            <option value="tknife" data-set="w2_name=Nóż do rzucania|w2_mode=thrown_dex|w2_dice=1d4|w2_range=4,5/9 m (3/6)|w2_props=jednoręczna, finezyjna, rzucana, kłute|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Nóż do rzucania — 1d4, 4,5/9 m, Zrc</option>
+            <option value="handaxe" data-set="w2_name=Toporek|w2_mode=thrown_str|w2_dice=1d6|w2_range=6/18 m (4/12)|w2_props=jednoręczna, rzucana, cięte|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Toporek — 1d6, rzut 6/18 m Sił</option>
+            <option value="javelin" data-set="w2_name=Oszczep|w2_mode=thrown_str|w2_dice=1d6|w2_range=12/24 m (8/16)|w2_props=jednoręczna, rzucana, kłute|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Oszczep — 1d6, rzut 12/24 m Sił</option>
+            <option value="improv" data-set="w2_name=Broń improwizowana|w2_mode=melee|w2_dice=1d4|w2_range=1,5 m|w2_props=rodzaj i kość ustala MG, od 1d4 do 1d8|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Improwizowana — 1d4 (MG: do 1d8)</option>
+            <option value="longbow" data-set="w2_name=Łuk długi|w2_mode=ranged|w2_dice=1d8|w2_range=21/126 m (14/84)|w2_props=oburęczna, strzały, kłute|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Łuk długi — 1d8, 21/126 m</option>
+            <option value="compbow" data-set="w2_name=Łuk bloczkowy|w2_mode=ranged|w2_dice=1d10|w2_range=21/126 m (14/84)|w2_props=oburęczna, przeładowanie, strzały, kłute|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Łuk bloczkowy — 1d10, 21/126 m, przeładowanie</option>
+            <option value="xbow" data-set="w2_name=Kusza bloczkowa|w2_mode=ranged|w2_dice=1d10|w2_range=21/168 m (14/112)|w2_props=oburęczna, przeładowanie, szyna montażowa, bełty, kłute|w2_recoil=|w2_adie=|w2_magmax=|w2_magcur=|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Kusza bloczkowa — 1d10, 21/168 m, przeładowanie</option>
+            <option value="magnum" data-set="w2_name=Magnum .44|w2_mode=gun|w2_dice=1d10|w2_range=15/60 m (10/40)|w2_props=bębenek 6, jednoręczna, odrzut 1, powalenie, ogień pojedynczy, .44|w2_recoil=1|w2_adie=1d10|w2_magmax=6|w2_magcur=6|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Magnum .44 — 1d10, odrzut 1, bęben 6, 15/60 m</option>
+            <option value="deagle" data-set="w2_name=Desert Eagle|w2_mode=gun|w2_dice=1d10|w2_range=18/72 m (12/48)|w2_props=magazynek 8, jednoręczna, odrzut 1, powalenie, ogień pojedynczy, .44|w2_recoil=1|w2_adie=1d10|w2_magmax=8|w2_magcur=8|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Desert Eagle — 1d10, odrzut 1, mag 8, 18/72 m</option>
+            <option value="colt" data-set="w2_name=Colt Peacemaker|w2_mode=gun|w2_dice=1d6|w2_range=15/45 m (10/30)|w2_props=bębenek 6, jednoręczna, ogień pojedynczy, .45 ACP|w2_recoil=|w2_adie=1d6|w2_magmax=6|w2_magcur=6|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Colt Peacemaker — 1d6, bęben 6, 15/45 m</option>
+            <option value="p38" data-set="w2_name=Trzydziestka ósemka|w2_mode=gun|w2_dice=1d4|w2_range=15/45 m (10/30)|w2_props=bębenek 6, jednoręczna, ogień pojedynczy, .38|w2_recoil=|w2_adie=1d4|w2_magmax=6|w2_magcur=6|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Trzydziestka ósemka — 1d4, bęben 6, 15/45 m</option>
+            <option value="beretta" data-set="w2_name=Beretta 93R|w2_mode=gun|w2_dice=1d8|w2_range=21/93 m (14/62)|w2_props=magazynek 15, jednoręczna, odrzut 0, ogień pojedynczy i krótka seria, 9 mm|w2_recoil=0|w2_adie=1d8|w2_magmax=15|w2_magcur=15|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Beretta 93R — 1d8, odrzut 0, mag 15, P/KS</option>
+            <option value="uzi" data-set="w2_name=UZI|w2_mode=gun|w2_dice=1d8|w2_range=18/108 m (12/72)|w2_props=magazynek 32, jednoręczna, odrzut 2, ogień pojedynczy i długa seria, 9 mm|w2_recoil=2|w2_adie=1d8|w2_magmax=32|w2_magcur=32|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">UZI — 1d8, odrzut 2, mag 32, P/DS</option>
+            <option value="ump" data-set="w2_name=H&amp;K UMP|w2_mode=gun|w2_dice=1d6|w2_range=21/126 m (12/84)|w2_props=magazynek 30, oburęczna, ogień pojedynczy, krótka i długa seria, .45 ACP. Tabela nie podaje odrzutu.|w2_recoil=|w2_adie=1d6|w2_magmax=30|w2_magcur=30|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">H&amp;K UMP — 1d6, mag 30, P/KS/DS, bez odrzutu w tabeli</option>
+            <option value="obrzyn" data-set="w2_name=Obrzyn|w2_mode=gun|w2_dice=3d4|w2_range=9/27 m (6/18)|w2_props=magazynek 2, jednoręczna, odrzut 2, dublet, powalenie, ogień pojedynczy, śrut|w2_recoil=2|w2_adie=|w2_magmax=2|w2_magcur=2|w2_dublet=6d4|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Obrzyn — 3d4, dublet 6d4, odrzut 2, 2 nb</option>
+            <option value="db" data-set="w2_name=Dwururka|w2_mode=gun|w2_dice=4d4|w2_range=9/27 m (6/18)|w2_props=magazynek 2, oburęczna, odrzut 1, dublet, powalenie, ogień pojedynczy, śrut|w2_recoil=1|w2_adie=|w2_magmax=2|w2_magcur=2|w2_dublet=8d4|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Dwururka — 4d4, dublet 8d4, odrzut 1, 2 nb</option>
+            <option value="win" data-set="w2_name=Winchester|w2_mode=gun|w2_dice=1d12|w2_range=21/189 m (14/126)|w2_props=magazynek 15, oburęczna, odrzut 1, przeładowanie, powalenie, ogień pojedynczy, .44|w2_recoil=1|w2_adie=1d10|w2_magmax=15|w2_magcur=15|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Winchester — 1d12, odrzut 1, mag 15, .44</option>
+            <option value="spring" data-set="w2_name=Springfield|w2_mode=gun|w2_dice=2d8|w2_range=21/189 m (14/126)|w2_props=magazynek 5, oburęczna, odrzut 1, przeładowanie, ogień pojedynczy, 7,62 NATO|w2_recoil=1|w2_adie=2d6|w2_magmax=5|w2_magcur=5|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">Springfield — 2d8, odrzut 1, mag 5, 7,62 NATO</option>
+            <option value="ak" data-set="w2_name=AK|w2_mode=gun|w2_dice=2d6|w2_range=27/162 m (18/108)|w2_props=magazynek 30, oburęczna, odrzut 1, ogień pojedynczy i długa seria, 7,62 AK|w2_recoil=1|w2_adie=1d12|w2_magmax=30|w2_magcur=30|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">AK — 2d6, kość amunicji 1d12, odrzut 1, mag 30, DS</option>
+            <option value="m4" data-set="w2_name=M4A1|w2_mode=gun|w2_dice=2d6|w2_range=36/324 m (24/216)|w2_props=magazynek 30, oburęczna, odrzut 0, szyna montażowa, ogień pojedynczy, krótka i długa seria, 5,56 mm|w2_recoil=0|w2_adie=1d12|w2_magmax=30|w2_magcur=30|w2_dublet=|w2_dsdice=|w2_dsrounds=|w2_prof=false|w2_finesse_dex=false|w2_jam=false|w2_brace=false|w2_twohand=false">M4A1 — 2d6, kość amunicji 1d12, odrzut 0, mag 30, KS/DS</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-row">
+        <label class="grow">Nazwa <input data-field="w2_name" type="text" class="wide" autocomplete="off"></label>
+        <label>Tryb
+          <select data-field="w2_mode">
+            <option value="melee">wręcz, Siła</option>
+            <option value="finesse">finezyjna</option>
+            <option value="ranged">dystans, Zręczność</option>
+            <option value="thrown_str">rzut, Siła</option>
+            <option value="thrown_dex">rzut, Zręczność</option>
+            <option value="gun">broń palna</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-row">
+        <label><input data-field="w2_prof" type="checkbox"> biegłość</label>
+        <label><input data-field="w2_finesse_dex" type="checkbox"> finezyjna: Zrc</label>
+        <label><input data-field="w2_jam" type="checkbox"> zacięta / wyszczerbiona</label>
+      </div>
+      <div class="ns-row">
+        <label>Kości obrażeń <input data-field="w2_dice" type="text" class="box sm" placeholder="2d6" autocomplete="off"></label>
+        <label>Zasięg <input data-field="w2_range" type="text" class="box md" autocomplete="off"></label>
+        <label class="ns-line">W magazynku <input data-field="w2_magcur" type="text" class="box xs" autocomplete="off"> <span>/</span> <input data-field="w2_magmax" type="text" class="box xs" autocomplete="off"></label>
+      </div>
+      <div class="ns-row">
+        <label>Kość amunicji <input data-field="w2_adie" type="text" class="box sm" placeholder="1d12" autocomplete="off"></label>
+        <label>Dublet <input data-field="w2_dublet" type="text" class="box sm" placeholder="6d4" autocomplete="off"></label>
+        <label>Odrzut <input data-field="w2_recoil" type="text" class="box xs" placeholder="0" autocomplete="off"></label>
+        <label><input data-field="w2_brace" type="checkbox"> podparcie (−1)</label>
+        <label><input data-field="w2_twohand" type="checkbox"> pistolet oburącz</label>
+      </div>
+      <div class="ns-rolls">
+        <button type="button" class="roll-btn" data-ab="str" data-roll="d20+@str_mod+@prof?@w2_prof" data-roll-label="Atak Sił: @w2_name">atak Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="d20+@dex_mod+@prof?@w2_prof" data-roll-label="Atak Zrc: @w2_name">atak Zrc</button>
+        <button type="button" class="roll-btn" data-ab="none" data-roll="d20+@prof?@w2_prof" data-roll-label="Atak bez cechy: @w2_name">bez cechy</button>
+        <button type="button" class="roll-btn" data-ab="str" data-roll="@w2_dice+@str_mod" data-roll-label="Obrażenia Sił: @w2_name">ob Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="@w2_dice+@dex_mod" data-roll-label="Obrażenia Zrc: @w2_name">ob Zrc</button>
+        <button type="button" class="roll-btn" data-ab="str" data-roll="@w2_dice+@w2_dice+@str_mod" data-roll-label="Krytyk Sił: @w2_name">kryt Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="@w2_dice+@w2_dice+@dex_mod" data-roll-label="Krytyk Zrc: @w2_name">kryt Zrc</button>
+        <button type="button" class="roll-btn" data-roll="@w2_adie+@w2_adie+@w2_adie" data-roll-label="Krótka seria: @w2_name">KS ×3</button>
+        <button type="button" class="roll-btn" data-roll="@w2_dublet" data-roll-label="Dublet: @w2_name">dublet</button>
+      </div>
+      <div class="ns-row">
+        <label>Kości długiej serii <input data-field="w2_dsdice" type="text" class="box sm ns-calc" placeholder="3d12" autocomplete="off"></label>
+        <label>Naboi w serii
+          <select data-field="w2_dsrounds">
+            <option value="">—</option>
+            <option value="15">15 → 3 kości</option>
+            <option value="20">20 → 4</option>
+            <option value="25">25 → 5</option>
+            <option value="30">30 → 6</option>
+          </select>
+        </label>
+        <label>ST serii <input data-field="w2_dsdc" type="text" class="box xs ns-calc" placeholder="8+" autocomplete="off"></label>
+        <button type="button" class="roll-btn" data-roll="@w2_dsdice" data-roll-label="Długa seria: @w2_name">rzuć DS</button>
+      </div>
+      <label class="grow">Właściwości <input data-field="w2_props" type="text" class="wide" autocomplete="off"></label>
+    </article>
+<article class="ns-w" data-i="3">
+      <div class="ns-row">
+        <label class="grow">Broń 3
+          <select data-field="w3_cat">
+            <option value="">własna — wpisz kości obok</option>
+            <option value="knife" data-set="w3_name=Nóż bojowy|w3_mode=finesse|w3_dice=1d6|w3_range=1,5 m|w3_props=jednoręczna, finezyjna, kłute lub cięte|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Nóż bojowy — 1d6, finezyjna</option>
+            <option value="bat" data-set="w3_name=Bejsbol|w3_mode=melee|w3_dice=1d8|w3_range=1,5 m|w3_props=oburęczna, powalenie, obuchowe|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Bejsbol — 1d8, oburęczna, powalenie</option>
+            <option value="katana" data-set="w3_name=Katana|w3_mode=finesse|w3_dice=1d8|w3_range=1,5 m|w3_props=jednoręczna/oburęczna (oburącz 1d10), finezyjna, cięte|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Katana — 1d8 (1d10 oburącz), finezyjna</option>
+            <option value="bardiche" data-set="w3_name=Berdysz|w3_mode=melee|w3_dice=2d6|w3_range=3 m|w3_props=oburęczna, zasięgowa, powalenie, cięte|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Berdysz — 2d6, zasięg 3 m, powalenie</option>
+            <option value="spear" data-set="w3_name=Włócznia|w3_mode=melee|w3_dice=1d6|w3_range=1,5 m|w3_props=jednoręczna/oburęczna (oburącz 1d8), rzucana 6/18 m (4/12) Sił, kłute|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Włócznia — 1d6 (1d8 oburącz), rzut 6/18 m Sił</option>
+            <option value="tknife" data-set="w3_name=Nóż do rzucania|w3_mode=thrown_dex|w3_dice=1d4|w3_range=4,5/9 m (3/6)|w3_props=jednoręczna, finezyjna, rzucana, kłute|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Nóż do rzucania — 1d4, 4,5/9 m, Zrc</option>
+            <option value="handaxe" data-set="w3_name=Toporek|w3_mode=thrown_str|w3_dice=1d6|w3_range=6/18 m (4/12)|w3_props=jednoręczna, rzucana, cięte|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Toporek — 1d6, rzut 6/18 m Sił</option>
+            <option value="javelin" data-set="w3_name=Oszczep|w3_mode=thrown_str|w3_dice=1d6|w3_range=12/24 m (8/16)|w3_props=jednoręczna, rzucana, kłute|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Oszczep — 1d6, rzut 12/24 m Sił</option>
+            <option value="improv" data-set="w3_name=Broń improwizowana|w3_mode=melee|w3_dice=1d4|w3_range=1,5 m|w3_props=rodzaj i kość ustala MG, od 1d4 do 1d8|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Improwizowana — 1d4 (MG: do 1d8)</option>
+            <option value="longbow" data-set="w3_name=Łuk długi|w3_mode=ranged|w3_dice=1d8|w3_range=21/126 m (14/84)|w3_props=oburęczna, strzały, kłute|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Łuk długi — 1d8, 21/126 m</option>
+            <option value="compbow" data-set="w3_name=Łuk bloczkowy|w3_mode=ranged|w3_dice=1d10|w3_range=21/126 m (14/84)|w3_props=oburęczna, przeładowanie, strzały, kłute|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Łuk bloczkowy — 1d10, 21/126 m, przeładowanie</option>
+            <option value="xbow" data-set="w3_name=Kusza bloczkowa|w3_mode=ranged|w3_dice=1d10|w3_range=21/168 m (14/112)|w3_props=oburęczna, przeładowanie, szyna montażowa, bełty, kłute|w3_recoil=|w3_adie=|w3_magmax=|w3_magcur=|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Kusza bloczkowa — 1d10, 21/168 m, przeładowanie</option>
+            <option value="magnum" data-set="w3_name=Magnum .44|w3_mode=gun|w3_dice=1d10|w3_range=15/60 m (10/40)|w3_props=bębenek 6, jednoręczna, odrzut 1, powalenie, ogień pojedynczy, .44|w3_recoil=1|w3_adie=1d10|w3_magmax=6|w3_magcur=6|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Magnum .44 — 1d10, odrzut 1, bęben 6, 15/60 m</option>
+            <option value="deagle" data-set="w3_name=Desert Eagle|w3_mode=gun|w3_dice=1d10|w3_range=18/72 m (12/48)|w3_props=magazynek 8, jednoręczna, odrzut 1, powalenie, ogień pojedynczy, .44|w3_recoil=1|w3_adie=1d10|w3_magmax=8|w3_magcur=8|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Desert Eagle — 1d10, odrzut 1, mag 8, 18/72 m</option>
+            <option value="colt" data-set="w3_name=Colt Peacemaker|w3_mode=gun|w3_dice=1d6|w3_range=15/45 m (10/30)|w3_props=bębenek 6, jednoręczna, ogień pojedynczy, .45 ACP|w3_recoil=|w3_adie=1d6|w3_magmax=6|w3_magcur=6|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Colt Peacemaker — 1d6, bęben 6, 15/45 m</option>
+            <option value="p38" data-set="w3_name=Trzydziestka ósemka|w3_mode=gun|w3_dice=1d4|w3_range=15/45 m (10/30)|w3_props=bębenek 6, jednoręczna, ogień pojedynczy, .38|w3_recoil=|w3_adie=1d4|w3_magmax=6|w3_magcur=6|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Trzydziestka ósemka — 1d4, bęben 6, 15/45 m</option>
+            <option value="beretta" data-set="w3_name=Beretta 93R|w3_mode=gun|w3_dice=1d8|w3_range=21/93 m (14/62)|w3_props=magazynek 15, jednoręczna, odrzut 0, ogień pojedynczy i krótka seria, 9 mm|w3_recoil=0|w3_adie=1d8|w3_magmax=15|w3_magcur=15|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Beretta 93R — 1d8, odrzut 0, mag 15, P/KS</option>
+            <option value="uzi" data-set="w3_name=UZI|w3_mode=gun|w3_dice=1d8|w3_range=18/108 m (12/72)|w3_props=magazynek 32, jednoręczna, odrzut 2, ogień pojedynczy i długa seria, 9 mm|w3_recoil=2|w3_adie=1d8|w3_magmax=32|w3_magcur=32|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">UZI — 1d8, odrzut 2, mag 32, P/DS</option>
+            <option value="ump" data-set="w3_name=H&amp;K UMP|w3_mode=gun|w3_dice=1d6|w3_range=21/126 m (12/84)|w3_props=magazynek 30, oburęczna, ogień pojedynczy, krótka i długa seria, .45 ACP. Tabela nie podaje odrzutu.|w3_recoil=|w3_adie=1d6|w3_magmax=30|w3_magcur=30|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">H&amp;K UMP — 1d6, mag 30, P/KS/DS, bez odrzutu w tabeli</option>
+            <option value="obrzyn" data-set="w3_name=Obrzyn|w3_mode=gun|w3_dice=3d4|w3_range=9/27 m (6/18)|w3_props=magazynek 2, jednoręczna, odrzut 2, dublet, powalenie, ogień pojedynczy, śrut|w3_recoil=2|w3_adie=|w3_magmax=2|w3_magcur=2|w3_dublet=6d4|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Obrzyn — 3d4, dublet 6d4, odrzut 2, 2 nb</option>
+            <option value="db" data-set="w3_name=Dwururka|w3_mode=gun|w3_dice=4d4|w3_range=9/27 m (6/18)|w3_props=magazynek 2, oburęczna, odrzut 1, dublet, powalenie, ogień pojedynczy, śrut|w3_recoil=1|w3_adie=|w3_magmax=2|w3_magcur=2|w3_dublet=8d4|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Dwururka — 4d4, dublet 8d4, odrzut 1, 2 nb</option>
+            <option value="win" data-set="w3_name=Winchester|w3_mode=gun|w3_dice=1d12|w3_range=21/189 m (14/126)|w3_props=magazynek 15, oburęczna, odrzut 1, przeładowanie, powalenie, ogień pojedynczy, .44|w3_recoil=1|w3_adie=1d10|w3_magmax=15|w3_magcur=15|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Winchester — 1d12, odrzut 1, mag 15, .44</option>
+            <option value="spring" data-set="w3_name=Springfield|w3_mode=gun|w3_dice=2d8|w3_range=21/189 m (14/126)|w3_props=magazynek 5, oburęczna, odrzut 1, przeładowanie, ogień pojedynczy, 7,62 NATO|w3_recoil=1|w3_adie=2d6|w3_magmax=5|w3_magcur=5|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">Springfield — 2d8, odrzut 1, mag 5, 7,62 NATO</option>
+            <option value="ak" data-set="w3_name=AK|w3_mode=gun|w3_dice=2d6|w3_range=27/162 m (18/108)|w3_props=magazynek 30, oburęczna, odrzut 1, ogień pojedynczy i długa seria, 7,62 AK|w3_recoil=1|w3_adie=1d12|w3_magmax=30|w3_magcur=30|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">AK — 2d6, kość amunicji 1d12, odrzut 1, mag 30, DS</option>
+            <option value="m4" data-set="w3_name=M4A1|w3_mode=gun|w3_dice=2d6|w3_range=36/324 m (24/216)|w3_props=magazynek 30, oburęczna, odrzut 0, szyna montażowa, ogień pojedynczy, krótka i długa seria, 5,56 mm|w3_recoil=0|w3_adie=1d12|w3_magmax=30|w3_magcur=30|w3_dublet=|w3_dsdice=|w3_dsrounds=|w3_prof=false|w3_finesse_dex=false|w3_jam=false|w3_brace=false|w3_twohand=false">M4A1 — 2d6, kość amunicji 1d12, odrzut 0, mag 30, KS/DS</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-row">
+        <label class="grow">Nazwa <input data-field="w3_name" type="text" class="wide" autocomplete="off"></label>
+        <label>Tryb
+          <select data-field="w3_mode">
+            <option value="melee">wręcz, Siła</option>
+            <option value="finesse">finezyjna</option>
+            <option value="ranged">dystans, Zręczność</option>
+            <option value="thrown_str">rzut, Siła</option>
+            <option value="thrown_dex">rzut, Zręczność</option>
+            <option value="gun">broń palna</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-row">
+        <label><input data-field="w3_prof" type="checkbox"> biegłość</label>
+        <label><input data-field="w3_finesse_dex" type="checkbox"> finezyjna: Zrc</label>
+        <label><input data-field="w3_jam" type="checkbox"> zacięta / wyszczerbiona</label>
+      </div>
+      <div class="ns-row">
+        <label>Kości obrażeń <input data-field="w3_dice" type="text" class="box sm" placeholder="2d6" autocomplete="off"></label>
+        <label>Zasięg <input data-field="w3_range" type="text" class="box md" autocomplete="off"></label>
+        <label class="ns-line">W magazynku <input data-field="w3_magcur" type="text" class="box xs" autocomplete="off"> <span>/</span> <input data-field="w3_magmax" type="text" class="box xs" autocomplete="off"></label>
+      </div>
+      <div class="ns-row">
+        <label>Kość amunicji <input data-field="w3_adie" type="text" class="box sm" placeholder="1d12" autocomplete="off"></label>
+        <label>Dublet <input data-field="w3_dublet" type="text" class="box sm" placeholder="6d4" autocomplete="off"></label>
+        <label>Odrzut <input data-field="w3_recoil" type="text" class="box xs" placeholder="0" autocomplete="off"></label>
+        <label><input data-field="w3_brace" type="checkbox"> podparcie (−1)</label>
+        <label><input data-field="w3_twohand" type="checkbox"> pistolet oburącz</label>
+      </div>
+      <div class="ns-rolls">
+        <button type="button" class="roll-btn" data-ab="str" data-roll="d20+@str_mod+@prof?@w3_prof" data-roll-label="Atak Sił: @w3_name">atak Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="d20+@dex_mod+@prof?@w3_prof" data-roll-label="Atak Zrc: @w3_name">atak Zrc</button>
+        <button type="button" class="roll-btn" data-ab="none" data-roll="d20+@prof?@w3_prof" data-roll-label="Atak bez cechy: @w3_name">bez cechy</button>
+        <button type="button" class="roll-btn" data-ab="str" data-roll="@w3_dice+@str_mod" data-roll-label="Obrażenia Sił: @w3_name">ob Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="@w3_dice+@dex_mod" data-roll-label="Obrażenia Zrc: @w3_name">ob Zrc</button>
+        <button type="button" class="roll-btn" data-ab="str" data-roll="@w3_dice+@w3_dice+@str_mod" data-roll-label="Krytyk Sił: @w3_name">kryt Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="@w3_dice+@w3_dice+@dex_mod" data-roll-label="Krytyk Zrc: @w3_name">kryt Zrc</button>
+        <button type="button" class="roll-btn" data-roll="@w3_adie+@w3_adie+@w3_adie" data-roll-label="Krótka seria: @w3_name">KS ×3</button>
+        <button type="button" class="roll-btn" data-roll="@w3_dublet" data-roll-label="Dublet: @w3_name">dublet</button>
+      </div>
+      <div class="ns-row">
+        <label>Kości długiej serii <input data-field="w3_dsdice" type="text" class="box sm ns-calc" placeholder="3d12" autocomplete="off"></label>
+        <label>Naboi w serii
+          <select data-field="w3_dsrounds">
+            <option value="">—</option>
+            <option value="15">15 → 3 kości</option>
+            <option value="20">20 → 4</option>
+            <option value="25">25 → 5</option>
+            <option value="30">30 → 6</option>
+          </select>
+        </label>
+        <label>ST serii <input data-field="w3_dsdc" type="text" class="box xs ns-calc" placeholder="8+" autocomplete="off"></label>
+        <button type="button" class="roll-btn" data-roll="@w3_dsdice" data-roll-label="Długa seria: @w3_name">rzuć DS</button>
+      </div>
+      <label class="grow">Właściwości <input data-field="w3_props" type="text" class="wide" autocomplete="off"></label>
+    </article>
+<article class="ns-w" data-i="4">
+      <div class="ns-row">
+        <label class="grow">Broń 4
+          <select data-field="w4_cat">
+            <option value="">własna — wpisz kości obok</option>
+            <option value="knife" data-set="w4_name=Nóż bojowy|w4_mode=finesse|w4_dice=1d6|w4_range=1,5 m|w4_props=jednoręczna, finezyjna, kłute lub cięte|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Nóż bojowy — 1d6, finezyjna</option>
+            <option value="bat" data-set="w4_name=Bejsbol|w4_mode=melee|w4_dice=1d8|w4_range=1,5 m|w4_props=oburęczna, powalenie, obuchowe|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Bejsbol — 1d8, oburęczna, powalenie</option>
+            <option value="katana" data-set="w4_name=Katana|w4_mode=finesse|w4_dice=1d8|w4_range=1,5 m|w4_props=jednoręczna/oburęczna (oburącz 1d10), finezyjna, cięte|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Katana — 1d8 (1d10 oburącz), finezyjna</option>
+            <option value="bardiche" data-set="w4_name=Berdysz|w4_mode=melee|w4_dice=2d6|w4_range=3 m|w4_props=oburęczna, zasięgowa, powalenie, cięte|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Berdysz — 2d6, zasięg 3 m, powalenie</option>
+            <option value="spear" data-set="w4_name=Włócznia|w4_mode=melee|w4_dice=1d6|w4_range=1,5 m|w4_props=jednoręczna/oburęczna (oburącz 1d8), rzucana 6/18 m (4/12) Sił, kłute|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Włócznia — 1d6 (1d8 oburącz), rzut 6/18 m Sił</option>
+            <option value="tknife" data-set="w4_name=Nóż do rzucania|w4_mode=thrown_dex|w4_dice=1d4|w4_range=4,5/9 m (3/6)|w4_props=jednoręczna, finezyjna, rzucana, kłute|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Nóż do rzucania — 1d4, 4,5/9 m, Zrc</option>
+            <option value="handaxe" data-set="w4_name=Toporek|w4_mode=thrown_str|w4_dice=1d6|w4_range=6/18 m (4/12)|w4_props=jednoręczna, rzucana, cięte|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Toporek — 1d6, rzut 6/18 m Sił</option>
+            <option value="javelin" data-set="w4_name=Oszczep|w4_mode=thrown_str|w4_dice=1d6|w4_range=12/24 m (8/16)|w4_props=jednoręczna, rzucana, kłute|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Oszczep — 1d6, rzut 12/24 m Sił</option>
+            <option value="improv" data-set="w4_name=Broń improwizowana|w4_mode=melee|w4_dice=1d4|w4_range=1,5 m|w4_props=rodzaj i kość ustala MG, od 1d4 do 1d8|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Improwizowana — 1d4 (MG: do 1d8)</option>
+            <option value="longbow" data-set="w4_name=Łuk długi|w4_mode=ranged|w4_dice=1d8|w4_range=21/126 m (14/84)|w4_props=oburęczna, strzały, kłute|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Łuk długi — 1d8, 21/126 m</option>
+            <option value="compbow" data-set="w4_name=Łuk bloczkowy|w4_mode=ranged|w4_dice=1d10|w4_range=21/126 m (14/84)|w4_props=oburęczna, przeładowanie, strzały, kłute|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Łuk bloczkowy — 1d10, 21/126 m, przeładowanie</option>
+            <option value="xbow" data-set="w4_name=Kusza bloczkowa|w4_mode=ranged|w4_dice=1d10|w4_range=21/168 m (14/112)|w4_props=oburęczna, przeładowanie, szyna montażowa, bełty, kłute|w4_recoil=|w4_adie=|w4_magmax=|w4_magcur=|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Kusza bloczkowa — 1d10, 21/168 m, przeładowanie</option>
+            <option value="magnum" data-set="w4_name=Magnum .44|w4_mode=gun|w4_dice=1d10|w4_range=15/60 m (10/40)|w4_props=bębenek 6, jednoręczna, odrzut 1, powalenie, ogień pojedynczy, .44|w4_recoil=1|w4_adie=1d10|w4_magmax=6|w4_magcur=6|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Magnum .44 — 1d10, odrzut 1, bęben 6, 15/60 m</option>
+            <option value="deagle" data-set="w4_name=Desert Eagle|w4_mode=gun|w4_dice=1d10|w4_range=18/72 m (12/48)|w4_props=magazynek 8, jednoręczna, odrzut 1, powalenie, ogień pojedynczy, .44|w4_recoil=1|w4_adie=1d10|w4_magmax=8|w4_magcur=8|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Desert Eagle — 1d10, odrzut 1, mag 8, 18/72 m</option>
+            <option value="colt" data-set="w4_name=Colt Peacemaker|w4_mode=gun|w4_dice=1d6|w4_range=15/45 m (10/30)|w4_props=bębenek 6, jednoręczna, ogień pojedynczy, .45 ACP|w4_recoil=|w4_adie=1d6|w4_magmax=6|w4_magcur=6|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Colt Peacemaker — 1d6, bęben 6, 15/45 m</option>
+            <option value="p38" data-set="w4_name=Trzydziestka ósemka|w4_mode=gun|w4_dice=1d4|w4_range=15/45 m (10/30)|w4_props=bębenek 6, jednoręczna, ogień pojedynczy, .38|w4_recoil=|w4_adie=1d4|w4_magmax=6|w4_magcur=6|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Trzydziestka ósemka — 1d4, bęben 6, 15/45 m</option>
+            <option value="beretta" data-set="w4_name=Beretta 93R|w4_mode=gun|w4_dice=1d8|w4_range=21/93 m (14/62)|w4_props=magazynek 15, jednoręczna, odrzut 0, ogień pojedynczy i krótka seria, 9 mm|w4_recoil=0|w4_adie=1d8|w4_magmax=15|w4_magcur=15|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Beretta 93R — 1d8, odrzut 0, mag 15, P/KS</option>
+            <option value="uzi" data-set="w4_name=UZI|w4_mode=gun|w4_dice=1d8|w4_range=18/108 m (12/72)|w4_props=magazynek 32, jednoręczna, odrzut 2, ogień pojedynczy i długa seria, 9 mm|w4_recoil=2|w4_adie=1d8|w4_magmax=32|w4_magcur=32|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">UZI — 1d8, odrzut 2, mag 32, P/DS</option>
+            <option value="ump" data-set="w4_name=H&amp;K UMP|w4_mode=gun|w4_dice=1d6|w4_range=21/126 m (12/84)|w4_props=magazynek 30, oburęczna, ogień pojedynczy, krótka i długa seria, .45 ACP. Tabela nie podaje odrzutu.|w4_recoil=|w4_adie=1d6|w4_magmax=30|w4_magcur=30|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">H&amp;K UMP — 1d6, mag 30, P/KS/DS, bez odrzutu w tabeli</option>
+            <option value="obrzyn" data-set="w4_name=Obrzyn|w4_mode=gun|w4_dice=3d4|w4_range=9/27 m (6/18)|w4_props=magazynek 2, jednoręczna, odrzut 2, dublet, powalenie, ogień pojedynczy, śrut|w4_recoil=2|w4_adie=|w4_magmax=2|w4_magcur=2|w4_dublet=6d4|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Obrzyn — 3d4, dublet 6d4, odrzut 2, 2 nb</option>
+            <option value="db" data-set="w4_name=Dwururka|w4_mode=gun|w4_dice=4d4|w4_range=9/27 m (6/18)|w4_props=magazynek 2, oburęczna, odrzut 1, dublet, powalenie, ogień pojedynczy, śrut|w4_recoil=1|w4_adie=|w4_magmax=2|w4_magcur=2|w4_dublet=8d4|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Dwururka — 4d4, dublet 8d4, odrzut 1, 2 nb</option>
+            <option value="win" data-set="w4_name=Winchester|w4_mode=gun|w4_dice=1d12|w4_range=21/189 m (14/126)|w4_props=magazynek 15, oburęczna, odrzut 1, przeładowanie, powalenie, ogień pojedynczy, .44|w4_recoil=1|w4_adie=1d10|w4_magmax=15|w4_magcur=15|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Winchester — 1d12, odrzut 1, mag 15, .44</option>
+            <option value="spring" data-set="w4_name=Springfield|w4_mode=gun|w4_dice=2d8|w4_range=21/189 m (14/126)|w4_props=magazynek 5, oburęczna, odrzut 1, przeładowanie, ogień pojedynczy, 7,62 NATO|w4_recoil=1|w4_adie=2d6|w4_magmax=5|w4_magcur=5|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">Springfield — 2d8, odrzut 1, mag 5, 7,62 NATO</option>
+            <option value="ak" data-set="w4_name=AK|w4_mode=gun|w4_dice=2d6|w4_range=27/162 m (18/108)|w4_props=magazynek 30, oburęczna, odrzut 1, ogień pojedynczy i długa seria, 7,62 AK|w4_recoil=1|w4_adie=1d12|w4_magmax=30|w4_magcur=30|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">AK — 2d6, kość amunicji 1d12, odrzut 1, mag 30, DS</option>
+            <option value="m4" data-set="w4_name=M4A1|w4_mode=gun|w4_dice=2d6|w4_range=36/324 m (24/216)|w4_props=magazynek 30, oburęczna, odrzut 0, szyna montażowa, ogień pojedynczy, krótka i długa seria, 5,56 mm|w4_recoil=0|w4_adie=1d12|w4_magmax=30|w4_magcur=30|w4_dublet=|w4_dsdice=|w4_dsrounds=|w4_prof=false|w4_finesse_dex=false|w4_jam=false|w4_brace=false|w4_twohand=false">M4A1 — 2d6, kość amunicji 1d12, odrzut 0, mag 30, KS/DS</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-row">
+        <label class="grow">Nazwa <input data-field="w4_name" type="text" class="wide" autocomplete="off"></label>
+        <label>Tryb
+          <select data-field="w4_mode">
+            <option value="melee">wręcz, Siła</option>
+            <option value="finesse">finezyjna</option>
+            <option value="ranged">dystans, Zręczność</option>
+            <option value="thrown_str">rzut, Siła</option>
+            <option value="thrown_dex">rzut, Zręczność</option>
+            <option value="gun">broń palna</option>
+          </select>
+        </label>
+      </div>
+      <div class="ns-row">
+        <label><input data-field="w4_prof" type="checkbox"> biegłość</label>
+        <label><input data-field="w4_finesse_dex" type="checkbox"> finezyjna: Zrc</label>
+        <label><input data-field="w4_jam" type="checkbox"> zacięta / wyszczerbiona</label>
+      </div>
+      <div class="ns-row">
+        <label>Kości obrażeń <input data-field="w4_dice" type="text" class="box sm" placeholder="2d6" autocomplete="off"></label>
+        <label>Zasięg <input data-field="w4_range" type="text" class="box md" autocomplete="off"></label>
+        <label class="ns-line">W magazynku <input data-field="w4_magcur" type="text" class="box xs" autocomplete="off"> <span>/</span> <input data-field="w4_magmax" type="text" class="box xs" autocomplete="off"></label>
+      </div>
+      <div class="ns-row">
+        <label>Kość amunicji <input data-field="w4_adie" type="text" class="box sm" placeholder="1d12" autocomplete="off"></label>
+        <label>Dublet <input data-field="w4_dublet" type="text" class="box sm" placeholder="6d4" autocomplete="off"></label>
+        <label>Odrzut <input data-field="w4_recoil" type="text" class="box xs" placeholder="0" autocomplete="off"></label>
+        <label><input data-field="w4_brace" type="checkbox"> podparcie (−1)</label>
+        <label><input data-field="w4_twohand" type="checkbox"> pistolet oburącz</label>
+      </div>
+      <div class="ns-rolls">
+        <button type="button" class="roll-btn" data-ab="str" data-roll="d20+@str_mod+@prof?@w4_prof" data-roll-label="Atak Sił: @w4_name">atak Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="d20+@dex_mod+@prof?@w4_prof" data-roll-label="Atak Zrc: @w4_name">atak Zrc</button>
+        <button type="button" class="roll-btn" data-ab="none" data-roll="d20+@prof?@w4_prof" data-roll-label="Atak bez cechy: @w4_name">bez cechy</button>
+        <button type="button" class="roll-btn" data-ab="str" data-roll="@w4_dice+@str_mod" data-roll-label="Obrażenia Sił: @w4_name">ob Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="@w4_dice+@dex_mod" data-roll-label="Obrażenia Zrc: @w4_name">ob Zrc</button>
+        <button type="button" class="roll-btn" data-ab="str" data-roll="@w4_dice+@w4_dice+@str_mod" data-roll-label="Krytyk Sił: @w4_name">kryt Sił</button>
+        <button type="button" class="roll-btn" data-ab="dex" data-roll="@w4_dice+@w4_dice+@dex_mod" data-roll-label="Krytyk Zrc: @w4_name">kryt Zrc</button>
+        <button type="button" class="roll-btn" data-roll="@w4_adie+@w4_adie+@w4_adie" data-roll-label="Krótka seria: @w4_name">KS ×3</button>
+        <button type="button" class="roll-btn" data-roll="@w4_dublet" data-roll-label="Dublet: @w4_name">dublet</button>
+      </div>
+      <div class="ns-row">
+        <label>Kości długiej serii <input data-field="w4_dsdice" type="text" class="box sm ns-calc" placeholder="3d12" autocomplete="off"></label>
+        <label>Naboi w serii
+          <select data-field="w4_dsrounds">
+            <option value="">—</option>
+            <option value="15">15 → 3 kości</option>
+            <option value="20">20 → 4</option>
+            <option value="25">25 → 5</option>
+            <option value="30">30 → 6</option>
+          </select>
+        </label>
+        <label>ST serii <input data-field="w4_dsdc" type="text" class="box xs ns-calc" placeholder="8+" autocomplete="off"></label>
+        <button type="button" class="roll-btn" data-roll="@w4_dsdice" data-roll-label="Długa seria: @w4_name">rzuć DS</button>
+      </div>
+      <label class="grow">Właściwości <input data-field="w4_props" type="text" class="wide" autocomplete="off"></label>
+    </article>
+    </section>
+
+    <section class="ns-card ns-skills">
+      <div class="ns-headrow"><h2>Cechy, obrona, umiejętności</h2><button type="button" class="ns-help-btn" popovertarget="ns-m13" title="Biegłość">Biegłość</button><div id="ns-m13" class="ns-modal" popover><div class="ns-modal-head"><strong>Biegłość</strong><button type="button" class="ns-help-btn" popovertarget="ns-m13" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Biegłość dodaje się tylko przy zaznaczonej kratce. Premia z poziomu: 1–4 to +2, 5–8 to +3, 9–12 to +4. Tabela w jeździe próbnej na tym się kończy.</p></div></div></div>
+      <div class="ns-ab"><input data-field="str_score" type="text" class="circle" inputmode="numeric" autocomplete="off"><div><strong>Siła</strong><div class="ns-row"><input data-field="str_mod" type="text" class="box xs ns-calc" placeholder="mod" autocomplete="off"><button type="button" class="roll-btn" data-roll="d20+@str_mod" data-roll-label="Siła">test</button><label class="save"><input data-field="save_str_prof" type="checkbox"> obrona</label><button type="button" class="roll-btn" data-roll="d20+@str_mod+@prof?@save_str_prof" data-roll-label="Rzut obronny: Siła">Rzut obronny</button></div><button type="button" class="ns-help-btn" popovertarget="ns-m28" title="Siła">Opis</button><div id="ns-m28" class="ns-modal" popover><div class="ns-modal-head"><strong>Siła</strong><button type="button" class="ns-help-btn" popovertarget="ns-m28" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>krzepa, udźwig, odrzut broni, cios</p></div></div><div class="sk" title="wspinaczka, skok, pływanie, wyważanie, dźwiganie, zwarcie"><label class="inline"><input data-field="sk_ath_prof" type="checkbox"> Atletyka</label><button type="button" class="roll-btn" data-roll="d20+@str_mod+@prof?@sk_ath_prof" data-roll-label="Atletyka">🎲</button></div></div></div>
+<div class="ns-ab"><input data-field="dex_score" type="text" class="circle" inputmode="numeric" autocomplete="off"><div><strong>Zręczność</strong><div class="ns-row"><input data-field="dex_mod" type="text" class="box xs ns-calc" placeholder="mod" autocomplete="off"><button type="button" class="roll-btn" data-roll="d20+@dex_mod" data-roll-label="Zręczność">test</button><label class="save"><input data-field="save_dex_prof" type="checkbox"> obrona</label><button type="button" class="roll-btn" data-roll="d20+@dex_mod+@prof?@save_dex_prof" data-roll-label="Rzut obronny: Zręczność">Rzut obronny</button></div><button type="button" class="ns-help-btn" popovertarget="ns-m29" title="Zręczność">Opis</button><div id="ns-m29" class="ns-modal" popover><div class="ns-modal-head"><strong>Zręczność</strong><button type="button" class="ns-help-btn" popovertarget="ns-m29" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>KP, inicjatywa, broń dystansowa, unik</p></div></div><div class="sk" title="balans, śliska nawierzchnia, dach, salto"><label class="inline"><input data-field="sk_acr_prof" type="checkbox"> Akrobatyka</label><button type="button" class="roll-btn" data-roll="d20+@dex_mod+@prof?@sk_acr_prof" data-roll-label="Akrobatyka">🎲</button></div><div class="sk" title="ukrycie i przejście bokiem; średni i ciężki pancerz daje utrudnienie"><label class="inline"><input data-field="sk_ste_prof" type="checkbox"> Skradanie się</label><button type="button" class="roll-btn" data-roll="d20+@dex_mod+@prof?@sk_ste_prof" data-roll-label="Skradanie się">🎲</button></div><div class="sk" title="kieszeń, wytrych, pułapka, supeł, zamek"><label class="inline"><input data-field="sk_sle_prof" type="checkbox"> Zwinne dłonie</label><button type="button" class="roll-btn" data-roll="d20+@dex_mod+@prof?@sk_sle_prof" data-roll-label="Zwinne dłonie">🎲</button></div></div></div>
+<div class="ns-ab"><input data-field="con_score" type="text" class="circle" inputmode="numeric" autocomplete="off"><div><strong>Kondycja</strong><div class="ns-row"><input data-field="con_mod" type="text" class="box xs ns-calc" placeholder="mod" autocomplete="off"><button type="button" class="roll-btn" data-roll="d20+@con_mod" data-roll-label="Kondycja">test</button><label class="save"><input data-field="save_con_prof" type="checkbox"> obrona</label><button type="button" class="roll-btn" data-roll="d20+@con_mod+@prof?@save_con_prof" data-roll-label="Rzut obronny: Kondycja">Rzut obronny</button></div><button type="button" class="ns-help-btn" popovertarget="ns-m30" title="Kondycja">Opis</button><div id="ns-m30" class="ns-modal" popover><div class="ns-modal-head"><strong>Kondycja</strong><button type="button" class="ns-help-btn" popovertarget="ns-m30" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>bez umiejętności: choroby, trucizny, radiacja, głód, alkohol. Od niej zależą PW</p></div></div></div></div>
+<div class="ns-ab"><input data-field="int_score" type="text" class="circle" inputmode="numeric" autocomplete="off"><div><strong>Inteligencja</strong><div class="ns-row"><input data-field="int_mod" type="text" class="box xs ns-calc" placeholder="mod" autocomplete="off"><button type="button" class="roll-btn" data-roll="d20+@int_mod" data-roll-label="Inteligencja">test</button><label class="save"><input data-field="save_int_prof" type="checkbox"> obrona</label><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@save_int_prof" data-roll-label="Rzut obronny: Inteligencja">Rzut obronny</button></div><button type="button" class="ns-help-btn" popovertarget="ns-m31" title="Inteligencja">Opis</button><div id="ns-m31" class="ns-modal" popover><div class="ns-modal-head"><strong>Inteligencja</strong><button type="button" class="ns-help-btn" popovertarget="ns-m31" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>bez biegłości w danej wiedzy test jest z utrudnieniem</p></div></div><div class="sk" title="wojna, dawne Stany, frakcje, kulty"><label class="inline"><input data-field="sk_his_prof" type="checkbox"> Historia</label><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@sk_his_prof" data-roll-label="Historia">🎲</button></div><div class="sk" title="flora, fauna, pogoda"><label class="inline"><input data-field="sk_nat_prof" type="checkbox"> Przyroda</label><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@sk_nat_prof" data-roll-label="Przyroda">🎲</button></div><div class="sk" title="trop, schowek, mechanizm, złom"><label class="inline"><input data-field="sk_inv_prof" type="checkbox"> Śledztwo</label><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@sk_inv_prof" data-roll-label="Śledztwo">🎲</button></div><div class="sk" title="naprawa, hasło, elektronika, odblokowanie broni ST 10"><label class="inline"><input data-field="sk_tec_prof" type="checkbox"> Technika</label><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@sk_tec_prof" data-roll-label="Technika">🎲</button></div><div class="sk" title="tu, przy Inteligencji: stabilizacja w rozdziale leczenia jest opisana jako test Mądrości"><label class="inline"><input data-field="sk_med_prof" type="checkbox"> Medycyna</label><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@sk_med_prof" data-roll-label="Medycyna">🎲</button></div></div></div>
+<div class="ns-ab"><input data-field="wis_score" type="text" class="circle" inputmode="numeric" autocomplete="off"><div><strong>Mądrość</strong><div class="ns-row"><input data-field="wis_mod" type="text" class="box xs ns-calc" placeholder="mod" autocomplete="off"><button type="button" class="roll-btn" data-roll="d20+@wis_mod" data-roll-label="Mądrość">test</button><label class="save"><input data-field="save_wis_prof" type="checkbox"> obrona</label><button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@save_wis_prof" data-roll-label="Rzut obronny: Mądrość">Rzut obronny</button></div><button type="button" class="ns-help-btn" popovertarget="ns-m32" title="Mądrość">Opis</button><div id="ns-m32" class="ns-modal" popover><div class="ns-modal-head"><strong>Mądrość</strong><button type="button" class="ns-help-btn" popovertarget="ns-m32" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>czujność, wola, zmysły</p></div></div><div class="sk" title="kłamstwo, blef, zamiar"><label class="inline"><input data-field="sk_ins_prof" type="checkbox"> Intuicja</label><button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@sk_ins_prof" data-roll-label="Intuicja">🎲</button></div><div class="sk" title="zwierzę, wierzchowiec; biegłość podnosi KP wierzchowca, broszura nie podaje o ile"><label class="inline"><input data-field="sk_ani_prof" type="checkbox"> Tresura</label><button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@sk_ani_prof" data-roll-label="Tresura">🎲</button></div><div class="sk" title="zmysły i zasadzka; pasywna = 10 + Mdr + biegłość"><label class="inline"><input data-field="skill_perception_prof" type="checkbox"> Percepcja</label><button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@skill_perception_prof" data-roll-label="Percepcja">🎲</button></div><div class="sk" title="pościg, ostrzał, ryzykowny manewr"><label class="inline"><input data-field="sk_drv_prof" type="checkbox"> Prowadzenie pojazdów</label><button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@sk_drv_prof" data-roll-label="Prowadzenie pojazdów">🎲</button></div><div class="sk" title="trop, obóz, woda, omijanie radiacji"><label class="inline"><input data-field="sk_sur_prof" type="checkbox"> Przetrwanie</label><button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@sk_sur_prof" data-roll-label="Przetrwanie">🎲</button></div></div></div>
+<div class="ns-ab"><input data-field="cha_score" type="text" class="circle" inputmode="numeric" autocomplete="off"><div><strong>Charyzma</strong><div class="ns-row"><input data-field="cha_mod" type="text" class="box xs ns-calc" placeholder="mod" autocomplete="off"><button type="button" class="roll-btn" data-roll="d20+@cha_mod" data-roll-label="Charyzma">test</button><label class="save"><input data-field="save_cha_prof" type="checkbox"> obrona</label><button type="button" class="roll-btn" data-roll="d20+@cha_mod+@prof?@save_cha_prof" data-roll-label="Rzut obronny: Charyzma">Rzut obronny</button></div><button type="button" class="ns-help-btn" popovertarget="ns-m33" title="Charyzma">Opis</button><div id="ns-m33" class="ns-modal" popover><div class="ns-modal-head"><strong>Charyzma</strong><button type="button" class="ns-help-btn" popovertarget="ns-m33" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>słowo, respekt, kłamstwo</p></div></div><div class="sk" title="kłamstwo, kant, podszycie się"><label class="inline"><input data-field="sk_dec_prof" type="checkbox"> Oszustwo</label><button type="button" class="roll-btn" data-roll="d20+@cha_mod+@prof?@sk_dec_prof" data-roll-label="Oszustwo">🎲</button></div><div class="sk" title="ugoda, tłum, prośba"><label class="inline"><input data-field="sk_per_prof" type="checkbox"> Perswazja</label><button type="button" class="roll-btn" data-roll="d20+@cha_mod+@prof?@sk_per_prof" data-roll-label="Perswazja">🎲</button></div><div class="sk" title="scena, mylenie straży, gra na czas"><label class="inline"><input data-field="sk_prf_prof" type="checkbox"> Występy</label><button type="button" class="roll-btn" data-roll="d20+@cha_mod+@prof?@sk_prf_prof" data-roll-label="Występy">🎲</button></div><div class="sk" title="groźba, nacisk, tortura"><label class="inline"><input data-field="sk_itm_prof" type="checkbox"> Zastraszanie</label><button type="button" class="roll-btn" data-roll="d20+@cha_mod+@prof?@sk_itm_prof" data-roll-label="Zastraszanie">🎲</button></div></div></div>
+      <div class="ns-headrow"><h3>Narzędzia</h3><button type="button" class="ns-help-btn" popovertarget="ns-m14" title="Narzędzia">Narzędzia</button><div id="ns-m14" class="ns-modal" popover><div class="ns-modal-head"><strong>Narzędzia</strong><button type="button" class="ns-help-btn" popovertarget="ns-m14" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Biegłość dodaje premię do testu narzędziami. Bez biegłości, ale z narzędziami w ręku, test jest z utrudnieniem. Bez narzędzi skomplikowanej roboty nie ma. Cecha przy zestawie bywa do ustalenia z MG — przyciski dają tę z broszury.</p></div></div></div>
+      <div class="sk"><label class="inline"><input data-field="tool_elec_prof" type="checkbox"> Elektryk</label><span class="ns-inline"><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@tool_elec_prof" data-roll-label="Elektryk Int">Int</button><button type="button" class="roll-btn" data-roll="d20+@dex_mod+@prof?@tool_elec_prof" data-roll-label="Elektryk Zrc">Zrc</button></span></div>
+<div class="sk"><label class="inline"><input data-field="tool_smith_prof" type="checkbox"> Kowalskie</label><span class="ns-inline"><button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@tool_smith_prof" data-roll-label="Kowalskie Mdr">Mdr</button><button type="button" class="roll-btn" data-roll="d20+@str_mod+@prof?@tool_smith_prof" data-roll-label="Kowalskie Sił">Sił</button></span></div>
+<div class="sk"><label class="inline"><input data-field="tool_mech_prof" type="checkbox"> Mechanik</label><span class="ns-inline"><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@tool_mech_prof" data-roll-label="Mechanik Int">Int</button><button type="button" class="roll-btn" data-roll="d20+@dex_mod+@prof?@tool_mech_prof" data-roll-label="Mechanik Zrc">Zrc</button></span></div>
+<div class="sk"><label class="inline"><input data-field="tool_gun_prof" type="checkbox"> Rusznikarz</label><span class="ns-inline"><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@tool_gun_prof" data-roll-label="Rusznikarz Int">Int</button><button type="button" class="roll-btn" data-roll="d20+@dex_mod+@prof?@tool_gun_prof" data-roll-label="Rusznikarz Zrc">Zrc</button></span></div>
+<div class="sk"><label class="inline"><input data-field="tool_disg_prof" type="checkbox"> Charakteryzator</label><span class="ns-inline"><button type="button" class="roll-btn" data-roll="d20+@dex_mod+@prof?@tool_disg_prof" data-roll-label="Charakteryzator Zrc">Zrc</button></span></div>
+<div class="sk"><label class="inline"><input data-field="tool_cook_prof" type="checkbox"> Kucharz</label><span class="ns-inline"><button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@tool_cook_prof" data-roll-label="Kucharz Mdr">Mdr</button></span></div>
+<div class="sk"><label class="inline"><input data-field="tool_chem_prof" type="checkbox"> Chemik</label><span class="ns-inline"><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@tool_chem_prof" data-roll-label="Chemik Int">Int</button></span></div>
+<div class="sk"><label class="inline"><input data-field="tool_thief_prof" type="checkbox"> Złodziej</label><span class="ns-inline"><button type="button" class="roll-btn" data-roll="d20+@dex_mod+@prof?@tool_thief_prof" data-roll-label="Złodziej Zrc">Zrc</button></span></div>
+<div class="sk"><label class="inline"><input data-field="tool_medbag_prof" type="checkbox"> Torba lekarska</label><span class="ns-inline"><button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@tool_medbag_prof" data-roll-label="Torba lekarska Int">Int</button></span></div>
+      <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m15" title="Co dają zestawy">Co dają zestawy</button><div id="ns-m15" class="ns-modal" popover><div class="ns-modal-head"><strong>Co dają zestawy</strong><button type="button" class="ns-help-btn" popovertarget="ns-m15" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Charakteryzator, udany test ST 10: ułatwienie testów Charyzmy. Kucharz, godzina i test Mądrości ST 10: jedzący mają ułatwienie do najbliższego rzutu obronnego.</p><p>Chemik podczas długiego odpoczynku może zrobić trochę prochu, paliwa, bimbru albo ładunku, jeśli ma składniki i recepturę. Torba lekarska ma 5 użyć, uzupełnienie to 10 gb za użycie.</p></div></div></div>
+    </section>
+  </div>
+
+  <section class="ns-card">
+    <h2>Leczenie, granaty, gambel</h2>
+    <div class="ns-row">
+      <label>Gamble <input data-field="gb" type="text" class="box sm" inputmode="numeric" autocomplete="off"></label>
+      <label class="grow">Pojazd <input data-field="vehicle" type="text" class="wide" autocomplete="off"></label>
+    </div>
+    <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m16" title="Gamble">Gamble</button><div id="ns-m16" class="ns-modal" popover><div class="ns-modal-head"><strong>Gamble</strong><button type="button" class="ns-help-btn" popovertarget="ns-m16" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Gamble to handel wymienny, nie moneta. W przykładzie z broszury fajka jest warta 1 gb, a nabój 9 mm 3 gb. Dostępność ekwipunku: rzuć k100, wynik musi sięgnąć procentu z tabeli.</p></div></div></div>
+    <table class="ns-mini">
+      <tr>
+        <td>Dostępność od</td>
+        <td><span class="ns-inline"><input data-field="avail_pct" type="text" class="box xs" placeholder="%" autocomplete="off">
+          <button type="button" class="roll-btn" data-roll="d100" data-roll-check="gte" data-roll-label="Dostępność">k100</button></span></td>
+        <td><span class="ns-inline">Painkiller: 1 PW, −1 do Mądrości za tabletkę. <button type="button" class="ns-info" popovertarget="ns-m25" title="Środki na ból">i</button><div id="ns-m25" class="ns-modal" popover><div class="ns-modal-head"><strong>Środki na ból</strong><button type="button" class="ns-help-btn" popovertarget="ns-m25" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Painkiller przywraca 1 PW za tabletkę i daje −1 do testów Mądrości za każdą. Gdy kara przekroczy wartość Mądrości, postać traci przytomność. Nie budzi nieprzytomnego. Mija po krótkim odpoczynku.</p><p>Medpak przywraca 2k4+4 PW i daje −5 do testów Mądrości. Ta sama zasada omdlenia, też mija po krótkim odpoczynku.</p></div></div>
+          <button type="button" class="roll-btn" data-roll="2d4+4" data-roll-label="Medpak">medpak 2k4+4</button></span></td>
+      </tr>
+      <tr>
+        <td>Stabilizacja ST 10</td>
+        <td><span class="ns-inline"><input data-field="stab_dc" type="text" class="box xs" value="10" autocomplete="off">
+          <button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@sk_med_prof" data-roll-check="gte" data-roll-label="Stabilizacja Mądrość">Mdr</button></span></td>
+        <td><span class="ns-inline"><input data-field="stab_dc_int" type="text" class="box xs" value="10" autocomplete="off">
+          <button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@sk_med_prof" data-roll-check="gte" data-roll-label="Stabilizacja Inteligencja">Int</button>
+          <button type="button" class="ns-info" popovertarget="ns-m26" title="Dwa rzuty na stabilizację">i</button><div id="ns-m26" class="ns-modal" popover><div class="ns-modal-head"><strong>Dwa rzuty na stabilizację</strong><button type="button" class="ns-help-btn" popovertarget="ns-m26" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Rozdział umiejętności kładzie Medycynę pod Inteligencją. Zdanie o tamowaniu krwi prosi o test Mądrości (Medycyna). Są tu oba rzuty. Biegłość w Medycynie wchodzi do jednego albo drugiego, nie dwa razy.</p></div></div></span></td>
+      </tr>
+    </table>
+    <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m17" title="Torba lekarska">Torba lekarska</button><div id="ns-m17" class="ns-modal" popover><div class="ns-modal-head"><strong>Torba lekarska</strong><button type="button" class="ns-help-btn" popovertarget="ns-m17" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Gdy masz biegłość i wolne ręce, w 1,5 m od pacjenta: test Inteligencji (Medycyna). Bez biegłości torba tylko stabilizuje.</p><table><tr><th>Wynik testu</th><th>Przywrócone PW</th></tr><tr><td>5+</td><td>1k4</td></tr><tr><td>10+</td><td>1k4 + Inteligencja</td></tr><tr><td>15+</td><td>2k4 + Inteligencja</td></tr><tr><td>20+</td><td>3k4 + Inteligencja</td></tr><tr><td>25+</td><td>4k4 + Inteligencja</td></tr></table></div></div></div>
+    <div class="ns-rolls">
+      <button type="button" class="roll-btn" data-roll="d20+@int_mod+@prof?@tool_medbag_prof" data-roll-label="Torba lekarska">test torby</button>
+      <button type="button" class="roll-btn" data-roll="1d4" data-roll-label="Torba 5+">1k4</button>
+      <button type="button" class="roll-btn" data-roll="1d4+@int_mod" data-roll-label="Torba 10+">1k4+Int</button>
+      <button type="button" class="roll-btn" data-roll="2d4+@int_mod" data-roll-label="Torba 15+">2k4+Int</button>
+      <button type="button" class="roll-btn" data-roll="3d4+@int_mod" data-roll-label="Torba 20+">3k4+Int</button>
+      <button type="button" class="roll-btn" data-roll="4d4+@int_mod" data-roll-label="Torba 25+">4k4+Int</button>
+      <label>zostało użyć torby <input data-field="medbag_uses" type="text" class="box xs" value="5" autocomplete="off"></label>
+    </div>
+    <h3>Granaty</h3>
+    <div class="ns-row">
+      <label>Mołotow <input data-field="g_molotov" type="text" class="box xs" autocomplete="off"></label>
+      <button type="button" class="roll-btn" data-roll="1d4+1d6" data-roll-label="Mołotow">1k4+1k6</button>
+      <button type="button" class="roll-btn" data-roll="1d4" data-roll-label="Ogień Mołotowa">ogień 1k4</button>
+      <label>Flash <input data-field="g_flash" type="text" class="box xs" autocomplete="off"></label>
+      <label>Odłamkowy <input data-field="g_frag" type="text" class="box xs" autocomplete="off"></label>
+      <button type="button" class="roll-btn" data-roll="4d6" data-roll-label="Granat odłamkowy">4k6</button>
+    </div>
+    <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m18" title="Granaty">Granaty</button><div id="ns-m18" class="ns-modal" popover><div class="ns-modal-head"><strong>Granaty</strong><button type="button" class="ns-help-btn" popovertarget="ns-m18" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Mołotow: 10 gb, dostępność 80%, obszar 1,5×1,5 m albo jeden cel, zasięg 4,5/9 m. Rzut obronny na Zręczność ST 10, porażka to trafienie. Płonie 5 rund, na początku tury +1k4 ognia. Ugaszenie: akcja, test Siły albo Zręczności ST 10.</p><p>Flash: 60 gb, 30%, kwadrat 3×3 m, zasięg 18 m. Rzut obronny na Kondycję ST 15, porażka to ogłuszenie i oślepienie na minutę.</p><p>Odłamkowy: 70 gb, 30%, 4k6 cięte, kwadrat 6×6 m, zasięg w tabeli 8 m (12). Rzut obronny na Zręczność ST 10 połowi obrażenia.</p></div></div></div>
+    <table class="ns-mini">
+      <tr>
+        <td>Ugaszenie ST</td>
+        <td><span class="ns-inline"><input data-field="ext_dc" type="text" class="box xs" value="10" autocomplete="off">
+          <button type="button" class="roll-btn" data-roll="d20+@str_mod" data-roll-check="gte" data-roll-label="Ugaszenie Siłą">Sił</button></span></td>
+        <td><span class="ns-inline"><input data-field="ext_dc_dex" type="text" class="box xs" value="10" autocomplete="off">
+          <button type="button" class="roll-btn" data-roll="d20+@dex_mod" data-roll-check="gte" data-roll-label="Ugaszenie Zręcznością">Zrc</button></span></td>
+      </tr>
+    </table>
+    <h3>Amunicja przy pasie</h3>
+    <table>
+      <tr><th>Nabój</th><th>Kość</th><th>Cena</th><th>Dostępność</th><th>Sztuk</th></tr>
+      <tr><td>.38</td><td>1d4</td><td>2 gb</td><td>40%</td><td><input data-field="ammo1" type="text" class="box xs" autocomplete="off"></td></tr>
+<tr><td>.45 ACP</td><td>1d6</td><td>2 gb</td><td>40%</td><td><input data-field="ammo2" type="text" class="box xs" autocomplete="off"></td></tr>
+<tr><td>9 mm</td><td>1d8</td><td>3 gb</td><td>40%</td><td><input data-field="ammo3" type="text" class="box xs" autocomplete="off"></td></tr>
+<tr><td>.44 Magnum</td><td>1d10</td><td>3 gb</td><td>30%</td><td><input data-field="ammo4" type="text" class="box xs" autocomplete="off"></td></tr>
+<tr><td>5,56 mm</td><td>1d12</td><td>3 gb</td><td>40%</td><td><input data-field="ammo5" type="text" class="box xs" autocomplete="off"></td></tr>
+<tr><td>7,62 mm AK</td><td>1d12</td><td>2 gb</td><td>30%</td><td><input data-field="ammo6" type="text" class="box xs" autocomplete="off"></td></tr>
+<tr><td>7,62 mm NATO</td><td>2d6</td><td>3 gb</td><td>30%</td><td><input data-field="ammo7" type="text" class="box xs" autocomplete="off"></td></tr>
+<tr><td>.50 BMG</td><td>1d20</td><td>4 gb</td><td>40%</td><td><input data-field="ammo8" type="text" class="box xs" autocomplete="off"></td></tr>
+<tr><td>śrut</td><td>jak w broni</td><td>—</td><td>—</td><td><input data-field="ammo9" type="text" class="box xs" autocomplete="off"></td></tr>
+    </table>
+    <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m19" title="Amunicja a obrażenia">Amunicja a obrażenia</button><div id="ns-m19" class="ns-modal" popover><div class="ns-modal-head"><strong>Amunicja a obrażenia</strong><button type="button" class="ns-help-btn" popovertarget="ns-m19" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Obrażenia pojedynczego strzału bierz z tabeli broni. Lufa potrafi zmienić kość względem naboju: AK ma nabój 1k12, a strzał 2k6. Krótka i długa seria biorą kość amunicji, nie kość z tabeli broni. M4 na krótkiej serii to 3k12.</p></div></div></div>
+    <label>Ekwipunek <textarea data-field="gear" class="wide" rows="3" placeholder="latarka czołówka: 18 m jasno i 18 m słabo, bateria 6 h"></textarea></label>
+  </section>
+
+  <section class="ns-card ns-opt-mercury">
+    <h2>Rtęć — choroba i fobia</h2>
+    <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m20" title="Rtęć">Rtęć</button><div id="ns-m20" class="ns-modal" popover><div class="ns-modal-head"><strong>Rtęć</strong><button type="button" class="ns-help-btn" popovertarget="ns-m20" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Wersja Chrom tej jazdy próbnej gra bez choroby i fobii. Rtęć dokłada obie. Konkretnych nazw broszura nie rozpisuje — wpisujesz je z karty, którą dostała ekipa.</p></div></div></div>
+    <div class="ns-row">
+      <label class="grow">Choroba <input data-field="dis_name" type="text" class="wide" autocomplete="off"></label>
+      <label class="grow">Stan <input data-field="dis_stage" type="text" class="wide" placeholder="przewlekły" autocomplete="off"></label>
+      <label class="inline"><input data-field="dis_meds" type="checkbox"> lek dziś</label>
+      <label class="inline"><input data-field="dis_general" type="checkbox"> stan ogólny, bez rzutu o zachodzie</label>
+    </div>
+    <table class="ns-mini">
+      <tr>
+        <td>O zachodzie, RO Kondycji</td>
+        <td><span class="ns-inline"><input data-field="dis_dc" type="text" class="box xs" value="10" autocomplete="off">
+          <button type="button" class="roll-btn" data-roll="d20+@con_mod+@prof?@save_con_prof" data-roll-check="gte" data-roll-label="Choroba">k20</button></span></td>
+      </tr>
+    </table>
+    <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m21" title="Choroba">Choroba</button><div id="ns-m21" class="ns-modal" popover><div class="ns-modal-head"><strong>Choroba</strong><button type="button" class="ns-help-btn" popovertarget="ns-m21" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Bez dziennej dawki, o zachodzie: porażka pogarsza chorobę o jeden stan, 20 na kości cofa do przewlekłego (albo przynajmniej nie pogarsza), 1 pogarsza o dwa stany. Stan ogólny działa cały czas i tego rzutu nie chce.</p></div></div></div>
+    <label>Notatka do choroby <textarea data-field="dis_note" class="wide" rows="2"></textarea></label>
+    <div class="ns-row">
+      <label class="grow">Fobia <input data-field="pho_name" type="text" class="wide" autocomplete="off"></label>
+      <label class="grow">Wyzwalacz <input data-field="pho_trigger" type="text" class="wide" autocomplete="off"></label>
+    </div>
+    <table class="ns-mini">
+      <tr>
+        <td>RO Mądrości</td>
+        <td><span class="ns-inline"><input data-field="pho_dc" type="text" class="box xs" value="15" autocomplete="off">
+          <button type="button" class="roll-btn" data-roll="d20+@wis_mod+@prof?@save_wis_prof" data-roll-check="gte" data-roll-label="Fobia">k20</button></span></td>
+        <td class="tick">sukcesy z rzędu
+          <input data-field="pho_s1" type="checkbox"><input data-field="pho_s2" type="checkbox"><input data-field="pho_s3" type="checkbox">
+        </td>
+      </tr>
+    </table>
+    <div class="ns-tools"><button type="button" class="ns-help-btn" popovertarget="ns-m22" title="Fobia">Fobia</button><div id="ns-m22" class="ns-modal" popover><div class="ns-modal-head"><strong>Fobia</strong><button type="button" class="ns-help-btn" popovertarget="ns-m22" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Porażka: utrudnienie testów cech i ataków na czas z opisu fobii. W walce powtarzasz rzut na końcu swojej tury, poza walką co 10 minut. Sukces daje to, co opisuje fobia, i jedno ułatwienie do następnego rzutu na nią. Trzy sukcesy z rzędu zdejmują fobię na stałe.</p></div></div></div>
+    <label>Czas kary i korzyść z sukcesu <textarea data-field="pho_note" class="wide" rows="2"></textarea></label>
+  </section>
+
+  <section class="ns-card">
+    <div class="ns-headrow"><h2>Zdolności, sztuczki, awans</h2><button type="button" class="ns-help-btn" popovertarget="ns-m27" title="Awans">Awans</button><div id="ns-m27" class="ns-modal" popover><div class="ns-modal-head"><strong>Awans</strong><button type="button" class="ns-help-btn" popovertarget="ns-m27" popovertargetaction="hide">Zamknij</button></div><div class="ns-modal-body"><p>Jazda próbna nie drukuje drzewka klas ani listy sztuczek. Szał brutala, Krwawy atak łotra, Goła klata i Trajektoria lotu speca są tylko wspomniane: dwie premie do KP z tego samego rodzaju źródła się nie łączą. Resztę wpisujesz, kiedy ją dostaniesz.</p><p>Przy awansie podnieś poziom. Premia przeliczy się w dolnym panelu: do 12. poziomu jak w tabeli, wyżej zostaje +4, dopóki jej nie wpiszesz ręcznie. Dolicz stały przyrost PW i dopisz nowe zdolności. Liczby kości powyżej 1. poziomu broszura nie podaje.</p></div></div></div>
+    <label>Zdolności klasowe <textarea data-field="features" class="wide" rows="4"></textarea></label>
+    <label>Sztuczki i atuty <textarea data-field="tricks" class="wide" rows="3"></textarea></label>
+    <label>Notatki <textarea data-field="notes" class="wide" rows="3"></textarea></label>
+  </section>
+
+  <details class="ns-card">
+    <summary>Ściąga z jazdy próbnej</summary>
+    <h3>Osłona</h3>
+    <p class="ns-hint">Liczy się najlepsza, nie suma. Połowa ciała: +2 KP i +2 do RO Zręczności. Trzy czwarte: +5. Pełna: nie ma strzału bezpośredniego. Przebicie (zasada opcjonalna) ignoruje premię osłony, a potem obcina obrażenia. Nie przebijasz żywej istoty ani samego pancerza. Szkła pancernego nie przebijesz bronią białą ani rzucaną.</p>
+    <table>
+      <tr><th>Materiał</th><th>Palna, min / redukcja</th><th>Tradycyjny dystans</th><th>Biała i rzucana</th></tr>
+      <tr><td>Papier, szkło</td><td>2,5 cm / 1</td><td>2,5 cm / 2</td><td>2,5 cm / 5</td></tr>
+      <tr><td>Drewno, plastik</td><td>5 cm / 1</td><td>1 cm / 2</td><td>1 cm / 5</td></tr>
+      <tr><td>Beton, cegła</td><td>1 cm / 1</td><td>1 cm / 5</td><td>1 cm / 10</td></tr>
+      <tr><td>Metal</td><td>1 mm / 1</td><td>1 mm / 2</td><td>1 mm / 5</td></tr>
+      <tr><td>Szkło pancerne</td><td>1 mm / 1</td><td>1 mm / 4</td><td>nie</td></tr>
+    </table>
+    <h3>Akcja zamiast ataku</h3>
+    <ul class="ns-rules">
+      <li>Sprint: podwaja szybkość do końca tury. Trudny teren i tak bierze połowę.</li>
+      <li>Uniki: do twojej następnej tury ataki w ciebie mają utrudnienie, a twoje RO Zręczności ułatwienie.</li>
+      <li>Ukrycie: test Skradania. Musi pobić pasywną Percepcję wrogów.</li>
+      <li>Odstąpienie: ruch do końca tury nie prowokuje ataku okazyjnego.</li>
+      <li>Użycie przedmiotu: medpak, magazynek, granat, odpalenie wozu. Zaciętą broń odblokowuje Technika ST 10.</li>
+      <li>Przygotowanie: deklarujesz wyzwalacz i jedną akcję albo ruch. To twoja reakcja, zanim znów przyjdzie twoja tura.</li>
+      <li>Pomoc w walce: cel w 1,5 m. Pierwszy atak sojusznika przed twoją następną turą ma ułatwienie.</li>
+      <li>Atak okazyjny: broń wręcz, gdy ktoś sam wychodzi z twojej strefy bez Odstąpienia. Jedna reakcja do następnej twojej tury.</li>
+    </ul>
+    <h3>Stany</h3>
+    <ul class="ns-rules">
+      <li>Niewidzialność: wrogowie mają utrudnienie, ty ułatwienie. Atak ściąga niewidzialność.</li>
+      <li>Obezwładnienie: zero ruchu i akcji.</li>
+      <li>Ogłuchnięcie: automatyczna porażka testów słuchu.</li>
+      <li>Oślepienie: automatyczna porażka testów wzroku, ataki w ciebie ułatwione, twoje utrudnione.</li>
+      <li>Powalenie: czołgasz się połową szybkości, wstanie kosztuje połowę ruchu. Twoje ataki wręcz utrudnione. Wręcz w ciebie ułatwione, dystans w ciebie utrudniony.</li>
+      <li>Strach: utrudnienie, gdy widzisz źródło, i nie zbliżasz się do niego sam.</li>
+      <li>Unieruchomienie: szybkość 0. Ataki w ciebie ułatwione, twoje ataki i RO Zręczności utrudnione.</li>
+      <li>Nieprzytomność: powalony, upuszczasz trzymane, porażka RO Siły i Zręczności, atak z 1,5 m to krytyk.</li>
+    </ul>
+    <h3>Stopnie trudności z przykładów</h3>
+    <p class="ns-hint">5 bardzo łatwy, 10 łatwy, 15 średni, 20 trudny, 25 bardzo trudny, 30 prawie niemożliwy. Porażka ma mieć skutek, nie tylko „spróbuj jeszcze raz”.</p>
+    <h3>Broń biała — ceny z tabeli</h3>
+    <table>
+      <tr><th>Broń</th><th>Cena</th><th>Dostępność</th><th>Obrażenia</th><th>Właściwości</th></tr>
+      <tr><td>Nóż bojowy</td><td>10 gb</td><td>100%</td><td>1k6</td><td>jednoręczna, finezyjna, kłute lub cięte</td></tr>
+      <tr><td>Bejsbol</td><td>5 gb</td><td>100%</td><td>1k8</td><td>oburęczna, powalenie, obuchowe</td></tr>
+      <tr><td>Katana</td><td>20 gb</td><td>20%</td><td>1k8 / 1k10</td><td>jedno- albo oburęczna, finezyjna, cięte</td></tr>
+      <tr><td>Berdysz</td><td>20 gb</td><td>60%</td><td>2k6</td><td>oburęczna, zasięgowa, powalenie, cięte</td></tr>
+      <tr><td>Włócznia</td><td>10 gb</td><td>70%</td><td>1k6 / 1k8</td><td>jedno- albo oburęczna, rzut 6/18 m (4/12), kłute</td></tr>
+      <tr><td>Nóż do rzucania</td><td>5 gb</td><td>60%</td><td>1k4</td><td>finezyjna, rzut 4,5/9 m (3/6), kłute</td></tr>
+      <tr><td>Toporek</td><td>7 gb</td><td>90%</td><td>1k6</td><td>rzut 6/18 m (4/12), cięte</td></tr>
+      <tr><td>Oszczep</td><td>8 gb</td><td>70%</td><td>1k6</td><td>rzut 12/24 m (8/16), kłute</td></tr>
+    </table>
+    <p class="ns-hint">Powalenie po trafieniu: RO Siły ST 10, porażka to gleba. Zasięgowa broń biała sięga 3 m. Przeładowanie (łuk bloczkowy, kusza, winchester, springfield) nie jest osobną akcją, ale nie zrobisz w turze drugiego ataku.</p>
+  </details>
+</div>
+
+
+<script>
+function num(v) {
+  if (v === null || v === undefined || v === false) return null;
+  var s = String(v).trim().replace(',', '.');
+  if (s === '') return null;
+  var n = parseInt(s, 10);
+  return isNaN(n) ? null : n;
+}
+function signed(n) {
+  if (n === null || isNaN(n)) return '';
+  return (n > 0 ? '+' : '') + n;
+}
+function abilityMod(score) {
+  var n = parseInt(score, 10);
+  if (isNaN(n)) return '';
+  return signed(Math.floor((n - 10) / 2));
+}
+function profBonus(level) {
+  var n = parseInt(level, 10);
+  if (isNaN(n) || n < 1) return '';
+  if (n <= 4) return '+2';
+  if (n <= 8) return '+3';
+  return '+4';
+}
+function classInfo(id) {
+  if (id === 'brutal' || id === 'ranger' || id === 'twardziel') return { die: 'k10', expr: '1d10', start: 20, per: 3 };
+  if (id === 'cwaniak' || id === 'lotr' || id === 'spec') return { die: 'k8', expr: '1d8', start: 16, per: 2 };
+  return null;
+}
+function hpMax(info, level, conMod, exhaustion, bonus) {
+  var n = parseInt(level, 10);
+  if (!info || isNaN(n) || n < 1 || conMod === null) return null;
+  var raw = info.start + conMod + (n - 1) * (info.per + conMod) + (bonus || 0);
+  var hp = raw;
+  if (exhaustion >= 4) hp = Math.floor(raw / 2);
+  if (hp < 0) hp = 0;
+  return { hp: hp, raw: raw };
+}
+var ARMOR = {
+  '': { base: 10, cap: null, stealth: false, str: 0, kg: 0 },
+  tactical: { base: 12, cap: null, stealth: false, str: 0, kg: 6 },
+  frag: { base: 14, cap: null, stealth: false, str: 0, kg: 10 },
+  junk_poor: { base: 13, cap: 2, stealth: true, str: 10, kg: 15 },
+  junk_good: { base: 14, cap: 2, stealth: true, str: 13, kg: 30 },
+  junk_heavy: { base: 16, cap: 0, stealth: true, str: 15, kg: 40 },
+  junk_full: { base: 17, cap: 0, stealth: true, str: 15, kg: 60 },
+  riot: { base: 17, cap: 2, stealth: true, str: 13, kg: 30 }
+};
+function limitDex(dex, cap) {
+  if (cap === null || cap === undefined) return dex;
+  return dex > cap ? cap : dex;
+}
+function woundRank(id) {
+  if (id === 'light') return 1;
+  if (id === 'mid') return 2;
+  if (id === 'heavy') return 3;
+  if (id === 'crit') return 4;
+  return 0;
+}
+function speedValue(base, exh, rank, strFail) {
+  if (base === null) return null;
+  if (exh >= 5) return 0;
+  var spd = base;
+  if (rank >= 1 && exh >= 2) spd = Math.floor(base * 0.25);
+  else if (rank >= 1 || exh >= 2) spd = base / 2;
+  if (strFail) spd = spd / 2;
+  return spd;
+}
+function dexAllowed(strMod, recoilRaw, brace, twohand) {
+  if (twohand) return true;
+  var raw = String(recoilRaw == null ? '' : recoilRaw).trim();
+  if (raw === '') return true;
+  var need = parseInt(raw, 10);
+  if (isNaN(need)) return true;
+  if (brace) need -= 1;
+  return strMod >= need;
+}
+function repeatDie(expr, times) {
+  var m = String(expr || '').trim().match(/^(\d*)d(\d+)$/i);
+  if (!m || !times) return '';
+  return String((parseInt(m[1], 10) || 1) * times) + 'd' + m[2];
+}
+function trimNum(n) {
+  if (n === null || isNaN(n)) return '';
+  var s = (Math.round(n * 100) / 100).toFixed(2);
+  return s.replace(/0+$/, '').replace(/\.$/, '');
+}
+
+if (typeof vtt !== 'undefined' && vtt && vtt.onMount) {
+  var ABS = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
+
+  function setText(name, text) {
+    var el = vtt.root.querySelector('[data-calc="' + name + '"]');
+    if (el) el.textContent = text || '';
+  }
+  function exhaustion() {
+    var lv = 0;
+    for (var i = 1; i <= 6; i++) if (vtt.getField('exhaustion_' + i) === true) lv = i;
+    return lv;
+  }
+  function cascadeExhaustion(name) {
+    var m = /^exhaustion_(\d)$/.exec(name || '');
+    if (!m) return;
+    var i = parseInt(m[1], 10);
+    var on = vtt.getField(name) === true;
+    var k;
+    if (on) {
+      for (k = 1; k <= i; k++) vtt.setField('exhaustion_' + k, true);
+      for (k = i + 1; k <= 6; k++) vtt.setField('exhaustion_' + k, false);
+    } else {
+      for (k = i; k <= 6; k++) vtt.setField('exhaustion_' + k, false);
+    }
+  }
+  function applyDataSet(field) {
+    var sel = vtt.root.querySelector('select[data-field="' + field + '"]');
+    if (!sel || sel.selectedIndex < 0) return;
+    var opt = sel.options[sel.selectedIndex];
+    var spec = opt ? opt.getAttribute('data-set') : '';
+    if (!spec) return;
+    spec.split('|').forEach(function (pair) {
+      var i = pair.indexOf('=');
+      if (i < 1) return;
+      var key = pair.slice(0, i);
+      if (!key || key === field) return;
+      vtt.setField(key, pair.slice(i + 1));
+    });
+  }
+  function normDie(field) {
+    var v = String(vtt.getField(field) || '');
+    var n = v.replace(/(\d*)k(\d+)/gi, function (_, a, b) { return (a || '1') + 'd' + b; });
+    if (n !== v) vtt.setField(field, n);
+  }
+  function fillDs(i) {
+    var rounds = parseInt(vtt.getField('w' + i + '_dsrounds'), 10);
+    var map = { 15: 3, 20: 4, 25: 5, 30: 6 };
+    var expr = repeatDie(vtt.getField('w' + i + '_adie'), map[rounds]);
+    if (expr) vtt.setField('w' + i + '_dsdice', expr);
+    else if (map[rounds]) vtt.setField('w' + i + '_dsdice', '');
+  }
+  function mark() {
+    var info = classInfo(String(vtt.getField('class_id') || ''));
+    Array.prototype.forEach.call(vtt.root.querySelectorAll('button[data-die]'), function (btn) {
+      btn.classList.toggle('is-rec', !!(info && btn.getAttribute('data-die') === info.expr));
+    });
+    Array.prototype.forEach.call(vtt.root.querySelectorAll('.ns-w'), function (box) {
+      var i = box.getAttribute('data-i');
+      var mode = String(vtt.getField('w' + i + '_mode') || '');
+      var finesseDex = vtt.getField('w' + i + '_finesse_dex') === true;
+      var str = num(vtt.getField('str_mod'));
+      if (str === null) str = 0;
+      var ok = dexAllowed(str, vtt.getField('w' + i + '_recoil'), vtt.getField('w' + i + '_brace') === true, vtt.getField('w' + i + '_twohand') === true);
+      var use = 'str';
+      if (mode === 'ranged' || mode === 'thrown_dex') use = 'dex';
+      else if (mode === 'finesse') use = finesseDex ? 'dex' : 'str';
+      else if (mode === 'gun') use = ok ? 'dex' : 'none';
+      var blocked = mode === 'gun' && !ok;
+      Array.prototype.forEach.call(box.querySelectorAll('button[data-ab]'), function (btn) {
+        var ab = btn.getAttribute('data-ab');
+        btn.classList.toggle('is-rec', ab === use);
+        btn.classList.toggle('is-bad', (blocked && ab === 'dex') || (mode === 'gun' && ab === 'str'));
+      });
+    });
+  }
+  function refresh() {
+    if (vtt.getField('calc_lock') === true) { mark(); return; }
+    var a;
+    for (a = 0; a < ABS.length; a++) {
+      vtt.setField(ABS[a] + '_mod', abilityMod(vtt.getField(ABS[a] + '_score')));
+    }
+    var level = String(vtt.getField('level') || '');
+    var prof = profBonus(level);
+    vtt.setField('prof', prof);
+    var ln = parseInt(level, 10);
+    setText('prof_note', ln > 12 ? 'Poziom powyżej 12: jazda próbna kończy tabelę premii na +4 (poziomy 9–12). Wyższą liczbę wpisz sam i zaznacz „nie przeliczaj”.' : '');
+    var info = classInfo(String(vtt.getField('class_id') || ''));
+    vtt.setField('hd_type', info ? info.die : '');
+    var con = num(vtt.getField('con_mod'));
+    var exh = exhaustion();
+    var bonus = num(vtt.getField('hp_bonus'));
+    if (bonus === null) bonus = 0;
+    var hp = hpMax(info, level, con, exh, bonus);
+    if (hp) {
+      vtt.setField('hp_max', String(hp.hp));
+      var note = info.start + ' + Kon ' + con + ' + ' + (parseInt(level, 10) - 1) + '×(' + info.per + (con >= 0 ? '+' : '') + con + ')';
+      if (bonus) note += ' + inne ' + bonus;
+      note += ' = ' + hp.raw;
+      if (exh >= 4) note += ' → połowa w dół = ' + hp.hp;
+      setText('hp_note', note);
+    } else {
+      setText('hp_note', '');
+    }
+    var dex = num(vtt.getField('dex_mod'));
+    var armor = ARMOR[String(vtt.getField('armor_id') || '')] || ARMOR[''];
+    var helm = vtt.getField('armor_helm') === true;
+    var shield = vtt.getField('armor_shield') === true;
+    var misc = num(vtt.getField('ac_misc'));
+    if (misc === null) misc = 0;
+    var dexKnown = String(vtt.getField('dex_score') || '').trim() !== '' || dex !== null;
+    var armorOn = String(vtt.getField('armor_id') || '') !== '' || helm || shield || misc !== 0;
+    if (dexKnown || armorOn) {
+      var d = limitDex(dex === null ? 0 : dex, armor.cap);
+      var ac = armor.base + d + (helm ? 1 : 0) + (shield ? 2 : 0) + misc;
+      vtt.setField('ac', String(ac));
+      var bits = 'baza ' + armor.base + ' + Zrc ' + d;
+      if (helm) bits += ' + hełm 1';
+      if (shield) bits += ' + tarcza 2';
+      if (misc) bits += ' + zdolności ' + misc;
+      if (armor.stealth) bits += ' · utrudnienie Skradania';
+      var req = armor.str || 0;
+      if (shield && req < 13) req = 13;
+      var strScore = num(vtt.getField('str_score'));
+      var strFail = req > 0 && strScore !== null && strScore < req;
+      if (strFail) bits += ' · Siła ' + strScore + ' poniżej ' + req + ', połowa szybkości';
+      var kg = (armor.kg || 0) + (shield ? 15 : 0) + (helm ? 3 : 0);
+      if (kg) bits += ' · ' + kg + ' kg';
+      setText('armor_note', bits);
+    } else {
+      setText('armor_note', '');
+    }
+    vtt.setField('initiative', dex === null ? '' : signed(dex));
+    var wis = num(vtt.getField('wis_mod'));
+    if (wis !== null) {
+      var pp = 10 + wis;
+      if (vtt.getField('skill_perception_prof') === true) pp += (num(prof) || 0);
+      vtt.setField('passive_perception', String(pp));
+    } else {
+      vtt.setField('passive_perception', '');
+    }
+    var un = num(vtt.getField('str_mod'));
+    vtt.setField('unarmed_dmg', un === null ? '' : String(1 + un));
+    var base = num(vtt.getField('speed_base'));
+    var rank = woundRank(String(vtt.getField('wound') || ''));
+    var req2 = armor.str || 0;
+    if (shield && req2 < 13) req2 = 13;
+    var score2 = num(vtt.getField('str_score'));
+    var fail2 = req2 > 0 && score2 !== null && score2 < req2;
+    var spd = speedValue(base, exh, rank, fail2);
+    if (spd === null) {
+      setText('speed_note', '');
+    } else {
+      vtt.setField('speed', trimNum(spd) + ' m (' + trimNum(spd / 1.5) + ')');
+      var why = [];
+      if (exh >= 5) why.push('wyczerpanie 5: stoisz');
+      else if (rank >= 1 && exh >= 2) why.push('zranienie i wyczerpanie: 25%, w dół');
+      else if (rank >= 1) why.push('zranienie: połowa szybkości');
+      else if (exh >= 2) why.push('wyczerpanie: połowa szybkości');
+      if (fail2 && exh < 5) why.push('za mała Siła do pancerza albo tarczy: jeszcze połowa');
+      if (rank >= 4) why.push('krytyczne zranienie dokłada 1 poziom wyczerpania — zaznacz go osobno');
+      setText('speed_note', why.join(' · '));
+    }
+    var pb = num(prof) || 0;
+    var w;
+    for (w = 1; w <= 4; w++) {
+      normDie('w' + w + '_dice');
+      normDie('w' + w + '_adie');
+      normDie('w' + w + '_dublet');
+      normDie('w' + w + '_dsdice');
+      var dc = 8 + (vtt.getField('w' + w + '_prof') === true ? pb : 0);
+      vtt.setField('w' + w + '_dsdc', String(dc));
+    }
+    mark();
+  }
+
+  function scopePopovers() {
+    var prefix = String(vtt.scopeId || 'ns').replace(/[^A-Za-z0-9_-]/g, '');
+    Array.prototype.forEach.call(vtt.root.querySelectorAll('[popovertarget]'), function (btn) {
+      var id = btn.getAttribute('popovertarget');
+      if (!id || id.indexOf(prefix + '-') === 0) return;
+      btn.setAttribute('popovertarget', prefix + '-' + id);
+    });
+    Array.prototype.forEach.call(vtt.root.querySelectorAll('[popover][id]'), function (el) {
+      if (el.id.indexOf(prefix + '-') === 0) return;
+      el.id = prefix + '-' + el.id;
+    });
+  }
+
+  vtt.onMount(function () { scopePopovers(); refresh(); });
+  vtt.onFieldChange(function (name) {
+    var m = /^w([1-4])_cat$/.exec(name || '');
+    if (m) { applyDataSet(name); fillDs(m[1]); }
+    m = /^w([1-4])_(dsrounds|adie)$/.exec(name || '');
+    if (m) fillDs(m[1]);
+    if (/^exhaustion_\d$/.test(name || '')) cascadeExhaustion(name);
+    refresh();
+  });
+}
+</script>
+
+</body>
+</html>

@@ -3,41 +3,197 @@ import { apiGet, IS_DEV, LOGOUT_URL } from './api.js'
 import { t } from './i18n.js'
 import PresetBar from './PresetBar.jsx'
 
+/** Bez ogonkow, zeby „kosci” trafilo w „Kości” i „kością”. */
+function fold(value) {
+  return String(value || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/g, 'l')
+}
+
+function widgetHay(entry) {
+  const stem = String(entry.src || '')
+    .replace(/^.*[:/]/, '')
+    .replace(/\.html$/i, '')
+    .replace(/[-_]/g, ' ')
+  return fold(`${entry.manifest.name} ${stem}`)
+}
+
+/** Fragment nazwy albo pliku. Od 4 liter wystarczy wspolny poczatek slowa („kosci” ≈ „koscia”). */
+function queryHits(hay, query) {
+  const q = fold(query).trim()
+  if (!q) return true
+  const words = hay.split(/[^a-z0-9]+/).filter(Boolean)
+  return q.split(/\s+/).every((part) => {
+    if (hay.includes(part)) return true
+    if (part.length < 4) return false
+    const stem = part.slice(0, 4)
+    return words.some((word) => word.length >= 4 && (word.startsWith(stem) || part.startsWith(word.slice(0, 4))))
+  })
+}
+
+function byName(a, b) {
+  return a.manifest.name.localeCompare(b.manifest.name, 'pl', { sensitivity: 'base' })
+}
+
 function AddMenu({ widgets, isGm, meId, onAdd, toast }) {
   const [open, setOpen] = useState(false)
   const [catalog, setCatalog] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [query, setQuery] = useState('')
+  const [activeSrc, setActiveSrc] = useState('')
   const ref = useRef(null)
+  const btnRef = useRef(null)
+  const activeRef = useRef(null)
+  const scrollRef = useRef(null)
+
+  // singleton liczy sie osobno: MG wsrod widgetow stolu, gracz wsrod swoich (nie cudzych udostepnionych)
+  const taken = (entry) => entry.manifest.singleton
+    && widgets.some((w) => w.src === entry.src && (isGm ? !w.owner : w.owner === meId))
+
+  const filtered = catalog
+    .filter((entry) => queryHits(widgetHay(entry), query))
+    .sort(byName)
+  const gmItems = isGm ? filtered.filter((entry) => entry.manifest.gm_only) : []
+  const restItems = filtered.filter((entry) => !isGm || !entry.manifest.gm_only)
+  const flat = [...gmItems, ...restItems]
+  const showGroups = isGm && catalog.some((entry) => entry.manifest.gm_only) && catalog.some((entry) => !entry.manifest.gm_only)
+  const listKey = flat.map((entry) => entry.src).join('\n')
+  const resolved = flat.find((entry) => entry.src === activeSrc && !taken(entry))
+    || flat.find((entry) => !taken(entry))
+    || null
+  const resolvedSrc = resolved ? resolved.src : ''
 
   useEffect(() => {
     if (!open) return undefined
-    apiGet('widgets-list').then((r) => setCatalog(r.widgets)).catch((e) => toast(e.message))
-    const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false) }
+    let cancel = false
+    setLoading(true)
+    apiGet('widgets-list')
+      .then((r) => { if (!cancel) setCatalog(r.widgets || []) })
+      .catch((e) => { if (!cancel) toast(e.message) })
+      .finally(() => { if (!cancel) setLoading(false) })
+    const close = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
+    }
     window.addEventListener('pointerdown', close)
-    return () => window.removeEventListener('pointerdown', close)
+    return () => {
+      cancel = true
+      window.removeEventListener('pointerdown', close)
+    }
   }, [open, toast])
+
+  useEffect(() => {
+    const row = activeRef.current
+    const box = scrollRef.current
+    if (!row || !box) return
+    const rowTop = row.offsetTop
+    const rowBottom = rowTop + row.offsetHeight
+    if (rowTop < box.scrollTop) box.scrollTop = rowTop
+    else if (rowBottom > box.scrollTop + box.clientHeight) box.scrollTop = rowBottom - box.clientHeight
+  }, [resolvedSrc, listKey])
+
+  const closeMenu = (restoreFocus) => {
+    setOpen(false)
+    if (restoreFocus) btnRef.current?.focus()
+  }
+
+  const pick = (entry) => {
+    if (!entry || taken(entry)) return
+    setOpen(false)
+    onAdd(entry.src, entry.manifest)
+  }
+
+  const moveActive = (dir) => {
+    if (!flat.length) return
+    let index = flat.findIndex((entry) => entry.src === resolvedSrc)
+    if (index < 0) index = dir > 0 ? -1 : 0
+    for (let n = 0; n < flat.length; n += 1) {
+      index = (index + dir + flat.length) % flat.length
+      if (!taken(flat[index])) {
+        setActiveSrc(flat[index].src)
+        return
+      }
+    }
+  }
+
+  const onSearchKey = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      if (query) setQuery('')
+      else closeMenu(true)
+      return
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      moveActive(e.key === 'ArrowDown' ? 1 : -1)
+      return
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      pick(resolved)
+    }
+  }
+
+  const renderItem = (entry) => {
+    const used = taken(entry)
+    const active = entry.src === resolvedSrc
+    return (
+      <button
+        type="button"
+        key={entry.src}
+        disabled={used}
+        ref={active ? activeRef : null}
+        className={active ? 'is-active' : ''}
+        onMouseEnter={() => { if (!used) setActiveSrc(entry.src) }}
+        onClick={() => pick(entry)}
+      >
+        {entry.manifest.name}
+        {entry.manifest.singleton && <em className="badge">{t('singleton')}</em>}
+        {isGm && entry.manifest.gm_only && !showGroups && <em className="badge">{t('gmOnlyBadge')}</em>}
+        {entry.origin === 'file' && <em className="badge">files/</em>}
+      </button>
+    )
+  }
 
   return (
     <div className="menu" ref={ref}>
-      <button type="button" className="primary" onClick={() => setOpen((o) => !o)}>{t('addWidget')}</button>
+      <button
+        type="button"
+        className="primary"
+        ref={btnRef}
+        aria-expanded={open}
+        onClick={() => {
+          setQuery('')
+          setActiveSrc('')
+          setOpen((o) => !o)
+        }}
+      >
+        {t('addWidget')}
+      </button>
       {open && (
-        <div className="menu-list">
-          {catalog.map((c) => {
-            // singleton liczy sie osobno: MG wsrod widgetow stolu, gracz wsrod swoich (nie cudzych udostepnionych)
-            const used = c.manifest.singleton && widgets.some((w) => w.src === c.src && (isGm ? !w.owner : w.owner === meId))
-            return (
-              <button
-                type="button"
-                key={c.src}
-                disabled={used}
-                onClick={() => { setOpen(false); onAdd(c.src, c.manifest) }}
-              >
-                {c.manifest.name}
-                {c.manifest.singleton && <em className="badge">{t('singleton')}</em>}
-                {isGm && c.manifest.gm_only && <em className="badge">{t('gmOnlyBadge')}</em>}
-                {c.origin === 'file' && <em className="badge">files/</em>}
-              </button>
-            )
-          })}
+        <div className="menu-list" role="dialog" aria-label={t('addWidget')}>
+          <div className="menu-search">
+            <input
+              type="search"
+              autoFocus
+              value={query}
+              placeholder={t('widgetSearch')}
+              aria-label={t('widgetSearch')}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onSearchKey}
+            />
+          </div>
+          <div className="menu-scroll" ref={scrollRef} aria-busy={loading}>
+            {!loading && flat.length === 0 && <div className="menu-empty">{t('widgetNoMatch')}</div>}
+            {showGroups && gmItems.length > 0 && <div className="menu-label">{t('widgetGroupGm')}</div>}
+            {gmItems.map(renderItem)}
+            {showGroups && restItems.length > 0 && <div className="menu-label">{t('widgetGroupRest')}</div>}
+            {restItems.map(renderItem)}
+          </div>
         </div>
       )}
     </div>

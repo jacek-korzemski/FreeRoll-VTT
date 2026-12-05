@@ -3,6 +3,10 @@ import { LANG } from './api.js'
 const dict = {
   en: {
     addWidget: '+ Widget',
+    widgetSearch: 'Search…',
+    widgetGroupGm: 'GM only',
+    widgetGroupRest: 'Other',
+    widgetNoMatch: 'Nothing matches',
     files: 'Files',
     connected: 'Connected',
     connError: 'Connection error',
@@ -93,6 +97,10 @@ const dict = {
   },
   pl: {
     addWidget: '+ Widget',
+    widgetSearch: 'Szukaj…',
+    widgetGroupGm: 'Tylko MG',
+    widgetGroupRest: 'Pozostałe',
+    widgetNoMatch: 'Nic nie pasuje',
     files: 'Pliki',
     connected: 'Polaczono',
     connError: 'Blad polaczenia',

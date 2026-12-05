@@ -82,20 +82,57 @@
     });
   }
 
+  // Opcja <select> może nieść data-set="pole=wartość|pole2=wartość".
+  // Widget nie uruchamia <script> szablonu, więc w ten sposób lista broni
+  // wypełnia kości, zasięg i odrzut. Puste wartości czyszczą pole.
+  function applyOptionSet(el) {
+    if (!el.options || el.selectedIndex < 0) return;
+    var opt = el.options[el.selectedIndex];
+    var spec = opt && opt.getAttribute('data-set');
+    if (!spec) return;
+    var batch = {};
+    spec.split('|').forEach(function (pair) {
+      var i = pair.indexOf('=');
+      if (i < 1) return;
+      var key = pair.slice(0, i);
+      if (!key || RESERVED[key] || key === fieldName(el)) return;
+      var input = sheet.querySelector('[data-field="' + key + '"]');
+      if (!input) return;
+      setEl(input, pair.slice(i + 1));
+      clearTimeout(timers[key]);
+      delete timers[key];
+      batch[key] = valueOf(input);
+    });
+    if (VTT.canEdit && Object.keys(batch).length) VTT.state.set(batch);
+  }
+
   function bindFields() {
+    var data = VTT.state.all();
+    var seed = {};
     var els = sheet.querySelectorAll('[data-field]');
     Array.prototype.forEach.call(els, function (el) {
       var name = fieldName(el);
-      if (RESERVED[name]) return;
-      setEl(el, VTT.state.get(name, isCheck(el) ? false : ''));
+      if (!name || RESERVED[name]) return;
+      if (Object.prototype.hasOwnProperty.call(data, name)) {
+        setEl(el, data[name]);
+      } else if (isCheck(el)) {
+        el.checked = !!el.defaultChecked;
+        if (el.defaultChecked) seed[name] = true;
+      } else if (el.defaultValue) {
+        seed[name] = el.defaultValue;
+      }
       el.disabled = !VTT.canEdit;
       el.addEventListener('input', function () {
         if (isCheck(el)) return;
         clearTimeout(timers[name]);
         timers[name] = setTimeout(function () { writeField(el); }, 350);
       });
-      el.addEventListener('change', function () { writeField(el); });
+      el.addEventListener('change', function () {
+        writeField(el);
+        applyOptionSet(el);
+      });
     });
+    if (VTT.canEdit && Object.keys(seed).length) VTT.state.set(seed);
   }
 
   function refreshFields(changes) {

@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Whiteboard</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Tablica", "category": "scene", "size": [6, 5], "accepts": ["map-asset"] }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+  #bar {
+    display: flex; gap: 6px; padding: 8px 10px; flex-wrap: wrap; align-items: center; flex: none;
+    border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.07);
+    background: rgba(var(--panel-rgb), 0.55);
+  }
+  #bar .edit { display: none; }
+  body.can-edit #bar .edit { display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  #bar label { color: var(--dim); font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+  #bar input[type=color] { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; }
+  #bar input[type=range] { width: 88px; }
+  .iconbar { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(0, 0, 0, 0.28); }
+  .iconbar button {
+    width: 30px; height: 30px; padding: 0; border-radius: 7px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .iconbar button.on {
+    color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.22);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.75);
+  }
+  #hint, #warn { color: var(--dim); font-size: 11px; flex: 1 1 160px; line-height: 1.3; }
+  #warn { color: var(--danger); flex: 0 1 auto; }
+  #warn[hidden] { display: none; }
+  #view {
+    flex: 1; min-width: 0; min-height: 0; overflow: auto; position: relative;
+    background: rgba(var(--bg-deep-rgb), 0.85);
+    cursor: grab; user-select: none; touch-action: none; overscroll-behavior: contain;
+    scrollbar-width: auto; scrollbar-color: rgba(var(--scrollbar-rgb), 0.55) transparent;
+  }
+  #view::-webkit-scrollbar { width: 12px; height: 12px; }
+  #view::-webkit-scrollbar-thumb {
+    background: rgba(var(--scrollbar-rgb), 0.45); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box;
+  }
+  #view.is-panning, body.space-pan #view { cursor: grabbing; }
+  body.space-pan #view:not(.is-panning) { cursor: grab; }
+  body.can-edit.tool-pen #view,
+  body.can-edit.tool-rect #view,
+  body.can-edit.tool-ellipse #view,
+  body.can-edit.tool-line #view,
+  body.can-edit.tool-arrow #view,
+  body.can-edit.tool-text #view,
+  body.can-edit.tool-image #view { cursor: crosshair; }
+  body.can-edit.tool-select #view { cursor: default; }
+  #view.is-hot { box-shadow: inset 0 0 0 2px var(--accent); }
+  #sizer { position: relative; }
+  #stage { position: absolute; left: 24px; top: 24px; transform-origin: 0 0; box-shadow: 0 0 0 1px var(--border); }
+  #board { display: block; width: 100%; height: 100%; touch-action: none; }
+  #textedit {
+    position: fixed; z-index: 6; margin: 0; padding: 0 2px; resize: none; overflow: hidden;
+    border: 1px dashed var(--accent); border-radius: 2px; background: transparent;
+    min-width: 48px; line-height: 1.2;
+  }
+  #textedit[hidden] { display: none; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <span class="edit iconbar" id="tools"></span>
+  <span class="edit">
+    <label><span id="inkLabel">Ink</span> <input id="ink" type="color" value="#1c1917"></label>
+    <label><span id="paperLabel">Paper</span> <input id="paper" type="color" value="#f4efe4"></label>
+    <label><span id="sizeLabel">Width</span> <input id="width" type="range" min="1" max="32" value="4"></label>
+  </span>
+  <span class="edit">
+    <button id="undo" type="button">Undo</button>
+    <button id="redo" type="button">Redo</button>
+  </span>
+  <span id="hint"></span>
+  <span id="warn" hidden></span>
+  <button id="zin" type="button" title="Zoom in">+</button>
+  <button id="zout" type="button" title="Zoom out">&minus;</button>
+  <span id="info" style="color:var(--dim);font-size:12px"></span>
+</div>
+<div id="view"><div id="sizer"><div id="stage"><svg id="board" xmlns="http://www.w3.org/2000/svg"></svg></div></div></div>
+<textarea id="textedit" hidden rows="2" maxlength="500" spellcheck="false"></textarea>
+<script>
+(function () {
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  var XLINK = 'http://www.w3.org/1999/xlink';
+  var BOARD_W = 2400;
+  var BOARD_H = 1600;
+  var PAD = 24;
+  var MAX_BYTES = 380000;
+  var WARN_BYTES = 300000;
+  var MAX_POINTS = 400;
+  var HIST = 30;
+
+  var STR = {
+    pl: {
+      select: 'Zaznacz', pen: 'Pędzel', rect: 'Prostokąt', ellipse: 'Elipsa', line: 'Linia', arrow: 'Strzałka',
+      text: 'Tekst', image: 'Obrazek', ink: 'Kolor', paper: 'Tło', width: 'Grubość', size: 'Rozmiar',
+      undo: 'Cofnij', redo: 'Ponów',
+      hintSelect: 'LPM: zaznacz i przesuń · puste miejsce: przesuń widok · Delete: usuń',
+      hintDraw: 'LPM: rysuj · Spacja: przesuń widok · PPM / Esc: anuluj',
+      hintText: 'LPM: wstaw tekst · Enter: zatwierdź · Esc: anuluj',
+      hintImage: 'LPM: wstaw grafikę z assetów · albo upuść z Assetów',
+      hintLocked: 'Tablica jest zablokowana',
+      hintView: 'LPM: przesuń widok',
+      full: 'Tablica jest pełna (limit danych). Usuń coś, żeby rysować dalej.',
+      near: 'Mało miejsca w danych tablicy.'
+    },
+    en: {
+      select: 'Select', pen: 'Brush', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', arrow: 'Arrow',
+      text: 'Text', image: 'Image', ink: 'Color', paper: 'Background', width: 'Width', size: 'Size',
+      undo: 'Undo', redo: 'Redo',
+      hintSelect: 'Left drag: select and move · empty board: pan · Delete: remove',
+      hintDraw: 'Left drag: draw · Space: pan · right click / Esc: cancel',
+      hintText: 'Left click: add text · Enter: commit · Esc: cancel',
+      hintImage: 'Left click: insert an asset · or drop one from Assets',
+      hintLocked: 'This board is locked',
+      hintView: 'Left drag: pan',
+      full: 'This board is full (data limit). Delete something before drawing more.',
+      near: 'Little room left in this board’s data.'
+    }
+  };
+  var ICONS = {
+    select: '<path d="M5 3.25 18.4 12.8l-5.3 1.15 2.35 5-2.1 1-2.35-5.05-3.9 4.1L5 3.25Z" fill="currentColor" stroke="none"/>',
+    pen: '<path d="M4 20.5 8.2 19l9.4-9.4-3.2-3.2L5 15.8 4 20.5Z"/><path d="m13.2 7.6 3.2 3.2M14.4 6.4l2.2-2.2a1.6 1.6 0 0 1 2.2 2.2l-2.2 2.2"/>',
+    rect: '<rect x="4.5" y="6" width="15" height="12" rx="1"/>',
+    ellipse: '<ellipse cx="12" cy="12" rx="8" ry="6"/>',
+    line: '<path d="M5 19 19 5"/>',
+    arrow: '<path d="M5 19 19 5"/><path d="M10.5 5H19v8.5"/>',
+    text: '<path d="M5 6h14M12 6v13M8.5 19h7"/>',
+    image: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="m4 15 4.5-3.5 2.5 2 3-2.2L20 16"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/>'
+  };
+  var TOOLS = ['select', 'pen', 'rect', 'ellipse', 'line', 'arrow', 'text', 'image'];
+
+  var view = document.getElementById('view');
+  var stage = document.getElementById('stage');
+  var sizer = document.getElementById('sizer');
+  var svg = document.getElementById('board');
+  var textedit = document.getElementById('textedit');
+  var inkInput = document.getElementById('ink');
+  var paperInput = document.getElementById('paper');
+  var widthInput = document.getElementById('width');
+  var paperRect = null;
+  var itemsG = null;
+  var handlesG = null;
+
+  var tool = 'select';
+  var ink = '#1c1917';
+  var strokeW = 4;
+  var textSize = 28;
+  var zoom = 1;
+  var spaceDown = false;
+  var selected = '';
+  var gesture = null;
+  var undoStack = [];
+  var redoStack = [];
+  var styleSnap = null;
+  var styleTimer = null;
+  var warned = false;
+
+  function tr(key) {
+    var lang = (VTT.lang === 'pl') ? 'pl' : 'en';
+    return (STR[lang] && STR[lang][key]) || STR.en[key] || key;
+  }
+  function icon(name) {
+    return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+  }
+  function typingTarget(e) {
+    var t = e.target;
+    if (!t || !t.tagName) return false;
+    return t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable;
+  }
+  function num(v, d) {
+    var n = Number(v);
+    if (!isFinite(n)) n = 0;
+    var p = Math.pow(10, d == null ? 1 : d);
+    return Math.round(n * p) / p;
+  }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function clone(v) { return JSON.parse(JSON.stringify(v)); }
+  function dist(ax, ay, bx, by) {
+    var dx = ax - bx, dy = ay - by;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function safeColor(v, fallback) {
+    return /^#[0-9a-fA-F]{6}$/.test(v || '') ? String(v).toLowerCase() : fallback;
+  }
+  function cssColor(name, fallback) {
+    var v = getComputedStyle(document.body).getPropertyValue(name).trim();
+    return v || fallback;
+  }
+  function onScrollbar(e) {
+    var rect = view.getBoundingClientRect();
+    return (e.clientX - rect.left) > view.clientWidth + 1 || (e.clientY - rect.top) > view.clientHeight + 1;
+  }
+  function newId() {
+    return 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+  function cleanSrc(src) {
+    if (typeof src !== 'string' || !src || src.length > 400 || src.indexOf('..') !== -1) return '';
+    if (/[\u0000-\u001f\\]/.test(src)) return '';
+    return src;
+  }
+  function paperColor() { return safeColor(VTT.state.get('paper', ''), '#f4efe4'); }
+  function textContext() {
+    var obj = selectedObj();
+    return tool === 'text' || (!!obj && obj.type === 'text');
+  }
+
+  function objects() {
+    var all = VTT.state.all();
+    var out = [];
+    Object.keys(all).forEach(function (k) {
+      if (k.indexOf('o.') !== 0) return;
+      var v = all[k];
+      if (!v || typeof v !== 'object' || Array.isArray(v) || !v.type) return;
+      if (!v.id) v.id = k.slice(2);
+      out.push(v);
+    });
+    out.sort(function (a, b) { return (Number(a.n) || 0) - (Number(b.n) || 0); });
+    return out;
+  }
+  function selectedObj() {
+    if (!selected) return null;
+    var list = objects();
+    for (var i = 0; i < list.length; i++) if (list[i].id === selected) return list[i];
+    return null;
+  }
+  function nextN() {
+    var max = 0;
+    objects().forEach(function (o) { if (Number(o.n) > max) max = Number(o.n); });
+    return max + 1;
+  }
+  function stateBytes(set, unset) {
+    var all = VTT.state.all();
+    (unset || []).forEach(function (k) { delete all[k]; });
+    if (set) Object.keys(set).forEach(function (k) { all[k] = set[k]; });
+    var s = JSON.stringify(all);
+    return window.TextEncoder ? new TextEncoder().encode(s).length : s.length;
+  }
+  function snapshotKeys(keys) {
+    var all = VTT.state.all();
+    var snap = {};
+    keys.forEach(function (k) { snap[k] = (k in all) ? all[k] : null; });
+    return snap;
+  }
+  function pushUndo(snap) {
+    undoStack.push(snap);
+    if (undoStack.length > HIST) undoStack.shift();
+    redoStack = [];
+  }
+  function applySnap(snap) {
+    var set = {};
+    var unset = [];
+    Object.keys(snap).forEach(function (k) {
+      if (snap[k] == null) unset.push(k);
+      else set[k] = snap[k];
+    });
+    if (Object.keys(set).length) VTT.state.set(set);
+    if (unset.length) VTT.state.unset(unset);
+  }
+  function undo() {
+    var snap = undoStack.pop();
+    if (!snap || !VTT.canEdit) return;
+    redoStack.push(snapshotKeys(Object.keys(snap)));
+    applySnap(snap);
+    selected = '';
+    closeText(false);
+  }
+  function redo() {
+    var snap = redoStack.pop();
+    if (!snap || !VTT.canEdit) return;
+    undoStack.push(snapshotKeys(Object.keys(snap)));
+    applySnap(snap);
+    selected = '';
+    closeText(false);
+  }
+  function showWarn(full) {
+    var el = document.getElementById('warn');
+    warned = full || stateBytes() > WARN_BYTES;
+    el.hidden = !warned;
+    el.textContent = full ? tr('full') : (warned ? tr('near') : '');
+  }
+  function saveObj(obj, record) {
+    if (!VTT.canEdit || !obj || !obj.id) return false;
+    var key = 'o.' + obj.id;
+    var set = {};
+    set[key] = obj;
+    if (stateBytes(set) > MAX_BYTES) { showWarn(true); return false; }
+    var snap = record ? snapshotKeys([key]) : null;
+    var ok = VTT.state.set(set);
+    if (ok && snap) pushUndo(snap);
+    showWarn(false);
+    return ok !== false;
+  }
+  function removeObj(id, record) {
+    if (!VTT.canEdit || !id) return;
+    var key = 'o.' + id;
+    if (!(key in VTT.state.all())) return;
+    if (record) pushUndo(snapshotKeys([key]));
+    VTT.state.unset(key);
+    if (selected === id) selected = '';
+    showWarn(false);
+  }
+
+  function translate(obj, dx, dy) {
+    var o = clone(obj);
+    if (o.type === 'pen' && Array.isArray(o.points)) {
+      o.points = o.points.map(function (p) { return [num(p[0] + dx), num(p[1] + dy)]; });
+    } else if (o.type === 'line' || o.type === 'arrow') {
+      o.x1 = num(o.x1 + dx); o.y1 = num(o.y1 + dy);
+      o.x2 = num(o.x2 + dx); o.y2 = num(o.y2 + dy);
+    } else {
+      o.x = num(o.x + dx); o.y = num(o.y + dy);
+    }
+    return o;
+  }
+  function bbox(obj) {
+    if (!obj) return { x: 0, y: 0, w: 0, h: 0 };
+    if (obj.type === 'pen' && obj.points && obj.points.length) {
+      var minX = obj.points[0][0], minY = obj.points[0][1], maxX = minX, maxY = minY;
+      obj.points.forEach(function (p) {
+        if (p[0] < minX) minX = p[0];
+        if (p[1] < minY) minY = p[1];
+        if (p[0] > maxX) maxX = p[0];
+        if (p[1] > maxY) maxY = p[1];
+      });
+      var pad = (Number(obj.width) || 4) / 2;
+      return { x: minX - pad, y: minY - pad, w: Math.max(1, maxX - minX + pad * 2), h: Math.max(1, maxY - minY + pad * 2) };
+    }
+    if (obj.type === 'line' || obj.type === 'arrow') {
+      var x = Math.min(obj.x1, obj.x2), y = Math.min(obj.y1, obj.y2);
+      return { x: x, y: y, w: Math.max(1, Math.abs(obj.x2 - obj.x1)), h: Math.max(1, Math.abs(obj.y2 - obj.y1)) };
+    }
+    if (obj.type === 'text') {
+      var lines = String(obj.text || '').split('\n');
+      var longest = 1;
+      lines.forEach(function (line) { if (line.length > longest) longest = line.length; });
+      var size = Number(obj.size) || 28;
+      return { x: obj.x, y: obj.y, w: Math.max(12, longest * size * 0.56), h: Math.max(size, lines.length * size * 1.2) };
+    }
+    return { x: Number(obj.x) || 0, y: Number(obj.y) || 0, w: Math.max(1, Number(obj.w) || 1), h: Math.max(1, Number(obj.h) || 1) };
+  }
+  function fitInside(obj) {
+    var b = bbox(obj);
+    var dx = 0, dy = 0;
+    if (b.w >= BOARD_W) dx = -b.x;
+    else if (b.x < 0) dx = -b.x;
+    else if (b.x + b.w > BOARD_W) dx = BOARD_W - b.x - b.w;
+    if (b.h >= BOARD_H) dy = -b.y;
+    else if (b.y < 0) dy = -b.y;
+    else if (b.y + b.h > BOARD_H) dy = BOARD_H - b.y - b.h;
+    if (!dx && !dy) return obj;
+    return translate(obj, dx, dy);
+  }
+  function handlesFor(obj) {
+    if (!obj) return [];
+    if (obj.type === 'line' || obj.type === 'arrow') {
+      return [{ id: 'a', x: obj.x1, y: obj.y1 }, { id: 'b', x: obj.x2, y: obj.y2 }];
+    }
+    if (obj.type === 'rect' || obj.type === 'ellipse' || obj.type === 'image') {
+      return [
+        { id: 'nw', x: obj.x, y: obj.y },
+        { id: 'ne', x: obj.x + obj.w, y: obj.y },
+        { id: 'sw', x: obj.x, y: obj.y + obj.h },
+        { id: 'se', x: obj.x + obj.w, y: obj.y + obj.h }
+      ];
+    }
+    return [];
+  }
+  function hitHandle(p, obj) {
+    var hs = handlesFor(obj);
+    var r = 9 / zoom;
+    for (var i = 0; i < hs.length; i++) {
+      if (Math.abs(hs[i].x - p.x) <= r && Math.abs(hs[i].y - p.y) <= r) return hs[i].id;
+    }
+    return '';
+  }
+  function distToSeg(px, py, ax, ay, bx, by) {
+    var dx = bx - ax, dy = by - ay;
+    var len = dx * dx + dy * dy;
+    var t = len ? clamp(((px - ax) * dx + (py - ay) * dy) / len, 0, 1) : 0;
+    return dist(px, py, ax + dx * t, ay + dy * t);
+  }
+  function hits(obj, p) {
+    var slop = 8 / zoom;
+    if (obj.type === 'pen' && obj.points && obj.points.length) {
+      var lim = Math.max((Number(obj.width) || 4) / 2, 4) + slop;
+      if (obj.points.length === 1) return dist(p.x, p.y, obj.points[0][0], obj.points[0][1]) <= lim;
+      for (var i = 1; i < obj.points.length; i++) {
+        if (distToSeg(p.x, p.y, obj.points[i - 1][0], obj.points[i - 1][1], obj.points[i][0], obj.points[i][1]) <= lim) return true;
+      }
+      return false;
+    }
+    if (obj.type === 'line' || obj.type === 'arrow') {
+      return distToSeg(p.x, p.y, obj.x1, obj.y1, obj.x2, obj.y2) <= Math.max((Number(obj.width) || 4) / 2, 4) + slop;
+    }
+    if (obj.type === 'ellipse') {
+      var rx = Math.max(1, Math.abs(obj.w) / 2), ry = Math.max(1, Math.abs(obj.h) / 2);
+      var cx = obj.x + obj.w / 2, cy = obj.y + obj.h / 2;
+      var nx = (p.x - cx) / (rx + slop), ny = (p.y - cy) / (ry + slop);
+      return nx * nx + ny * ny <= 1;
+    }
+    var b = bbox(obj);
+    return p.x >= b.x - slop && p.y >= b.y - slop && p.x <= b.x + b.w + slop && p.y <= b.y + b.h + slop;
+  }
+  function hitTest(p) {
+    var list = objects();
+    for (var i = list.length - 1; i >= 0; i--) if (hits(list[i], p)) return list[i];
+    return null;
+  }
+  function applyHandle(start, handle, p) {
+    var o = clone(start);
+    if (o.type === 'line' || o.type === 'arrow') {
+      if (handle === 'a') { o.x1 = num(p.x); o.y1 = num(p.y); }
+      else { o.x2 = num(p.x); o.y2 = num(p.y); }
+      return o;
+    }
+    var x1 = start.x, y1 = start.y, x2 = start.x + start.w, y2 = start.y + start.h;
+    if (handle.indexOf('w') >= 0) x1 = p.x;
+    if (handle.indexOf('e') >= 0) x2 = p.x;
+    if (handle.indexOf('n') >= 0) y1 = p.y;
+    if (handle.indexOf('s') >= 0) y2 = p.y;
+    var nx = Math.min(x1, x2), ny = Math.min(y1, y2);
+    o.x = num(nx); o.y = num(ny);
+    o.w = num(Math.max(8, Math.abs(x2 - x1)));
+    o.h = num(Math.max(8, Math.abs(y2 - y1)));
+    return o;
+  }
+
+  function el(name) { return document.createElementNS(SVGNS, name); }
+  function addArrow(parent, x1, y1, x2, y2, color, width) {
+    var ang = Math.atan2(y2 - y1, x2 - x1);
+    var len = 8 + width * 2.2;
+    var span = dist(x1, y1, x2, y2);
+    var trim = span > len ? len * 0.55 : 0;
+    var xe = x2 - Math.cos(ang) * trim, ye = y2 - Math.sin(ang) * trim;
+    var line = el('line');
+    line.setAttribute('x1', x1); line.setAttribute('y1', y1);
+    line.setAttribute('x2', xe); line.setAttribute('y2', ye);
+    line.setAttribute('stroke', color);
+    line.setAttribute('stroke-width', width);
+    line.setAttribute('stroke-linecap', 'round');
+    parent.appendChild(line);
+    var a1 = ang + Math.PI * 0.82, a2 = ang - Math.PI * 0.82;
+    var path = el('path');
+    path.setAttribute('d', 'M ' + x2 + ' ' + y2 +
+      ' L ' + (x2 + Math.cos(a1) * len) + ' ' + (y2 + Math.sin(a1) * len) +
+      ' L ' + (x2 + Math.cos(a2) * len) + ' ' + (y2 + Math.sin(a2) * len) + ' Z');
+    path.setAttribute('fill', color);
+    parent.appendChild(path);
+  }
+  function paintNode(obj, preview) {
+    var color = safeColor(obj.color, ink);
+    var width = clamp(Number(obj.width) || strokeW, 1, 32);
+    var node = el('g');
+    if (obj.type === 'pen' && obj.points && obj.points.length) {
+      var poly = el('polyline');
+      poly.setAttribute('points', obj.points.map(function (p) { return p[0] + ',' + p[1]; }).join(' '));
+      poly.setAttribute('fill', 'none');
+      poly.setAttribute('stroke', color);
+      poly.setAttribute('stroke-width', width);
+      poly.setAttribute('stroke-linecap', 'round');
+      poly.setAttribute('stroke-linejoin', 'round');
+      node.appendChild(poly);
+    } else if (obj.type === 'rect') {
+      var rect = el('rect');
+      rect.setAttribute('x', obj.x); rect.setAttribute('y', obj.y);
+      rect.setAttribute('width', Math.max(0, obj.w)); rect.setAttribute('height', Math.max(0, obj.h));
+      rect.setAttribute('fill', 'none'); rect.setAttribute('stroke', color); rect.setAttribute('stroke-width', width);
+      node.appendChild(rect);
+    } else if (obj.type === 'ellipse') {
+      var ell = el('ellipse');
+      ell.setAttribute('cx', obj.x + obj.w / 2); ell.setAttribute('cy', obj.y + obj.h / 2);
+      ell.setAttribute('rx', Math.max(0, Math.abs(obj.w) / 2)); ell.setAttribute('ry', Math.max(0, Math.abs(obj.h) / 2));
+      ell.setAttribute('fill', 'none'); ell.setAttribute('stroke', color); ell.setAttribute('stroke-width', width);
+      node.appendChild(ell);
+    } else if (obj.type === 'line') {
+      var ln = el('line');
+      ln.setAttribute('x1', obj.x1); ln.setAttribute('y1', obj.y1);
+      ln.setAttribute('x2', obj.x2); ln.setAttribute('y2', obj.y2);
+      ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', width); ln.setAttribute('stroke-linecap', 'round');
+      node.appendChild(ln);
+    } else if (obj.type === 'arrow') {
+      addArrow(node, obj.x1, obj.y1, obj.x2, obj.y2, color, width);
+    } else if (obj.type === 'text') {
+      var size = clamp(Number(obj.size) || 28, 12, 72);
+      var tx = el('text');
+      tx.setAttribute('x', obj.x); tx.setAttribute('y', obj.y);
+      tx.setAttribute('fill', color);
+      tx.setAttribute('font-size', size);
+      tx.setAttribute('font-family', 'system-ui, sans-serif');
+      tx.setAttribute('dominant-baseline', 'hanging');
+      String(obj.text || '').split('\n').forEach(function (line, i) {
+        var span = el('tspan');
+        span.setAttribute('x', obj.x);
+        span.setAttribute('dy', i === 0 ? '0' : size * 1.2);
+        span.textContent = line || ' ';
+        tx.appendChild(span);
+      });
+      node.appendChild(tx);
+    } else if (obj.type === 'image' && obj.src) {
+      var img = el('image');
+      var url = VTT.assets.url(obj.src);
+      img.setAttribute('href', url);
+      img.setAttributeNS(XLINK, 'href', url);
+      img.setAttribute('x', obj.x); img.setAttribute('y', obj.y);
+      img.setAttribute('width', Math.max(1, obj.w)); img.setAttribute('height', Math.max(1, obj.h));
+      img.setAttribute('preserveAspectRatio', 'none');
+      node.appendChild(img);
+    }
+    if (preview) node.setAttribute('opacity', '0.85');
+    return node;
+  }
+  function paintItems() {
+    while (itemsG.firstChild) itemsG.removeChild(itemsG.firstChild);
+    var list = objects();
+    if (gesture && gesture.live) {
+      list = list.map(function (o) { return o.id === gesture.live.id ? gesture.live : o; });
+    }
+    list.forEach(function (o) { itemsG.appendChild(paintNode(o, false)); });
+    if (gesture && gesture.preview) itemsG.appendChild(paintNode(gesture.preview, true));
+    if (selected && !selectedObj() && !(gesture && gesture.live && gesture.live.id === selected)) selected = '';
+  }
+  function paintHandles() {
+    while (handlesG.firstChild) handlesG.removeChild(handlesG.firstChild);
+    var obj = (gesture && gesture.live) || selectedObj();
+    if (!obj || !VTT.canEdit || textedit && !textedit.hidden) return;
+    if (gesture && gesture.preview) return;
+    var b = bbox(obj);
+    var box = el('rect');
+    box.setAttribute('x', b.x); box.setAttribute('y', b.y);
+    box.setAttribute('width', b.w); box.setAttribute('height', b.h);
+    var accent = cssColor('--accent', '#e94560');
+    var panel = cssColor('--panel', '#16213e');
+    box.setAttribute('fill', 'none');
+    box.setAttribute('stroke', accent);
+    box.setAttribute('stroke-width', 1.5 / zoom);
+    box.setAttribute('stroke-dasharray', (4 / zoom) + ' ' + (3 / zoom));
+    handlesG.appendChild(box);
+    handlesFor(obj).forEach(function (h) {
+      var c = el('rect');
+      var s = 8 / zoom;
+      c.setAttribute('x', h.x - s / 2); c.setAttribute('y', h.y - s / 2);
+      c.setAttribute('width', s); c.setAttribute('height', s);
+      c.setAttribute('fill', panel);
+      c.setAttribute('stroke', accent);
+      c.setAttribute('stroke-width', 1.5 / zoom);
+      handlesG.appendChild(c);
+    });
+  }
+
+  function boardPoint(x, y) {
+    var rect = stage.getBoundingClientRect();
+    var px = (x - rect.left) / zoom;
+    var py = (y - rect.top) / zoom;
+    if (px < -20 || py < -20 || px > BOARD_W + 20 || py > BOARD_H + 20) return null;
+    return { x: clamp(px, 0, BOARD_W), y: clamp(py, 0, BOARD_H) };
+  }
+  function layout() {
+    stage.style.width = BOARD_W + 'px';
+    stage.style.height = BOARD_H + 'px';
+    stage.style.transform = 'scale(' + zoom + ')';
+    sizer.style.width = Math.round(BOARD_W * zoom + PAD * 2) + 'px';
+    sizer.style.height = Math.round(BOARD_H * zoom + PAD * 2) + 'px';
+    svg.setAttribute('width', BOARD_W);
+    svg.setAttribute('height', BOARD_H);
+    svg.setAttribute('viewBox', '0 0 ' + BOARD_W + ' ' + BOARD_H);
+    paperRect.setAttribute('fill', paperColor());
+    if (document.activeElement !== paperInput) paperInput.value = paperColor();
+  }
+  function hintText() {
+    if (!VTT.canEdit) return tr('hintLocked');
+    if (tool === 'select') return tr('hintSelect');
+    if (tool === 'text') return tr('hintText');
+    if (tool === 'image') return tr('hintImage');
+    if (tool === 'pen' || tool === 'rect' || tool === 'ellipse' || tool === 'line' || tool === 'arrow') return tr('hintDraw');
+    return tr('hintView');
+  }
+  function syncChrome() {
+    document.body.classList.toggle('can-edit', !!VTT.canEdit);
+    document.body.classList.toggle('space-pan', spaceDown);
+    TOOLS.forEach(function (id) { document.body.classList.toggle('tool-' + id, tool === id); });
+    TOOLS.forEach(function (id) {
+      var b = document.getElementById('tool-' + id);
+      if (!b) return;
+      b.classList.toggle('on', tool === id);
+      b.setAttribute('aria-pressed', tool === id ? 'true' : 'false');
+      b.title = tr(id);
+    });
+    document.getElementById('inkLabel').textContent = tr('ink');
+    document.getElementById('paperLabel').textContent = tr('paper');
+    document.getElementById('sizeLabel').textContent = textContext() ? tr('size') : tr('width');
+    document.getElementById('undo').textContent = tr('undo');
+    document.getElementById('redo').textContent = tr('redo');
+    document.getElementById('undo').disabled = !undoStack.length || !VTT.canEdit;
+    document.getElementById('redo').disabled = !redoStack.length || !VTT.canEdit;
+    document.getElementById('hint').textContent = hintText();
+    document.getElementById('info').textContent = Math.round(zoom * 100) + '%';
+    var textMode = textContext();
+    widthInput.min = textMode ? 12 : 1;
+    widthInput.max = textMode ? 72 : 32;
+    if (document.activeElement !== widthInput) widthInput.value = textMode ? textSize : strokeW;
+    var obj = selectedObj();
+    if (obj && document.activeElement !== inkInput) inkInput.value = safeColor(obj.color, ink);
+    showWarn(false);
+  }
+  function render() {
+    layout();
+    if (!gesture) paintItems();
+    paintHandles();
+    syncChrome();
+    placeText();
+  }
+  function refreshDraw() {
+    paintItems();
+    paintHandles();
+  }
+
+  function placeImage(src, x, y) {
+    src = cleanSrc(src);
+    if (!src) return false;
+    var w = 240, h = 180;
+    var id = newId();
+    var obj = {
+      id: id, n: nextN(), type: 'image', src: src,
+      x: num(clamp(x - w / 2, 0, BOARD_W - w)),
+      y: num(clamp(y - h / 2, 0, BOARD_H - h)),
+      w: w, h: h
+    };
+    if (!saveObj(obj, true)) return false;
+    selected = id;
+    tool = 'select';
+    var img = new Image();
+    img.onload = function () {
+      var cur = VTT.state.get('o.' + id, null);
+      if (!cur || cur.type !== 'image' || cur.w !== 240 || cur.h !== 180) return;
+      var nw = img.naturalWidth || w, nh = img.naturalHeight || h;
+      var s = Math.min(1, 480 / Math.max(nw, nh));
+      nw = Math.max(16, Math.round(nw * s));
+      nh = Math.max(16, Math.round(nh * s));
+      var cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2;
+      VTT.state.set('o.' + id, Object.assign({}, cur, {
+        w: nw, h: nh,
+        x: num(clamp(cx - nw / 2, 0, Math.max(0, BOARD_W - nw))),
+        y: num(clamp(cy - nh / 2, 0, Math.max(0, BOARD_H - nh)))
+      }));
+    };
+    img.src = VTT.assets.url(src);
+    return true;
+  }
+  function pickImage(p) {
+    VTT.assets.pick({ types: ['image'] }).then(function (path) {
+      if (path && p) placeImage(path, p.x, p.y);
+    });
+  }
+
+  function openText(p, existing) {
+    if (!VTT.canEdit) return;
+    closeText(true);
+    textedit.hidden = false;
+    textedit.value = existing ? String(existing.text || '') : '';
+    textedit.dataset.id = existing ? existing.id : '';
+    textedit.dataset.x = existing ? existing.x : num(p.x);
+    textedit.dataset.y = existing ? existing.y : num(p.y);
+    textedit.dataset.n = existing ? existing.n : '';
+    var size = existing ? clamp(Number(existing.size) || textSize, 12, 72) : textSize;
+    var color = existing ? safeColor(existing.color, ink) : ink;
+    textedit.dataset.size = size;
+    textedit.dataset.color = color;
+    textedit.style.fontSize = size + 'px';
+    textedit.style.color = color;
+    textedit.style.fontFamily = 'system-ui, sans-serif';
+    textedit.style.width = Math.max(120, size * 8) + 'px';
+    textedit.style.height = Math.max(size * 1.4, 36) + 'px';
+    placeText();
+    textedit.focus();
+  }
+  function placeText() {
+    if (textedit.hidden) return;
+    var rect = stage.getBoundingClientRect();
+    var x = Number(textedit.dataset.x) || 0;
+    var y = Number(textedit.dataset.y) || 0;
+    textedit.style.left = (rect.left + x * zoom) + 'px';
+    textedit.style.top = (rect.top + y * zoom) + 'px';
+  }
+  function closeText(commit) {
+    if (textedit.hidden) return;
+    var value = textedit.value.replace(/\r/g, '').slice(0, 500);
+    var id = textedit.dataset.id || '';
+    var x = Number(textedit.dataset.x) || 0;
+    var y = Number(textedit.dataset.y) || 0;
+    var size = Number(textedit.dataset.size) || textSize;
+    var color = textedit.dataset.color || ink;
+    var n = textedit.dataset.n;
+    textedit.hidden = true;
+    textedit.value = '';
+    if (!commit) return;
+    var lines = value.split('\n').slice(0, 8);
+    value = lines.join('\n').trim();
+    if (!value) {
+      if (id) removeObj(id, true);
+      return;
+    }
+    if (id) {
+      var cur = VTT.state.get('o.' + id, null);
+      if (!cur) return;
+      var next = Object.assign({}, cur, { text: value, size: size, color: color });
+      if (next.text === cur.text && next.size === cur.size && next.color === cur.color) return;
+      saveObj(next, true);
+      selected = id;
+      return;
+    }
+    var obj = { id: newId(), n: nextN(), type: 'text', x: num(x), y: num(y), text: value, size: size, color: color };
+    if (n) obj.n = Number(n) || obj.n;
+    if (saveObj(obj, true)) selected = obj.id;
+  }
+
+  function boxFrom(type, x0, y0, x1, y1, color, width) {
+    var x = Math.min(x0, x1), y = Math.min(y0, y1);
+    return {
+      id: 'preview', n: 0, type: type, color: color, width: width,
+      x: num(x), y: num(y), w: num(Math.abs(x1 - x0)), h: num(Math.abs(y1 - y0))
+    };
+  }
+  function endGesture(commit) {
+    var g = gesture;
+    if (!g) return;
+    gesture = null;
+    view.classList.remove('is-panning');
+    if (commit && VTT.canEdit) {
+      if (g.kind === 'pen' && g.preview && g.preview.points && g.preview.points.length >= 2) {
+        var pen = fitInside(g.preview);
+        pen.id = newId();
+        pen.n = nextN();
+        if (saveObj(pen, true)) selected = pen.id;
+      } else if ((g.kind === 'rect' || g.kind === 'ellipse') && g.preview && g.preview.w >= 3 && g.preview.h >= 3) {
+        var box = fitInside(g.preview);
+        box.id = newId();
+        box.n = nextN();
+        if (saveObj(box, true)) selected = box.id;
+      } else if ((g.kind === 'line' || g.kind === 'arrow') && g.preview && dist(g.preview.x1, g.preview.y1, g.preview.x2, g.preview.y2) >= 3) {
+        var ln = fitInside(g.preview);
+        ln.id = newId();
+        ln.n = nextN();
+        if (saveObj(ln, true)) selected = ln.id;
+      } else if ((g.kind === 'move' || g.kind === 'resize') && g.live && g.changed) {
+        var moved = fitInside(g.live);
+        if (saveObj(moved, true)) selected = moved.id;
+      }
+    }
+    render();
+  }
+  function onDown(e) {
+    if (e.button !== 0) return;
+    if (onScrollbar(e)) return;
+    if (e.target.closest('#bar, #textedit')) return;
+    if (!textedit.hidden && e.target !== textedit) closeText(true);
+    var p = boardPoint(e.clientX, e.clientY);
+    if (spaceDown || !p) {
+      if (spaceDown || tool === 'select') {
+        if (!p && !spaceDown) return;
+      }
+    }
+    if (spaceDown || !VTT.canEdit) {
+      startPan(e);
+      return;
+    }
+    if (tool === 'image') {
+      if (p) pickImage(p);
+      return;
+    }
+    if (tool === 'text') {
+      if (p) openText(p, null);
+      return;
+    }
+    if (tool === 'select') {
+      var current = selectedObj();
+      if (current) {
+        var handle = hitHandle(p, current);
+        if (handle) {
+          e.preventDefault();
+          try { view.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+          gesture = { kind: 'resize', id: current.id, handle: handle, origin: clone(current), live: clone(current), changed: false };
+          return;
+        }
+      }
+      var hit = p ? hitTest(p) : null;
+      if (hit && p) {
+        e.preventDefault();
+        try { view.setPointerCapture(e.pointerId); } catch (err2) { /* ignore */ }
+        selected = hit.id;
+        gesture = { kind: 'move', id: hit.id, origin: clone(hit), live: clone(hit), x: p.x, y: p.y, changed: false };
+        refreshDraw();
+        syncChrome();
+        return;
+      }
+      selected = '';
+      startPan(e);
+      return;
+    }
+    if (!p) return;
+    e.preventDefault();
+    try { view.setPointerCapture(e.pointerId); } catch (err3) { /* ignore */ }
+    if (tool === 'pen') {
+      gesture = { kind: 'pen', preview: { id: 'preview', type: 'pen', color: ink, width: strokeW, points: [[num(p.x), num(p.y)]] } };
+    } else if (tool === 'line' || tool === 'arrow') {
+      gesture = { kind: tool, x: p.x, y: p.y, preview: { id: 'preview', type: tool, color: ink, width: strokeW, x1: num(p.x), y1: num(p.y), x2: num(p.x), y2: num(p.y) } };
+    } else {
+      gesture = { kind: tool, x: p.x, y: p.y, preview: boxFrom(tool, p.x, p.y, p.x, p.y, ink, strokeW) };
+    }
+    refreshDraw();
+  }
+  function startPan(e) {
+    e.preventDefault();
+    try { view.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    gesture = { kind: 'pan', x: e.clientX, y: e.clientY, sl: view.scrollLeft, st: view.scrollTop };
+    view.classList.add('is-panning');
+  }
+  function onMove(e) {
+    if (gesture && (e.buttons & 1) === 0 && gesture.kind !== 'pan') {
+      endGesture(true);
+      return;
+    }
+    if (!gesture) return;
+    if (gesture.kind === 'pan') {
+      view.scrollLeft = gesture.sl - (e.clientX - gesture.x);
+      view.scrollTop = gesture.st - (e.clientY - gesture.y);
+      placeText();
+      return;
+    }
+    var p = boardPoint(e.clientX, e.clientY);
+    if (!p) return;
+    if (gesture.kind === 'pen') {
+      var pts = gesture.preview.points;
+      var last = pts[pts.length - 1];
+      if (dist(last[0], last[1], p.x, p.y) < 3) return;
+      if (pts.length >= MAX_POINTS) pts[pts.length - 1] = [num(p.x), num(p.y)];
+      else pts.push([num(p.x), num(p.y)]);
+      refreshDraw();
+      return;
+    }
+    if (gesture.kind === 'move') {
+      gesture.live = translate(gesture.origin, p.x - gesture.x, p.y - gesture.y);
+      gesture.changed = true;
+      refreshDraw();
+      return;
+    }
+    if (gesture.kind === 'resize') {
+      gesture.live = applyHandle(gesture.origin, gesture.handle, p);
+      gesture.changed = true;
+      refreshDraw();
+      return;
+    }
+    if (gesture.kind === 'line' || gesture.kind === 'arrow') {
+      gesture.preview.x2 = num(p.x);
+      gesture.preview.y2 = num(p.y);
+      refreshDraw();
+      return;
+    }
+    if (gesture.kind === 'rect' || gesture.kind === 'ellipse') {
+      gesture.preview = boxFrom(gesture.kind, gesture.x, gesture.y, p.x, p.y, ink, strokeW);
+      refreshDraw();
+    }
+  }
+  function applyStyle() {
+    var obj = selectedObj();
+    if (!obj || !VTT.canEdit || obj.type === 'image') return;
+    var next = clone(obj);
+    next.color = ink;
+    if (next.type === 'text') next.size = textSize;
+    else next.width = strokeW;
+    if (JSON.stringify(next) === JSON.stringify(obj)) return;
+    VTT.state.set('o.' + obj.id, next);
+  }
+
+  function bootTools() {
+    var bar = document.getElementById('tools');
+    TOOLS.forEach(function (id) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.id = 'tool-' + id;
+      b.title = tr(id);
+      b.innerHTML = icon(id);
+      b.addEventListener('click', function () {
+        if (!textedit.hidden) closeText(true);
+        tool = id;
+        render();
+      });
+      bar.appendChild(b);
+    });
+  }
+
+  VTT.ready(function () {
+    paperRect = el('rect');
+    paperRect.setAttribute('x', '0');
+    paperRect.setAttribute('y', '0');
+    paperRect.setAttribute('width', BOARD_W);
+    paperRect.setAttribute('height', BOARD_H);
+    itemsG = el('g');
+    handlesG = el('g');
+    svg.appendChild(paperRect);
+    svg.appendChild(itemsG);
+    svg.appendChild(handlesG);
+    bootTools();
+    render();
+    VTT.state.onChange(function () { if (!gesture) render(); });
+    VTT.onPermission(function () { if (!VTT.canEdit) { endGesture(false); closeText(false); } render(); });
+    VTT.drop.on('map-asset', function (payload, info) {
+      view.classList.remove('is-hot');
+      if (!VTT.canEdit || !payload || !payload.src) return false;
+      var p = boardPoint(info.x, info.y);
+      if (!p) return false;
+      return placeImage(payload.src, p.x, p.y);
+    });
+    VTT.drop.hover('map-asset', function (payload, info) {
+      var hot = !!(info && info.active && payload && payload.src);
+      view.classList.toggle('is-hot', hot);
+    });
+    document.getElementById('zin').addEventListener('click', function () {
+      zoom = Math.min(3, +(zoom + 0.25).toFixed(2));
+      render();
+    });
+    document.getElementById('zout').addEventListener('click', function () {
+      zoom = Math.max(0.25, +(zoom - 0.25).toFixed(2));
+      render();
+    });
+    document.getElementById('undo').addEventListener('click', undo);
+    document.getElementById('redo').addEventListener('click', redo);
+    inkInput.addEventListener('input', function () { ink = safeColor(inkInput.value, ink); });
+    inkInput.addEventListener('change', function () {
+      ink = safeColor(inkInput.value, ink);
+      var obj = selectedObj();
+      if (!obj || obj.type === 'image') return;
+      var snap = snapshotKeys(['o.' + obj.id]);
+      applyStyle();
+      var now = snapshotKeys(['o.' + obj.id]);
+      if (JSON.stringify(now) !== JSON.stringify(snap)) pushUndo(snap);
+    });
+    paperInput.addEventListener('input', function () {
+      paperRect.setAttribute('fill', safeColor(paperInput.value, '#f4efe4'));
+    });
+    paperInput.addEventListener('change', function () {
+      var col = safeColor(paperInput.value, '#f4efe4');
+      var before = snapshotKeys(['paper']);
+      if (JSON.stringify(before.paper) === JSON.stringify(col)) return;
+      if (stateBytes({ paper: col }) > MAX_BYTES) { showWarn(true); paperInput.value = paperColor(); return; }
+      pushUndo(before);
+      VTT.state.set('paper', col);
+    });
+    widthInput.addEventListener('pointerdown', function () {
+      var obj = selectedObj();
+      styleSnap = (obj && obj.type !== 'image') ? snapshotKeys(['o.' + obj.id]) : null;
+    });
+    widthInput.addEventListener('input', function () {
+      var v = Number(widthInput.value);
+      if (textContext()) textSize = clamp(v, 12, 72);
+      else strokeW = clamp(v, 1, 32);
+      if (styleTimer) clearTimeout(styleTimer);
+      styleTimer = setTimeout(applyStyle, 120);
+    });
+    widthInput.addEventListener('change', function () {
+      if (styleTimer) { clearTimeout(styleTimer); styleTimer = null; }
+      applyStyle();
+      if (!styleSnap) return;
+      var now = snapshotKeys(Object.keys(styleSnap));
+      if (JSON.stringify(now) !== JSON.stringify(styleSnap)) pushUndo(styleSnap);
+      styleSnap = null;
+      syncChrome();
+    });
+    view.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      zoom = Math.max(0.25, Math.min(3, +(zoom + (e.deltaY < 0 ? 0.1 : -0.1)).toFixed(2)));
+      render();
+    }, { passive: false });
+    view.addEventListener('pointerdown', onDown);
+    view.addEventListener('dblclick', function (e) {
+      if (tool !== 'select' || !VTT.canEdit) return;
+      var p = boardPoint(e.clientX, e.clientY);
+      if (!p) return;
+      var hit = hitTest(p);
+      if (hit && hit.type === 'text') openText(p, hit);
+    });
+    view.addEventListener('scroll', placeText);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', function () { endGesture(true); });
+    window.addEventListener('pointercancel', function () { endGesture(false); });
+    view.addEventListener('lostpointercapture', function () { endGesture(true); });
+    window.addEventListener('blur', function () { spaceDown = false; endGesture(true); });
+    textedit.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); closeText(true); render(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeText(false); render(); }
+    });
+    textedit.addEventListener('blur', function () {
+      if (textedit.hidden) return;
+      closeText(true);
+      render();
+    });
+    window.addEventListener('keydown', function (e) {
+      if (e.code === 'Space' && !e.repeat && !typingTarget(e)) {
+        spaceDown = true;
+        e.preventDefault();
+        document.body.classList.add('space-pan');
+      }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !typingTarget(e)) {
+        var key = e.key.toLowerCase();
+        if (key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); return; }
+        if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); redo(); return; }
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selected && !typingTarget(e)) {
+        e.preventDefault();
+        removeObj(selected, true);
+        return;
+      }
+      if (e.key === 'Escape') {
+        if (gesture) { endGesture(false); e.preventDefault(); return; }
+        if (!textedit.hidden) { closeText(false); e.preventDefault(); render(); return; }
+        if (selected) { selected = ''; e.preventDefault(); render(); }
+      }
+    }, true);
+    window.addEventListener('keyup', function (e) {
+      if (e.code !== 'Space') return;
+      spaceDown = false;
+      document.body.classList.remove('space-pan');
+    });
+    document.addEventListener('contextmenu', function (e) {
+      if (e.target.closest('input, textarea')) return;
+      e.preventDefault();
+      if (gesture) endGesture(false);
+    });
+  });
+})();
+</script>
+</body>
+</html>

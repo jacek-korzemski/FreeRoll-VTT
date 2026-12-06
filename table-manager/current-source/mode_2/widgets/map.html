@@ -40,7 +40,7 @@
     width: 22px; height: 22px; padding: 0; border-radius: 50%;
     display: inline-flex; align-items: center; justify-content: center;
   }
-  #hint { color: var(--dim); font-size: 11px; flex: 1 1 180px; line-height: 1.3; }
+  #hint { color: var(--dim); font-size: 11px; flex: 0 1 240px; max-width: 240px; line-height: 1.3; }
   #mapwrap { flex: 1; min-height: 0; position: relative; display: flex; }
   #view {
     flex: 1; min-width: 0; min-height: 0; overflow: auto; position: relative;
@@ -86,14 +86,31 @@
   .token-label.lower { top: calc(100% + 2px); }
   .token.editing .token-label { pointer-events: auto; overflow: visible; }
   .token-label input { width: 120px; text-align: center; }
-  .token-ui, .token-edit, .token-confirm { position: absolute; left: 50%; transform: translateX(-50%); display: none; gap: 4px; z-index: 6; }
-  .token:hover .token-ui, .token.open .token-ui, .token.editing .token-edit, .token.confirming .token-confirm { display: flex; }
-  .token-ui { top: 2px; bottom: auto; }
-  .token-trash { position: absolute; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); display: none; z-index: 6; }
-  .token:hover .token-trash, .token.open .token-trash { display: block; }
-  .token-edit { top: 50%; transform: translate(-50%, -50%); flex-direction: column; align-items: center; background: rgba(0,0,0,.55); padding: 4px; border-radius: 8px; }
-  .token-confirm { top: 50%; transform: translate(-50%, -50%); flex-direction: column; align-items: center; background: rgba(0,0,0,.72); color: #fff; padding: 6px; border-radius: 8px; font-size: 12px; width: max-content; }
-  .token button { width: 28px; height: 28px; border-radius: 50%; padding: 0; line-height: 1; }
+  body.tool-idle .token:hover:not(.editing):not(.confirming) .token-label.upper,
+  body.tool-idle .token.open:not(.editing):not(.confirming) .token-label.upper { bottom: calc(100% + 26px); }
+  body.tool-idle .token:hover:not(.editing):not(.confirming) .token-label.lower,
+  body.tool-idle .token.open:not(.editing):not(.confirming) .token-label.lower { top: calc(100% + 26px); }
+  .token-edit, .token-confirm {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    display: none; gap: 4px; z-index: 6; flex-direction: column; align-items: center;
+  }
+  .token.editing .token-edit, .token.confirming .token-confirm { display: flex; }
+  .token-edit { background: rgba(0,0,0,.55); padding: 4px; border-radius: 8px; }
+  .token-confirm { background: rgba(0,0,0,.72); color: #fff; padding: 6px; border-radius: 8px; font-size: 12px; width: max-content; }
+  .token-arc { position: absolute; inset: 0; z-index: 6; display: none; pointer-events: none; }
+  .token:hover .token-arc, .token.open .token-arc { display: block; }
+  .token-arc-pad {
+    position: absolute; left: -22px; top: -22px; width: calc(100% + 44px); height: calc(100% + 44px);
+    pointer-events: auto;
+  }
+  .token-arc button {
+    position: absolute; z-index: 1; pointer-events: auto; transform: translate(-50%, -50%);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+  .token button {
+    width: 28px; height: 28px; border-radius: 50%; padding: 0; margin: 0; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
   .token button.danger { border-color: var(--danger); color: var(--danger); }
   .map-el { z-index: 2; pointer-events: none; transition: filter 0.15s, outline 0.15s; }
   .map-el img { display: block; width: auto; height: auto; max-width: none; pointer-events: none; -webkit-user-drag: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.45)); }
@@ -155,16 +172,106 @@
   body.tool-erase-tokens .token { cursor: crosshair; }
   body.tool-erase-tokens .token:hover .erase-mark,
   body.tool-erase-el .map-el:hover .erase-mark { display: flex; }
-  body.tool-erase-tokens .token:hover .token-ui,
-  body.tool-erase-tokens .token:hover .token-trash,
-  body.tool-erase-tokens .token.open .token-ui,
-  body.tool-erase-tokens .token.open .token-trash { display: none; }
+  body.tool-erase-tokens .token:hover .token-arc,
+  body.tool-erase-tokens .token.open .token-arc { display: none; }
   .ghost-anchor { position: absolute; outline: 2px dashed var(--accent); background: rgba(var(--accent-rgb), .18); }
   .ghost-anchor.blocked { outline-color: var(--danger); background: rgba(239,68,68,.25); }
   .ghost-img { position: absolute; transform: translate(-50%, -50%); opacity: .8; }
   .ghost-img img { display: block; pointer-events: none; -webkit-user-drag: none; }
   .ghost-bounds { position: absolute; outline: 1px dashed rgba(255,255,255,.7); pointer-events: none; }
   #ping { width: 0; height: 0; z-index: 40; }
+  #fog, #fogsvg { position: absolute; left: 0; top: 0; display: none; }
+  #fog { z-index: 20; }
+  #fogsvg { z-index: 21; pointer-events: none; }
+  body.fog-edit:not(.space-pan) #fog { cursor: crosshair; }
+  body.fog-edit.fog-pick:not(.space-pan) #fog { cursor: default; }
+  body.space-pan #fog { pointer-events: none !important; }
+  body.fog-edit .token, body.fog-edit .map-el { pointer-events: none !important; }
+  #fogToggle {
+    display: none; flex: none; height: 30px; padding: 0 12px; border-radius: 9px;
+    align-items: center; white-space: nowrap;
+  }
+  #fogToggle.show { display: inline-flex; }
+  #fogToggle.on {
+    color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.22);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.75);
+  }
+  #fogdock {
+    display: none; flex: none; flex-wrap: nowrap;
+    align-items: flex-start; justify-content: flex-start; gap: 10px;
+    overflow-x: auto; overflow-y: hidden;
+    padding: 8px 10px 14px;
+    border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.08);
+    background: rgba(0, 0, 0, 0.28);
+    scrollbar-width: auto; scrollbar-color: rgba(var(--scrollbar-rgb), 0.55) transparent;
+  }
+  #fogdock.show { display: flex; }
+  #fogdock[hidden] { display: none !important; }
+  #fogdock::-webkit-scrollbar { height: 12px; }
+  #fogdock::-webkit-scrollbar-track { background: transparent; }
+  #fogdock::-webkit-scrollbar-thumb {
+    background: rgba(var(--scrollbar-rgb), 0.45); border-radius: 8px;
+    border: 2px solid transparent; background-clip: padding-box;
+  }
+  #fogdock::-webkit-scrollbar-thumb:hover { background: rgba(var(--scrollbar-rgb), 0.75); background-clip: padding-box; }
+  #fogdock::-webkit-scrollbar-corner { background: transparent; }
+  #fogHead { display: flex; flex: none; align-items: center; gap: 8px; }
+  #fogHead .fog-sep {
+    width: 1px; height: 20px; flex: none;
+    background: rgba(var(--text-strong-rgb), 0.18);
+  }
+  #fogEditTools {
+    display: flex; flex: 1 0 300px; flex-wrap: wrap;
+    align-items: center; align-content: flex-start; justify-content: flex-start;
+    gap: 8px; min-width: 300px;
+    margin-left: 2px; padding-left: 12px;
+    border-left: 1px solid rgba(var(--text-strong-rgb), 0.18);
+  }
+  #fogEditTools[hidden] { display: none !important; }
+  .fog-group { display: inline-flex; align-items: center; flex: none; height: 32px; }
+  .fog-group[hidden] { display: none !important; }
+  .fog-group .cap {
+    font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+    color: var(--dim); padding: 0 8px 0 2px; white-space: nowrap;
+  }
+  .fog-pills {
+    display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+    border-radius: 9px; background: rgba(0, 0, 0, 0.35);
+  }
+  #fogdock button {
+    height: 26px; padding: 0 10px; border-radius: 7px; font-size: 12px; white-space: nowrap;
+  }
+  #fogdock button.icon {
+    width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+  }
+  #fogdock button.on {
+    color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.22);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.75);
+  }
+  .zoom { position: relative; flex: none; }
+  #zoomBtn {
+    width: 30px; height: 30px; padding: 0; border-radius: 9px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  #zoomBtn.on {
+    color: var(--accent);
+    background: rgba(var(--accent-rgb), 0.22);
+    box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.75);
+  }
+  #zoomMenu {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 40;
+    display: flex; align-items: center; gap: 4px;
+    padding: 4px; border-radius: 9px;
+    background: var(--panel); border: 1px solid var(--border);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  #zoomMenu[hidden] { display: none !important; }
+  #zoomMenu button { width: 28px; height: 28px; padding: 0; border-radius: 7px; }
+  #info { min-width: 46px; text-align: center; color: var(--dim); font-size: 12px; }
+  #fogBrushLabel { padding-right: 2px; }
+  #fogdock input[type=range] { width: 92px; margin: 0 4px; }
   .ping-dot, .ping-ring { position: absolute; left: 0; top: 0; border-radius: 50%; transform: translate(-50%, -50%); }
   .ping-dot { width: 16px; height: 16px; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
   .ping-ring { width: 18px; height: 18px; border: 2px solid var(--accent); animation: ping 1.4s ease-out infinite; }
@@ -180,23 +287,75 @@
 <body>
 <div id="bar">
   <span class="edit iconbar" id="quick"></span>
+  <button type="button" id="fogToggle">Fog</button>
   <span id="chip" hidden></span>
   <span id="hint"></span>
   <span class="edit" id="scene">
     <button id="bg" type="button">Background</button>
     <button id="addToken" type="button">+ Token</button>
-    <label><input type="checkbox" id="showGrid" checked> <span id="gridLabel">grid</span></label>
-    <label><span id="cellLabel">cell</span> <input type="number" id="cell" min="16" max="256" step="4"></label>
+    <label id="gridField"><input type="checkbox" id="showGrid" checked> <span id="gridLabel">grid</span> <input type="number" id="cell" min="16" max="256" step="4"></label>
   </span>
-  <button id="zin" type="button" title="Zoom in">+</button>
-  <button id="zout" type="button" title="Zoom out">&minus;</button>
-  <span id="info" style="color:var(--dim);font-size:12px"></span>
+  <div class="zoom" id="zoom">
+    <button id="zoomBtn" type="button" title="Zoom"></button>
+    <div id="zoomMenu" hidden>
+      <button id="zout" type="button" title="Zoom out">&minus;</button>
+      <span id="info">100%</span>
+      <button id="zin" type="button" title="Zoom in">+</button>
+    </div>
+  </div>
+</div>
+<div id="fogdock" hidden>
+  <div id="fogHead">
+    <div class="fog-group" id="fogMode">
+      <span class="cap" id="fogModeCap">Mode</span>
+      <span class="fog-pills">
+        <button type="button" id="fogModeGrid">Cells</button>
+        <button type="button" id="fogModeShapes">Shapes</button>
+      </span>
+    </div>
+    <span class="fog-sep"></span>
+    <div class="fog-group" id="fogEditWrap">
+      <button type="button" id="fogEditBtn">Edit</button>
+    </div>
+  </div>
+  <div id="fogEditTools" hidden>
+    <div class="fog-group" id="fogAct">
+      <span class="cap" id="fogActCap">Action</span>
+      <span class="fog-pills">
+        <button type="button" id="fogReveal">Show</button>
+        <button type="button" id="fogHide">Hide</button>
+      </span>
+    </div>
+    <div class="fog-group" id="fogGridTools">
+      <span class="cap" id="fogBrushLabel">Brush</span>
+      <input id="fogBrush" type="range" min="1" max="10" value="3">
+    </div>
+    <div class="fog-group" id="fogShapeTools" hidden>
+      <span class="cap" id="fogShapeCap">Shape</span>
+      <span class="fog-pills">
+        <button type="button" class="icon" id="fogRect" title="Rectangle"></button>
+        <button type="button" class="icon" id="fogEllipse" title="Ellipse"></button>
+        <button type="button" class="icon" id="fogPoly" title="Polygon"></button>
+        <button type="button" class="icon" id="fogFree" title="Freehand"></button>
+        <button type="button" class="icon" id="fogPick" title="Select"></button>
+      </span>
+    </div>
+    <div class="fog-group" id="fogBulk">
+      <span class="fog-pills">
+        <button type="button" id="fogAllShow">Reveal all</button>
+        <button type="button" id="fogAllHide">Hide all</button>
+        <button type="button" id="fogDel">Delete</button>
+      </span>
+    </div>
+  </div>
 </div>
 <div id="mapwrap">
   <div id="view"><div id="sizer"><div id="stage">
     <img id="mapbg" alt="">
     <div id="grid"></div>
     <div id="pieces"></div>
+    <canvas id="fog"></canvas>
+    <svg id="fogsvg" xmlns="http://www.w3.org/2000/svg"></svg>
     <div id="ghost" hidden></div>
     <div id="ping" hidden>
       <span class="ping-dot"></span>
@@ -220,8 +379,9 @@
 (function () {
   var STR = {
     pl: {
-      background: 'Tło', addToken: '+ Token', grid: 'siatka', cell: 'kratka', bgFail: 'Nie udało się wczytać tła',
+      background: 'Tło', addToken: '+ Token', grid: 'grid', cell: 'kratka', bgFail: 'Nie udało się wczytać tła',
       note: 'Notatka', save: 'Zapisz', close: 'Zamknij', upper: 'Nazwa u góry', lower: 'Nazwa u dołu',
+      tokenEdit: 'Rozmiar i nazwa', tokenDup: 'Duplikuj', tokenDel: 'Usuń',
       deleteAsk: 'Usunąć token?', yes: 'Tak', no: 'Nie',
       move: 'Przesuń', rotCw: 'Obróć w prawo', rotCcw: 'Obróć w lewo', grow: 'Powiększ', shrink: 'Pomniejsz', delEl: 'Usuń element',
       select: 'Zaznacz i przesuwaj', eraseTokens: 'Gumka tokenów', eraseElements: 'Gumka elementów',
@@ -232,11 +392,22 @@
       hintEdit: 'LPM: menu elementu · PPM / Esc: odłóż · Spacja: przesuń',
       hintPing: 'LPM: ping · PPM / Esc: odłóż · Spacja: przesuń',
       hintLocked: 'Mapa jest zablokowana — narzędzie nie zadziała',
-      migrateFail: 'Nie udało się przenieść starych tokenów. Odśwież stół.'
+      migrateFail: 'Nie udało się przenieść starych tokenów. Odśwież stół.',
+      fog: 'Mgła', fogGrid: 'Kratki', fogShapes: 'Kształty', fogEdit: 'Edycja',
+      fogReveal: 'Pokaż', fogHide: 'Schowaj', fogBrush: 'Pędzel',
+      fogCapMode: 'Tryb', fogCapAct: 'Akcja', fogCapShape: 'Kształt',
+      fogRect: 'Prostokąt', fogEllipse: 'Elipsa', fogPoly: 'Wielokąt', fogFree: 'Odręcznie',
+      fogPick: 'Zaznacz', fogDel: 'Usuń', fogAllShow: 'Odkryj wszystko', fogAllHide: 'Zakryj wszystko',
+      hintFogGrid: 'LPM: maluj kratki · Spacja: przesuń mapę · Esc: koniec edycji',
+      hintFogShape: 'LPM: narysuj kształt · PPM: anuluj · Spacja: przesuń · Esc: koniec',
+      hintFogPoly: 'LPM: punkt · blisko pierwszego lub Enter: zamknij · Esc: anuluj',
+      hintFogPick: 'LPM: zaznacz kształt · Delete: usuń · Esc: koniec edycji',
+      fogFull: 'Mgła nie mieści się w danych mapy.'
     },
     en: {
       background: 'Background', addToken: '+ Token', grid: 'grid', cell: 'cell', bgFail: 'Background failed to load',
       note: 'Note', save: 'Save', close: 'Close', upper: 'Name above', lower: 'Name below',
+      tokenEdit: 'Size and name', tokenDup: 'Duplicate', tokenDel: 'Delete',
       deleteAsk: 'Delete this token?', yes: 'Yes', no: 'No',
       move: 'Move', rotCw: 'Rotate clockwise', rotCcw: 'Rotate counter-clockwise', grow: 'Grow', shrink: 'Shrink', delEl: 'Delete element',
       select: 'Select and pan', eraseTokens: 'Erase tokens', eraseElements: 'Erase map elements',
@@ -247,7 +418,17 @@
       hintEdit: 'Left click: element menu · right click / Esc: put away · Space: pan',
       hintPing: 'Left click: ping · right click / Esc: put away · Space: pan',
       hintLocked: 'This map is locked, so the tool will not apply',
-      migrateFail: 'Could not move the old tokens. Reload the table.'
+      migrateFail: 'Could not move the old tokens. Reload the table.',
+      fog: 'Fog', fogGrid: 'Cells', fogShapes: 'Shapes', fogEdit: 'Edit',
+      fogReveal: 'Show', fogHide: 'Hide', fogBrush: 'Brush',
+      fogCapMode: 'Mode', fogCapAct: 'Action', fogCapShape: 'Shape',
+      fogRect: 'Rectangle', fogEllipse: 'Ellipse', fogPoly: 'Polygon', fogFree: 'Freehand',
+      fogPick: 'Select', fogDel: 'Delete', fogAllShow: 'Reveal all', fogAllHide: 'Hide all',
+      hintFogGrid: 'Left drag: paint cells · Space: pan · Esc: stop editing',
+      hintFogShape: 'Left drag: draw a shape · right click: cancel · Space: pan · Esc: stop',
+      hintFogPoly: 'Left click: add a point · near the first point or Enter: close · Esc: cancel',
+      hintFogPick: 'Left click: select a shape · Delete: remove · Esc: stop editing',
+      fogFull: 'Fog does not fit in this map’s data.'
     }
   };
   var QUICK = [
@@ -265,7 +446,13 @@
     ping: '<circle cx="12" cy="12" r="6.25"/><circle cx="12" cy="12" r="2.3"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2"/><circle cx="12" cy="12" r="0.7" fill="currentColor" stroke="none"/>',
     element: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 15l4.5-3.5 2.5 2 3-2.2L20 16"/>',
     token: '<circle cx="12" cy="8" r="3.2"/><path d="M6.5 19.5c1.2-2.8 3.1-4.2 5.5-4.2s4.3 1.4 5.5 4.2"/>',
-    close: '<path d="M6 6l12 12M18 6L6 18"/>'
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    fogRect: '<rect x="4.5" y="6" width="15" height="12" rx="1.5"/>',
+    fogEllipse: '<ellipse cx="12" cy="12" rx="7.5" ry="5"/>',
+    fogPoly: '<path d="M12 4.5 20 18.5H4Z"/>',
+    fogFree: '<path d="M4 15.5c2.2-5 4.2-1.2 6.6-4.2 2.2-2.8 4-1 6.2-3.6 1.2-1.4 2.2-1.2 3.2.4"/>',
+    fogPick: '<path d="M5 3.25 18.4 12.8l-5.3 1.15 2.35 5-2.1 1-2.35-5.05-3.9 4.1L5 3.25Z" fill="currentColor" stroke="none"/>',
+    zoom: '<circle cx="10.5" cy="10.5" r="5.25"/><path d="m14.6 14.6 4.2 4.2"/>'
   };
   var TOOL_KEY = {
     'place-element': 'placeElement', 'place-token': 'placeToken', 'erase-token': 'eraseTokens',
@@ -319,6 +506,20 @@
   var migrating = false;
   var migrateAttempts = 0;
   var migrateFailed = false;
+  var fogEdit = false;
+  var fogOp = 'reveal';
+  var fogKind = 'rect';
+  var fogBrush = 3;
+  var fogSel = '';
+  var fogPoly = null;
+  var fogDrag = null;
+  var fogTimer = null;
+  var fogPending = null;
+  var fogWarn = false;
+  var fogCanvas = document.getElementById('fog');
+  var fogSvg = document.getElementById('fogsvg');
+  var FOG_CAP = 1024;
+  var SVGNS = 'http://www.w3.org/2000/svg';
 
   function tr(key) {
     var lang = (VTT.lang === 'pl') ? 'pl' : 'en';
@@ -532,6 +733,646 @@
     return null;
   }
 
+  function r2(v) {
+    var n = Number(v);
+    if (!isFinite(n)) n = 0;
+    return Math.round(n * 100) / 100;
+  }
+  function fogAlpha() { return isGm() ? 0.75 : 1; }
+  function readFog() {
+    var f = VTT.state.get('fog', null);
+    if (!f || typeof f !== 'object' || Array.isArray(f)) return { on: false, mode: 'grid', grid: null, shapes: [] };
+    return {
+      on: !!f.on,
+      mode: f.mode === 'shapes' ? 'shapes' : 'grid',
+      grid: (f.grid && typeof f.grid === 'object' && !Array.isArray(f.grid)) ? f.grid : null,
+      shapes: Array.isArray(f.shapes) ? f.shapes : []
+    };
+  }
+  function fogNow() { return fogPending || readFog(); }
+  function cleanShapes(list) {
+    var out = [];
+    var src = Array.isArray(list) ? list : [];
+    for (var i = 0; i < src.length && out.length < 80; i++) {
+      var s = src[i];
+      if (!s || typeof s !== 'object') continue;
+      if (s.kind !== 'rect' && s.kind !== 'ellipse' && s.kind !== 'poly') continue;
+      if (s.op !== 'reveal' && s.op !== 'hide') continue;
+      var id = (typeof s.id === 'string' && s.id) ? s.id.slice(0, 40) : '';
+      if (!id) continue;
+      if (s.kind === 'poly') {
+        if (!Array.isArray(s.points) || s.points.length < 3) continue;
+        var pts = [];
+        for (var p = 0; p < s.points.length && pts.length < 200; p++) {
+          var pt = s.points[p];
+          if (!pt || !isFinite(pt[0]) || !isFinite(pt[1])) continue;
+          pts.push([r2(pt[0]), r2(pt[1])]);
+        }
+        if (pts.length < 3) continue;
+        out.push({ id: id, op: s.op, kind: 'poly', points: pts });
+      } else if (isFinite(s.x) && isFinite(s.y) && isFinite(s.w) && isFinite(s.h) && (Math.abs(s.w) >= 0.05 || Math.abs(s.h) >= 0.05)) {
+        out.push({ id: id, op: s.op, kind: s.kind, x: r2(s.x), y: r2(s.y), w: r2(s.w), h: r2(s.h) });
+      }
+    }
+    return out;
+  }
+  function fogDoc(over) {
+    var base = fogNow();
+    over = over || {};
+    return {
+      on: ('on' in over) ? !!over.on : !!base.on,
+      mode: over.mode ? (over.mode === 'shapes' ? 'shapes' : 'grid') : (base.mode === 'shapes' ? 'shapes' : 'grid'),
+      grid: ('grid' in over) ? over.grid : base.grid,
+      shapes: ('shapes' in over) ? over.shapes : base.shapes
+    };
+  }
+  function fogTooBig(next) {
+    var all = VTT.state.all();
+    all.fog = next;
+    var s = JSON.stringify(all);
+    var n = window.TextEncoder ? new TextEncoder().encode(s).length : s.length;
+    return n > 380000;
+  }
+  function flushFog() {
+    if (fogTimer) { clearTimeout(fogTimer); fogTimer = null; }
+    if (!fogPending || !isGm() || !VTT.canEdit) return;
+    var next = fogPending;
+    fogPending = null;
+    VTT.state.set('fog', next);
+  }
+  function saveFog(next, debounce) {
+    if (!isGm() || !VTT.canEdit) return false;
+    next = {
+      on: !!next.on,
+      mode: next.mode === 'shapes' ? 'shapes' : 'grid',
+      grid: next.grid || null,
+      shapes: cleanShapes(next.shapes)
+    };
+    if (fogTooBig(next)) {
+      fogWarn = true;
+      return false;
+    }
+    fogWarn = false;
+    fogPending = next;
+    paintFog();
+    if (fogTimer) clearTimeout(fogTimer);
+    fogTimer = null;
+    if (debounce) fogTimer = setTimeout(flushFog, 200);
+    else flushFog();
+    return true;
+  }
+  function fogSpec() {
+    var c = cell();
+    var w = Math.max(1, lastSize.w || 1);
+    var h = Math.max(1, lastSize.h || 1);
+    var cols = Math.max(1, Math.ceil(w / c));
+    var rows = Math.max(1, Math.ceil(h / c));
+    var step = c;
+    if (cols > FOG_CAP || rows > FOG_CAP) {
+      var mul = Math.max(cols / FOG_CAP, rows / FOG_CAP);
+      step = c * mul;
+      cols = Math.min(FOG_CAP, Math.max(1, Math.ceil(w / step)));
+      rows = Math.min(FOG_CAP, Math.max(1, Math.ceil(h / step)));
+    }
+    return { cols: cols, rows: rows, step: step };
+  }
+  function fogBytes(cols, rows) { return Math.ceil((cols * rows) / 8); }
+  function decodeBits(b64, len) {
+    var bits = new Uint8Array(len);
+    if (!b64 || typeof b64 !== 'string') return bits;
+    try {
+      var bin = atob(b64);
+      for (var i = 0; i < bin.length && i < len; i++) bits[i] = bin.charCodeAt(i) & 255;
+    } catch (e) { /* ignore */ }
+    return bits;
+  }
+  function encodeBits(bits) {
+    var any = false;
+    var s = '';
+    for (var i = 0; i < bits.length; i++) {
+      if (bits[i]) any = true;
+      s += String.fromCharCode(bits[i]);
+    }
+    return any ? btoa(s) : '';
+  }
+  function bitOn(bits, cols, x, y) {
+    var i = y * cols + x;
+    return (bits[i >> 3] & (1 << (i & 7))) !== 0;
+  }
+  function setBit(bits, cols, rows, x, y, on) {
+    if (x < 0 || y < 0 || x >= cols || y >= rows) return;
+    var i = y * cols + x;
+    var bi = i >> 3;
+    var m = 1 << (i & 7);
+    if (on) bits[bi] |= m;
+    else bits[bi] &= ~m;
+  }
+  function ensureBits(grid, spec) {
+    var bits = new Uint8Array(fogBytes(spec.cols, spec.rows));
+    if (!grid || !grid.c || !grid.r) return bits;
+    var gc = grid.c | 0;
+    var gr = grid.r | 0;
+    if (gc < 1 || gr < 1) return bits;
+    var old = decodeBits(grid.bits, fogBytes(gc, gr));
+    var cols = Math.min(spec.cols, gc);
+    var rows = Math.min(spec.rows, gr);
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < cols; x++) {
+        var oi = y * gc + x;
+        if ((old[oi >> 3] & (1 << (oi & 7))) !== 0) {
+          var ni = y * spec.cols + x;
+          bits[ni >> 3] |= 1 << (ni & 7);
+        }
+      }
+    }
+    return bits;
+  }
+  function stampFog(bits, cols, rows, x0, y0, x1, y1, radius, reveal) {
+    var dx = Math.abs(x1 - x0);
+    var dy = Math.abs(y1 - y0);
+    var sx = x0 < x1 ? 1 : -1;
+    var sy = y0 < y1 ? 1 : -1;
+    var err = dx - dy;
+    var x = x0;
+    var y = y0;
+    while (true) {
+      for (var iy = -radius; iy <= radius; iy++) {
+        for (var ix = -radius; ix <= radius; ix++) {
+          if (ix * ix + iy * iy <= radius * radius) setBit(bits, cols, rows, x + ix, y + iy, reveal);
+        }
+      }
+      if (x === x1 && y === y1) break;
+      var e2 = 2 * err;
+      if (e2 > -dy) { err -= dy; x += sx; }
+      if (e2 < dx) { err += dx; y += sy; }
+    }
+  }
+  function fogCellAt(clientX, clientY, spec) {
+    var rect = stage.getBoundingClientRect();
+    var sx = (clientX - rect.left) / zoom;
+    var sy = (clientY - rect.top) / zoom;
+    if (sx < 0 || sy < 0 || sx > lastSize.w || sy > lastSize.h) return null;
+    var x = Math.floor(sx / spec.step);
+    var y = Math.floor(sy / spec.step);
+    if (x < 0 || y < 0 || x >= spec.cols || y >= spec.rows) return null;
+    return { x: x, y: y };
+  }
+  function shapePoint(clientX, clientY) {
+    var rect = stage.getBoundingClientRect();
+    var c = cell();
+    var x = (clientX - rect.left) / zoom / c;
+    var y = (clientY - rect.top) / zoom / c;
+    if (x < -1 || y < -1 || x > lastSize.w / c + 1 || y > lastSize.h / c + 1) return null;
+    return { x: r2(x), y: r2(y) };
+  }
+  function pointInPoly(x, y, points) {
+    var inside = false;
+    for (var i = 0, j = points.length - 1; i < points.length; j = i++) {
+      var xi = points[i][0], yi = points[i][1];
+      var xj = points[j][0], yj = points[j][1];
+      var denom = (yj - yi) || 1e-9;
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / denom + xi)) inside = !inside;
+    }
+    return inside;
+  }
+  function shapeHits(s, x, y) {
+    if (s.kind === 'rect') {
+      var x0 = Math.min(s.x, s.x + s.w), y0 = Math.min(s.y, s.y + s.h);
+      var x1 = Math.max(s.x, s.x + s.w), y1 = Math.max(s.y, s.y + s.h);
+      return x >= x0 && y >= y0 && x <= x1 && y <= y1;
+    }
+    if (s.kind === 'ellipse') {
+      var rx = Math.max(0.05, Math.abs(s.w) / 2);
+      var ry = Math.max(0.05, Math.abs(s.h) / 2);
+      var cx = s.x + s.w / 2;
+      var cy = s.y + s.h / 2;
+      var nx = (x - cx) / rx;
+      var ny = (y - cy) / ry;
+      return nx * nx + ny * ny <= 1;
+    }
+    if (s.kind === 'poly' && s.points) return pointInPoly(x, y, s.points);
+    return false;
+  }
+  function boxShape(drag) {
+    var x = Math.min(drag.a.x, drag.b.x);
+    var y = Math.min(drag.a.y, drag.b.y);
+    var w = Math.abs(drag.b.x - drag.a.x);
+    var h = Math.abs(drag.b.y - drag.a.y);
+    if (w < 0.08 && h < 0.08) return null;
+    return { id: 'preview', op: fogOp, kind: drag.kind, x: r2(x), y: r2(y), w: r2(Math.max(w, 0.05)), h: r2(Math.max(h, 0.05)) };
+  }
+  function visibleShapes() {
+    var list = cleanShapes(fogNow().shapes);
+    if (fogDrag && fogDrag.type === 'box') {
+      var box = boxShape(fogDrag);
+      if (box) list.push(box);
+    }
+    if (fogDrag && fogDrag.type === 'free' && fogDrag.points.length >= 3) {
+      list.push({ id: 'preview', op: fogOp, kind: 'poly', points: fogDrag.points });
+    }
+    return list;
+  }
+  function traceShape(ctx, shape, c) {
+    ctx.beginPath();
+    if (shape.kind === 'rect') {
+      var x = Math.min(shape.x, shape.x + shape.w) * c;
+      var y = Math.min(shape.y, shape.y + shape.h) * c;
+      ctx.rect(x, y, Math.abs(shape.w) * c, Math.abs(shape.h) * c);
+    } else if (shape.kind === 'ellipse') {
+      var rx = Math.max(1, Math.abs(shape.w) * c / 2);
+      var ry = Math.max(1, Math.abs(shape.h) * c / 2);
+      var cx = (shape.x + shape.w / 2) * c;
+      var cy = (shape.y + shape.h / 2) * c;
+      var k = 0.5522847498;
+      ctx.moveTo(cx + rx, cy);
+      ctx.bezierCurveTo(cx + rx, cy + ry * k, cx + rx * k, cy + ry, cx, cy + ry);
+      ctx.bezierCurveTo(cx - rx * k, cy + ry, cx - rx, cy + ry * k, cx - rx, cy);
+      ctx.bezierCurveTo(cx - rx, cy - ry * k, cx - rx * k, cy - ry, cx, cy - ry);
+      ctx.bezierCurveTo(cx + rx * k, cy - ry, cx + rx, cy - ry * k, cx + rx, cy);
+      ctx.closePath();
+    } else if (shape.kind === 'poly' && shape.points && shape.points.length) {
+      ctx.moveTo(shape.points[0][0] * c, shape.points[0][1] * c);
+      for (var i = 1; i < shape.points.length; i++) ctx.lineTo(shape.points[i][0] * c, shape.points[i][1] * c);
+      ctx.closePath();
+    }
+  }
+  function paintGridFog(ctx, spec, bits, alpha) {
+    ctx.clearRect(0, 0, fogCanvas.width, fogCanvas.height);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(0,0,0,' + alpha + ')';
+    var step = spec.step;
+    for (var y = 0; y < spec.rows; y++) {
+      var run = -1;
+      for (var x = 0; x <= spec.cols; x++) {
+        var hidden = x < spec.cols && !bitOn(bits, spec.cols, x, y);
+        if (hidden && run < 0) run = x;
+        else if (!hidden && run >= 0) {
+          ctx.fillRect(run * step, y * step, (x - run) * step, step);
+          run = -1;
+        }
+      }
+    }
+  }
+  function paintShapeFog(ctx, shapes, alpha, c) {
+    var w = fogCanvas.width;
+    var h = fogCanvas.height;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(0,0,0,' + alpha + ')';
+    ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < shapes.length; i++) {
+      var s = shapes[i];
+      ctx.save();
+      traceShape(ctx, s, c);
+      ctx.clip();
+      ctx.clearRect(0, 0, w, h);
+      if (s.op !== 'reveal') {
+        ctx.fillStyle = 'rgba(0,0,0,' + alpha + ')';
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+  function svgEl(name) { return document.createElementNS(SVGNS, name); }
+  function addShapeOutline(shape, c, accent, selected) {
+    var node = null;
+    if (shape.kind === 'rect') {
+      node = svgEl('rect');
+      node.setAttribute('x', Math.min(shape.x, shape.x + shape.w) * c);
+      node.setAttribute('y', Math.min(shape.y, shape.y + shape.h) * c);
+      node.setAttribute('width', Math.abs(shape.w) * c);
+      node.setAttribute('height', Math.abs(shape.h) * c);
+    } else if (shape.kind === 'ellipse') {
+      node = svgEl('ellipse');
+      node.setAttribute('cx', (shape.x + shape.w / 2) * c);
+      node.setAttribute('cy', (shape.y + shape.h / 2) * c);
+      node.setAttribute('rx', Math.max(0.5, Math.abs(shape.w) / 2 * c));
+      node.setAttribute('ry', Math.max(0.5, Math.abs(shape.h) / 2 * c));
+    } else if (shape.kind === 'poly' && shape.points && shape.points.length) {
+      node = svgEl('polygon');
+      node.setAttribute('points', shape.points.map(function (p) { return (p[0] * c) + ',' + (p[1] * c); }).join(' '));
+    }
+    if (!node) return;
+    node.setAttribute('fill', 'none');
+    node.setAttribute('stroke', selected ? accent : 'rgba(255,255,255,0.92)');
+    node.setAttribute('stroke-width', (selected ? 2.25 : 1.25) / zoom);
+    node.setAttribute('stroke-dasharray', (selected ? '' : (5 / zoom) + ' ' + (4 / zoom)));
+    fogSvg.appendChild(node);
+  }
+  function paintFogSvg(shapes) {
+    while (fogSvg.firstChild) fogSvg.removeChild(fogSvg.firstChild);
+    var show = fogEdit && isGm() && fogNow().on && fogNow().mode === 'shapes';
+    fogSvg.style.display = show ? 'block' : 'none';
+    if (!show) return;
+    var w = Math.max(1, lastSize.w);
+    var h = Math.max(1, lastSize.h);
+    fogSvg.setAttribute('width', w);
+    fogSvg.setAttribute('height', h);
+    fogSvg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+    fogSvg.style.width = w + 'px';
+    fogSvg.style.height = h + 'px';
+    var accent = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#e94560';
+    var c = cell();
+    for (var i = 0; i < shapes.length; i++) addShapeOutline(shapes[i], c, accent, shapes[i].id === fogSel);
+    if (fogPoly && fogPoly.points.length) {
+      var line = svgEl(fogPoly.points.length > 2 ? 'polygon' : 'polyline');
+      line.setAttribute('points', fogPoly.points.map(function (p) { return (p[0] * c) + ',' + (p[1] * c); }).join(' '));
+      line.setAttribute('fill', 'none');
+      line.setAttribute('stroke', accent);
+      line.setAttribute('stroke-width', 1.5 / zoom);
+      fogSvg.appendChild(line);
+    }
+    if (fogDrag && fogDrag.type === 'free' && fogDrag.points.length && fogDrag.points.length < 3) {
+      var open = svgEl('polyline');
+      open.setAttribute('points', fogDrag.points.map(function (p) { return (p[0] * c) + ',' + (p[1] * c); }).join(' '));
+      open.setAttribute('fill', 'none');
+      open.setAttribute('stroke', accent);
+      open.setAttribute('stroke-width', 1.5 / zoom);
+      fogSvg.appendChild(open);
+    }
+  }
+  function paintFog() {
+    if (!fogCanvas) return;
+    var fog = fogNow();
+    if (!isGm()) fogEdit = false;
+    if (!fog.on) {
+      fogCanvas.style.display = 'none';
+      fogSvg.style.display = 'none';
+      fogCanvas.style.pointerEvents = 'none';
+      return;
+    }
+    var w = Math.max(1, Math.round(lastSize.w || 1));
+    var h = Math.max(1, Math.round(lastSize.h || 1));
+    if (fogCanvas.width !== w) fogCanvas.width = w;
+    if (fogCanvas.height !== h) fogCanvas.height = h;
+    fogCanvas.style.width = (lastSize.w || w) + 'px';
+    fogCanvas.style.height = (lastSize.h || h) + 'px';
+    fogCanvas.style.display = 'block';
+    var ctx = fogCanvas.getContext('2d');
+    var shapes = [];
+    if (ctx) {
+      if (fog.mode === 'shapes') {
+        shapes = visibleShapes();
+        paintShapeFog(ctx, shapes, fogAlpha(), cell());
+      } else {
+        var spec = fogSpec();
+        var bits = (fogDrag && fogDrag.type === 'grid' && fogDrag.bits) ? fogDrag.bits : ensureBits(fog.grid, spec);
+        paintGridFog(ctx, spec, bits, fogAlpha());
+      }
+    }
+    fogCanvas.style.pointerEvents = (fogEdit && isGm()) ? 'auto' : 'none';
+    paintFogSvg(shapes);
+  }
+  function queueGridSave() {
+    paintFog();
+    if (fogTimer) clearTimeout(fogTimer);
+    fogTimer = setTimeout(function () {
+      fogTimer = null;
+      if (!fogDrag || fogDrag.type !== 'grid') return;
+      saveFog(fogDoc({ grid: { c: fogDrag.spec.cols, r: fogDrag.spec.rows, bits: encodeBits(fogDrag.bits) } }), false);
+    }, 200);
+  }
+  function beginGridPaint(e) {
+    var spec = fogSpec();
+    var at = fogCellAt(e.clientX, e.clientY, spec);
+    if (!at) return false;
+    var bits = ensureBits(fogNow().grid, spec);
+    var radius = Math.max(0, (fogBrush | 0) - 1);
+    stampFog(bits, spec.cols, spec.rows, at.x, at.y, at.x, at.y, radius, fogOp === 'reveal');
+    fogDrag = { type: 'grid', spec: spec, bits: bits, x: at.x, y: at.y };
+    queueGridSave();
+    return true;
+  }
+  function moveGridPaint(e) {
+    if (!fogDrag || fogDrag.type !== 'grid') return;
+    var at = fogCellAt(e.clientX, e.clientY, fogDrag.spec);
+    if (!at || (at.x === fogDrag.x && at.y === fogDrag.y)) return;
+    var radius = Math.max(0, (fogBrush | 0) - 1);
+    stampFog(fogDrag.bits, fogDrag.spec.cols, fogDrag.spec.rows, fogDrag.x, fogDrag.y, at.x, at.y, radius, fogOp === 'reveal');
+    fogDrag.x = at.x;
+    fogDrag.y = at.y;
+    queueGridSave();
+  }
+  function finishGridPaint() {
+    if (fogTimer) { clearTimeout(fogTimer); fogTimer = null; }
+    if (!fogDrag || fogDrag.type !== 'grid') return;
+    var spec = fogDrag.spec;
+    var packed = encodeBits(fogDrag.bits);
+    fogDrag = null;
+    saveFog(fogDoc({ grid: { c: spec.cols, r: spec.rows, bits: packed } }), false);
+  }
+  function beginBoxPaint(e) {
+    var p = shapePoint(e.clientX, e.clientY);
+    if (!p) return false;
+    fogDrag = { type: 'box', kind: fogKind === 'ellipse' ? 'ellipse' : 'rect', a: p, b: p };
+    paintFog();
+    return true;
+  }
+  function beginFreePaint(e) {
+    var p = shapePoint(e.clientX, e.clientY);
+    if (!p) return false;
+    fogDrag = { type: 'free', points: [[p.x, p.y]] };
+    paintFog();
+    return true;
+  }
+  function moveShapePaint(e) {
+    if (!fogDrag) return;
+    var p = shapePoint(e.clientX, e.clientY);
+    if (!p) return;
+    if (fogDrag.type === 'box') { fogDrag.b = p; paintFog(); return; }
+    if (fogDrag.type !== 'free') return;
+    var pts = fogDrag.points;
+    var last = pts[pts.length - 1];
+    var dx = p.x - last[0];
+    var dy = p.y - last[1];
+    if (Math.sqrt(dx * dx + dy * dy) < 0.12) return;
+    if (pts.length >= 200) pts[pts.length - 1] = [p.x, p.y];
+    else pts.push([p.x, p.y]);
+    paintFog();
+  }
+  function commitShape(shape) {
+    fogDrag = null;
+    if (!shape) { paintFog(); return; }
+    var shapes = cleanShapes(fogNow().shapes);
+    if (shapes.length >= 80) { paintFog(); return; }
+    shapes.push(shape);
+    saveFog(fogDoc({ shapes: shapes }), false);
+  }
+  function finishBoxPaint() {
+    if (!fogDrag || fogDrag.type !== 'box') return;
+    var box = boxShape(fogDrag);
+    var shape = box ? { id: newId('f'), op: fogOp, kind: box.kind, x: box.x, y: box.y, w: box.w, h: box.h } : null;
+    commitShape(shape);
+  }
+  function finishFreePaint() {
+    if (!fogDrag || fogDrag.type !== 'free') return;
+    var pts = fogDrag.points.slice(0, 200);
+    var shape = pts.length >= 3 ? { id: newId('f'), op: fogOp, kind: 'poly', points: pts } : null;
+    commitShape(shape);
+  }
+  function closePoly() {
+    if (!fogPoly || fogPoly.points.length < 3) { fogPoly = null; paintFog(); return; }
+    var pts = fogPoly.points.slice(0, 200);
+    fogPoly = null;
+    commitShape({ id: newId('f'), op: fogOp, kind: 'poly', points: pts });
+    render();
+  }
+  function addPolyPoint(e) {
+    var p = shapePoint(e.clientX, e.clientY);
+    if (!p) return;
+    if (!fogPoly) fogPoly = { points: [] };
+    var pts = fogPoly.points;
+    if (pts.length >= 3) {
+      var c = cell();
+      var dx = p.x - pts[0][0];
+      var dy = p.y - pts[0][1];
+      if (Math.sqrt(dx * dx + dy * dy) * c * zoom < 14) {
+        var done = pts.slice(0, 200);
+        fogPoly = null;
+        commitShape({ id: newId('f'), op: fogOp, kind: 'poly', points: done });
+        render();
+        return;
+      }
+    }
+    if (pts.length >= 200) return;
+    if (pts.length) {
+      var lx = p.x - pts[pts.length - 1][0];
+      var ly = p.y - pts[pts.length - 1][1];
+      if (Math.sqrt(lx * lx + ly * ly) < 0.05) return;
+    }
+    pts.push([p.x, p.y]);
+    paintFog();
+  }
+  function pickFogShape(e) {
+    var p = shapePoint(e.clientX, e.clientY);
+    var shapes = cleanShapes(fogNow().shapes);
+    var hit = '';
+    if (p) {
+      for (var i = shapes.length - 1; i >= 0; i--) {
+        if (shapeHits(shapes[i], p.x, p.y)) { hit = shapes[i].id; break; }
+      }
+    }
+    fogSel = hit;
+    paintFog();
+    renderFogUi();
+  }
+  function deleteFogShape(id) {
+    if (!id || !isGm()) return;
+    var shapes = cleanShapes(fogNow().shapes).filter(function (s) { return s.id !== id; });
+    fogSel = '';
+    saveFog(fogDoc({ shapes: shapes }), false);
+    render();
+  }
+  function fogFillAll(reveal) {
+    var fog = fogNow();
+    fogSel = '';
+    fogPoly = null;
+    fogDrag = null;
+    if (fog.mode === 'shapes') {
+      if (!reveal) saveFog(fogDoc({ shapes: [] }), false);
+      else {
+        var c = cell();
+        saveFog(fogDoc({ shapes: [{ id: newId('f'), op: 'reveal', kind: 'rect', x: 0, y: 0, w: r2(lastSize.w / c), h: r2(lastSize.h / c) }] }), false);
+      }
+    } else {
+      var spec = fogSpec();
+      var bits = new Uint8Array(fogBytes(spec.cols, spec.rows));
+      if (reveal) bits.fill(255);
+      saveFog(fogDoc({ grid: { c: spec.cols, r: spec.rows, bits: encodeBits(bits) } }), false);
+    }
+    render();
+  }
+  function beginFogPointer(e) {
+    var fog = fogNow();
+    if (!fog.on) return;
+    if (fog.mode === 'shapes' && fogKind === 'poly') { addPolyPoint(e); return; }
+    if (fog.mode === 'shapes' && fogKind === 'pick') { pickFogShape(e); return; }
+    var started = false;
+    if (fog.mode !== 'shapes') started = beginGridPaint(e);
+    else if (fogKind === 'free') started = beginFreePaint(e);
+    else started = beginBoxPaint(e);
+    if (!started) return;
+    e.preventDefault();
+    try { view.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    pointerMode = 'fog';
+  }
+  function moveFogPointer(e) {
+    if (!fogDrag) return;
+    if (fogDrag.type === 'grid') { moveGridPaint(e); return; }
+    moveShapePaint(e);
+  }
+  function finishFogPointer() {
+    if (!fogDrag) { render(); return; }
+    if (fogDrag.type === 'grid') finishGridPaint();
+    else if (fogDrag.type === 'free') finishFreePaint();
+    else if (fogDrag.type === 'box') finishBoxPaint();
+    else fogDrag = null;
+    render();
+  }
+  function stopFogEdit() {
+    fogEdit = false;
+    fogPoly = null;
+    fogSel = '';
+    if (fogDrag && fogDrag.type === 'grid') finishGridPaint();
+    else fogDrag = null;
+  }
+  function fogShow(id, on) {
+    var el = document.getElementById(id);
+    if (el) el.hidden = !on;
+  }
+  function renderFogUi() {
+    var dock = document.getElementById('fogdock');
+    var toggle = document.getElementById('fogToggle');
+    var gm = isGm();
+    var fog = fogNow();
+    var open = !!(gm && fog.on);
+    var editing = !!(open && fogEdit);
+    var shapesMode = fog.mode === 'shapes';
+    toggle.hidden = !gm;
+    toggle.classList.toggle('show', gm);
+    toggle.textContent = tr('fog');
+    toggle.classList.toggle('on', open);
+    toggle.setAttribute('aria-pressed', open ? 'true' : 'false');
+    dock.hidden = !open;
+    dock.classList.toggle('show', open);
+    if (!open) return;
+    fogShow('fogEditTools', editing);
+    fogShow('fogGridTools', !shapesMode);
+    fogShow('fogShapeTools', shapesMode);
+    document.getElementById('fogModeCap').textContent = tr('fogCapMode');
+    document.getElementById('fogActCap').textContent = tr('fogCapAct');
+    document.getElementById('fogShapeCap').textContent = tr('fogCapShape');
+    document.getElementById('fogModeGrid').textContent = tr('fogGrid');
+    document.getElementById('fogModeShapes').textContent = tr('fogShapes');
+    document.getElementById('fogEditBtn').textContent = tr('fogEdit');
+    document.getElementById('fogModeGrid').classList.toggle('on', fog.mode !== 'shapes');
+    document.getElementById('fogModeShapes').classList.toggle('on', shapesMode);
+    document.getElementById('fogEditBtn').classList.toggle('on', !!fogEdit);
+    document.getElementById('fogReveal').textContent = tr('fogReveal');
+    document.getElementById('fogHide').textContent = tr('fogHide');
+    document.getElementById('fogReveal').classList.toggle('on', fogOp === 'reveal');
+    document.getElementById('fogHide').classList.toggle('on', fogOp === 'hide');
+    document.getElementById('fogBrushLabel').textContent = tr('fogBrush');
+    if (document.activeElement !== document.getElementById('fogBrush')) document.getElementById('fogBrush').value = String(fogBrush);
+    var kindBtn = { rect: 'fogRect', ellipse: 'fogEllipse', poly: 'fogPoly', free: 'fogFree', pick: 'fogPick' };
+    Object.keys(kindBtn).forEach(function (kind) {
+      var b = document.getElementById(kindBtn[kind]);
+      b.title = tr(kindBtn[kind]);
+      b.classList.toggle('on', fogKind === kind);
+      b.setAttribute('aria-pressed', fogKind === kind ? 'true' : 'false');
+    });
+    var del = document.getElementById('fogDel');
+    del.hidden = !shapesMode;
+    del.textContent = tr('fogDel');
+    del.disabled = !fogSel;
+    document.getElementById('fogAllShow').textContent = tr('fogAllShow');
+    document.getElementById('fogAllHide').textContent = tr('fogAllHide');
+  }
+
   function renderBg() {
     var src = VTT.state.get('bg', '') || '';
     if (!src) {
@@ -660,15 +1501,72 @@
     else VTT.state.set('gm:note.' + noteFor, { title: title, text: text });
     closeNote();
   }
-  function btn(label, className, onClick) {
+  function btn(label, className, onClick, title) {
     var b = document.createElement('button');
     b.type = 'button';
-    b.title = label;
     b.textContent = label;
+    b.title = title || label;
+    if (title) b.setAttribute('aria-label', title);
     if (className) b.className = className;
     b.addEventListener('pointerdown', function (e) { e.stopPropagation(); e.preventDefault(); });
     b.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); onClick(); });
     return b;
+  }
+  function topAngles(count) {
+    if (count <= 1) return [-90];
+    var span = count === 2 ? 120 : 150;
+    var start = -90 - span / 2;
+    var step = span / (count - 1);
+    var angles = [];
+    var i;
+    for (i = 0; i < count; i++) angles.push(start + step * i);
+    return angles;
+  }
+  function arcClip(startDeg, endDeg, steps) {
+    var pts = ['50% 50%'];
+    var i, a, x, y;
+    for (i = 0; i <= steps; i++) {
+      a = (startDeg + (endDeg - startDeg) * (i / steps)) * Math.PI / 180;
+      x = 50 + Math.cos(a) * 50;
+      y = 50 + Math.sin(a) * 50;
+      pts.push(x.toFixed(2) + '% ' + y.toFixed(2) + '%');
+    }
+    return 'polygon(' + pts.join(', ') + ')';
+  }
+  var TOKEN_ARC_CLIP = arcClip(-190, 10, 16);
+  var TOKEN_DOWN_CLIP = arcClip(50, 130, 8);
+  function arcOffset(part) {
+    return 'calc(50% + ' + (part * 50).toFixed(3) + '% + ' + (part * 6).toFixed(2) + 'px)';
+  }
+  function arcPad(clip) {
+    var pad = document.createElement('div');
+    pad.className = 'token-arc-pad';
+    pad.style.clipPath = clip;
+    return pad;
+  }
+  function placeArcButtons(arc, actions, angles) {
+    actions.forEach(function (action, i) {
+      var rad = angles[i] * Math.PI / 180;
+      var b = btn(action.icon, action.danger ? 'danger' : '', action.run, action.title);
+      b.style.left = arcOffset(Math.cos(rad));
+      b.style.top = arcOffset(Math.sin(rad));
+      arc.appendChild(b);
+    });
+  }
+  function tokenArc(actions) {
+    var arc = document.createElement('div');
+    var top = [];
+    var down = null;
+    arc.className = 'token-arc';
+    actions.forEach(function (action) {
+      if (action.danger) down = action;
+      else top.push(action);
+    });
+    arc.appendChild(arcPad(TOKEN_ARC_CLIP));
+    if (down) arc.appendChild(arcPad(TOKEN_DOWN_CLIP));
+    placeArcButtons(arc, top, topAngles(top.length));
+    if (down) placeArcButtons(arc, [down], [90]);
+    return arc;
   }
 
   function tokenSig(t) {
@@ -731,20 +1629,23 @@
       if (confirming === t.id) el.appendChild(confirmBox(t));
       return;
     }
-    var ui = document.createElement('div');
-    ui.className = 'token-ui';
-    ui.appendChild(btn('\u2699', '', function () {
-      editing = { id: t.id, size: t.size || 1, upper: t.upperLabel || '', lower: t.lowerLabel || '' };
-      confirming = null;
-      render();
-    }));
+    var actions = [{
+      icon: '\u2699', title: tr('tokenEdit'),
+      run: function () {
+        editing = { id: t.id, size: t.size || 1, upper: t.upperLabel || '', lower: t.lowerLabel || '' };
+        confirming = null;
+        render();
+      }
+    }];
     if (isGm()) {
-      ui.appendChild(btn('\uD83D\uDCCB', '', function () { openNote(t); }));
-      ui.appendChild(btn('+', '', function () { duplicateToken(t); }));
+      actions.push({ icon: '\uD83D\uDCCB', title: tr('note'), run: function () { openNote(t); } });
+      actions.push({ icon: '+', title: tr('tokenDup'), run: function () { duplicateToken(t); } });
     }
-    el.appendChild(ui);
-    var trash = btn('\u2715', 'danger token-trash', function () { confirming = t.id; editing = null; render(); });
-    el.appendChild(trash);
+    actions.push({
+      icon: '\u2715', title: tr('tokenDel'), danger: true,
+      run: function () { confirming = t.id; editing = null; render(); }
+    });
+    el.appendChild(tokenArc(actions));
   }
   function labelNode(kind, value, field) {
     var box = document.createElement('div');
@@ -1066,6 +1967,15 @@
   function renderHint() {
     var el = document.getElementById('hint');
     if (migrateFailed) { el.textContent = tr('migrateFail'); return; }
+    if (fogWarn) { el.textContent = tr('fogFull'); return; }
+    if (fogEdit && isGm()) {
+      var fog = fogNow();
+      if (fog.mode === 'shapes' && fogKind === 'poly') el.textContent = tr('hintFogPoly');
+      else if (fog.mode === 'shapes' && fogKind === 'pick') el.textContent = tr('hintFogPick');
+      else if (fog.mode === 'shapes') el.textContent = tr('hintFogShape');
+      else el.textContent = tr('hintFogGrid');
+      return;
+    }
     var raw = rawTool();
     if (!VTT.canEdit && raw && raw.id) { el.textContent = tr('hintLocked'); return; }
     var id = shownToolId();
@@ -1101,10 +2011,12 @@
     document.body.classList.toggle('tool-ping', shown === 'ping');
     document.body.classList.toggle('is-relocating', !!relocating);
     document.body.classList.toggle('space-pan', spaceDown);
+    if (!isGm()) fogEdit = false;
+    document.body.classList.toggle('fog-edit', !!fogEdit);
+    document.body.classList.toggle('fog-pick', !!(fogEdit && fogKind === 'pick' && fogNow().mode === 'shapes'));
     document.getElementById('bg').textContent = tr('background');
     document.getElementById('addToken').textContent = tr('addToken');
-    document.getElementById('gridLabel').textContent = tr('grid');
-    document.getElementById('cellLabel').textContent = tr('cell');
+    document.getElementById('gridLabel').textContent = 'grid';
     document.getElementById('note-save').textContent = tr('save');
     document.getElementById('note-close').textContent = tr('close');
     renderQuick();
@@ -1129,14 +2041,15 @@
     grid.style.backgroundSize = c + 'px ' + c + 'px';
     document.getElementById('cell').value = c;
     document.getElementById('showGrid').checked = !!show;
-    var info = Math.round(zoom * 100) + '%';
-    if (bgFailed) info += ' \u00B7 ' + tr('bgFail');
-    document.getElementById('info').textContent = info;
+    document.getElementById('info').textContent = Math.round(zoom * 100) + '%';
+    document.getElementById('zoomBtn').title = bgFailed ? tr('bgFail') : 'Zoom';
     syncPieces();
     menuPop = false;
     updateGhost();
     syncPing();
     syncHot();
+    renderFogUi();
+    paintFog();
   }
 
   function startPan(e) {
@@ -1175,13 +2088,23 @@
     drag = null;
     pan = null;
     view.classList.remove('is-panning');
+    if (mode === 'fog') { finishFogPointer(); return; }
     if (mode === 'dragging' && d) commitDrag(d);
     else render();
+  }
+  function tokenFromEvent(e) {
+    var tokenEl = e.target.closest ? e.target.closest('.token') : null;
+    if (!tokenEl) return null;
+    if (e.target.closest('.token-arc-pad')) {
+      var rect = tokenEl.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX >= rect.right || e.clientY < rect.top || e.clientY >= rect.bottom) return null;
+    }
+    return tokenEl;
   }
   function onViewDown(e) {
     if (e.button !== 0) return;
     if (onScrollbar(e)) return;
-    if (e.target.closest('button, input, textarea, .radial, .token-ui, .token-edit, .token-confirm, .token-trash')) return;
+    if (e.target.closest('button, input, textarea, .radial, .token-edit, .token-confirm')) return;
     pointer = { x: e.clientX, y: e.clientY };
     hover = true;
     if (relocating && canMutate()) {
@@ -1190,17 +2113,19 @@
       return;
     }
     if (spaceDown) { startPan(e); return; }
+    if (fogEdit && isGm() && fogNow().on) { beginFogPointer(e); return; }
     var id = toolId();
     if (!id && rawTool() && VTT.canEdit && piecesLegacy()) return;
     if (!id) {
-      var tokenEl = e.target.closest('.token');
+      var tokenEl = tokenFromEvent(e);
+      if (!tokenEl && e.target.closest && e.target.closest('.token-arc-pad')) return;
       if (tokenEl && (editing || confirming)) return;
       if (tokenEl && canMutate()) { startDrag(e, tokenEl); return; }
       startPan(e);
       return;
     }
     if (id === 'erase-token') {
-      var tok = e.target.closest('.token');
+      var tok = tokenFromEvent(e);
       if (tok) removeToken(tok.getAttribute('data-id'));
       return;
     }
@@ -1229,7 +2154,7 @@
       return;
     }
     if (id === 'place-element' || id === 'place-token') {
-      if (e.target.closest('.token, .map-el')) return;
+      if (tokenFromEvent(e) || e.target.closest('.map-el')) return;
       var at = cellFromPoint(e.clientX, e.clientY);
       var tool = rawTool();
       if (!at || !tool || !tool.asset || !tool.asset.src) return;
@@ -1254,6 +2179,7 @@
       drag.el.style.top = (drag.y + dy + 0.5) * c + 'px';
       return;
     }
+    if (pointerMode === 'fog') { moveFogPointer(e); return; }
     updateGhost();
   }
   function clearTransient() {
@@ -1266,6 +2192,13 @@
     return changed;
   }
 
+  var zoomOpen = false;
+  function setZoomOpen(on) {
+    zoomOpen = !!on;
+    document.getElementById('zoomMenu').hidden = !zoomOpen;
+    document.getElementById('zoomBtn').classList.toggle('on', zoomOpen);
+  }
+
   function bootQuick() {
     var bar = document.getElementById('quick');
     QUICK.forEach(function (item) {
@@ -1275,6 +2208,7 @@
       b.title = tr(item.key);
       b.innerHTML = icon(item.icon, 19);
       b.addEventListener('click', function () {
+        if (fogEdit) stopFogEdit();
         var cur = rawTool();
         if (!item.id || (cur && cur.id === item.id)) VTT.tool.clear();
         else VTT.tool.set({ id: item.id });
@@ -1283,8 +2217,57 @@
     });
   }
 
+  function bootFog() {
+    var shapeIcons = { fogRect: 'fogRect', fogEllipse: 'fogEllipse', fogPoly: 'fogPoly', fogFree: 'fogFree', fogPick: 'fogPick' };
+    Object.keys(shapeIcons).forEach(function (id) {
+      document.getElementById(id).innerHTML = icon(shapeIcons[id], 16);
+    });
+    document.getElementById('fogToggle').addEventListener('click', function () {
+      var next = fogDoc({ on: !fogNow().on });
+      if (!next.on) stopFogEdit();
+      saveFog(next, false);
+      render();
+    });
+    document.getElementById('fogModeGrid').addEventListener('click', function () { setFogMode('grid'); });
+    document.getElementById('fogModeShapes').addEventListener('click', function () { setFogMode('shapes'); });
+    document.getElementById('fogEditBtn').addEventListener('click', function () {
+      if (!isGm()) return;
+      if (fogEdit) { stopFogEdit(); render(); return; }
+      fogEdit = true;
+      if (rawTool() && rawTool().id) VTT.tool.clear();
+      else render();
+    });
+    document.getElementById('fogReveal').addEventListener('click', function () { fogOp = 'reveal'; render(); });
+    document.getElementById('fogHide').addEventListener('click', function () { fogOp = 'hide'; render(); });
+    document.getElementById('fogBrush').addEventListener('input', function (e) {
+      fogBrush = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1));
+    });
+    document.getElementById('fogRect').addEventListener('click', function () { setFogKind('rect'); });
+    document.getElementById('fogEllipse').addEventListener('click', function () { setFogKind('ellipse'); });
+    document.getElementById('fogPoly').addEventListener('click', function () { setFogKind('poly'); });
+    document.getElementById('fogFree').addEventListener('click', function () { setFogKind('free'); });
+    document.getElementById('fogPick').addEventListener('click', function () { setFogKind('pick'); });
+    document.getElementById('fogDel').addEventListener('click', function () { if (fogSel) deleteFogShape(fogSel); });
+    document.getElementById('fogAllShow').addEventListener('click', function () { fogFillAll(true); });
+    document.getElementById('fogAllHide').addEventListener('click', function () { fogFillAll(false); });
+  }
+  function setFogMode(mode) {
+    if (fogDrag && fogDrag.type === 'grid') finishGridPaint();
+    else fogDrag = null;
+    fogPoly = null;
+    fogSel = '';
+    saveFog(fogDoc({ mode: mode }), false);
+    render();
+  }
+  function setFogKind(kind) {
+    if (kind !== 'poly') fogPoly = null;
+    fogKind = kind;
+    render();
+  }
+
   VTT.ready(function () {
     bootQuick();
+    bootFog();
     migrateLegacy();
     renderBg();
     render();
@@ -1294,7 +2277,11 @@
       if ('ping' in changes) syncPing();
       if (pointerMode === 'idle') render();
     });
-    VTT.tool.onChange(function () { if (pointerMode === 'idle') render(); });
+    VTT.tool.onChange(function () {
+      var raw = rawTool();
+      if (raw && raw.id && fogEdit) stopFogEdit();
+      if (pointerMode === 'idle') render();
+    });
     VTT.onPermission(function () { migrateLegacy(); render(); });
     VTT.drop.on('map-asset', function (payload, info) {
       dragHover = null;
@@ -1319,6 +2306,13 @@
     document.getElementById('cell').addEventListener('change', function (e) {
       VTT.state.set('cell', Math.max(16, Math.min(256, parseInt(e.target.value, 10) || 64)));
     });
+    document.getElementById('zoomBtn').innerHTML = icon('zoom', 18);
+    document.getElementById('zoomBtn').addEventListener('click', function (e) {
+      e.stopPropagation();
+      setZoomOpen(!zoomOpen);
+    });
+    document.getElementById('zoomMenu').addEventListener('click', function (e) { e.stopPropagation(); });
+    document.addEventListener('click', function () { if (zoomOpen) setZoomOpen(false); });
     document.getElementById('zin').addEventListener('click', function () { zoom = Math.min(3, +(zoom + 0.25).toFixed(2)); render(); });
     document.getElementById('zout').addEventListener('click', function () { zoom = Math.max(0.25, +(zoom - 0.25).toFixed(2)); render(); });
     document.getElementById('note-save').addEventListener('click', saveNote);
@@ -1342,14 +2336,41 @@
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', endPointer);
     window.addEventListener('pointercancel', endPointer);
-    window.addEventListener('blur', function () { spaceDown = false; endPointer(); });
+    window.addEventListener('blur', function () { spaceDown = false; endPointer(); flushFog(); });
     window.addEventListener('keydown', function (e) {
       if (e.code === 'Space' && !e.repeat && !typingTarget(e)) {
         spaceDown = true;
         e.preventDefault();
         document.body.classList.add('space-pan');
       }
+      if (e.key === 'Enter' && fogPoly && !typingTarget(e)) {
+        e.preventDefault();
+        closePoly();
+        return;
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && fogEdit && fogSel && !typingTarget(e)) {
+        e.preventDefault();
+        deleteFogShape(fogSel);
+        return;
+      }
       if (e.key !== 'Escape') return;
+      if (zoomOpen) {
+        setZoomOpen(false);
+        e.preventDefault();
+        return;
+      }
+      if (fogPoly) {
+        fogPoly = null;
+        e.preventDefault();
+        paintFog();
+        return;
+      }
+      if (fogEdit) {
+        stopFogEdit();
+        e.preventDefault();
+        render();
+        return;
+      }
       if (clearTransient()) {
         e.preventDefault();
         render();
@@ -1363,6 +2384,18 @@
     document.addEventListener('contextmenu', function (e) {
       if (e.target.closest('input, textarea')) return;
       e.preventDefault();
+      if (fogPoly || (fogDrag && fogDrag.type !== 'grid')) {
+        fogPoly = null;
+        fogDrag = null;
+        paintFog();
+        return;
+      }
+      if (fogEdit) {
+        fogSel = '';
+        paintFog();
+        renderFogUi();
+        return;
+      }
       clearTransient();
       VTT.tool.clear();
       render();

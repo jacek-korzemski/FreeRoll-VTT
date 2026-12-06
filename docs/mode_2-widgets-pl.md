@@ -54,7 +54,7 @@ English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
 2. Otwórz **Files** (MG), utwórz folder `widgets` i wgraj tam `hello.html` (`files/widgets/hello.html`).
 3. Kliknij **+ Widget** i wybierz „Hello”. Otwórz oczko, żeby pokazać go graczom, i kłódkę, żeby mogli klikać.
 
-Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`. `dice3d.html` („Kości 3D”) to rzuty 3D, patrz niżej. `pdf.html` i `pdf-legacy.html` to tylko manifest z polem `host`: stół rysuje je sam, nie w ramce.
+Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`. `dice3d.html` („Kości 3D”) to rzuty 3D, patrz niżej. `pdf.html` i `pdf-legacy.html` to tylko manifest z polem `host`: stół rysuje je sam, nie w ramce.
 
 `assets.html` („Assety”) i `map.html` („Mapa”) składają scenę taktyczną. Narzędzie (zaznaczanie, stawianie, gumki, edycja elementów, ping) to kursor tego klienta: `VTT.tool`. Żyje tylko w pamięci przeglądarki, nie w `state.json`, i znika po odświeżeniu. Escape, prawy przycisk i zamknięcie widgetu, który narzędzie ustawił, też je odkładają. Ten sam kursor działa na każdej otwartej mapie; tokeny i elementy zostają osobne dla każdej mapy.
 
@@ -63,6 +63,10 @@ Assety pokazują bibliotekę: zakładka elementy albo tokeny, źródło stół a
 Mapa trzyma każdy token w kluczu `tok.<id>`, a każdy element mapy w `el.<id>` (pole `n` to kolejność rysowania). Notatka MG przy tokenie to `gm:note.<id>` i nie idzie do graczy. Starszy zapis w tablicach `tokens`, `elements` i obiekcie `gm:notes` jest nadal czytany, a gdy da się zapisać, przenoszony jedną paczką `VTT.state.commit` z `expect`. Bez narzędzia lewy przycisk przesuwa mapę, a na tokenie przenosi token. Spacja i lewy przycisk przesuwają mapę także wtedy, gdy narzędzie jest w ręce.
 
 Ping zapisuje `ping` jako `{ x, y, id, by, ts }`. `by` to znacznik instancji mapy. Każda mapa pokazuje animację, a każda poza tą, która ping wysłała, przewija się tak, żeby kratka była na środku. Przy otwarciu widgetu aktualny ping jest tylko zapamiętany, bez animacji. Świeżość nie zależy od zegara klienta.
+
+Mgła wojny jest w publicznym kluczu `fog`: `{ on, mode, grid, shapes }`. `mode` to `grid` albo `shapes`. Aktywny jest jeden tryb, drugi zostaje zapisany. Po włączeniu cała plansza jest zakryta. `grid` to bitmapa kratek (`c`, `r`, `bits` w base64, bit 1 = odkryte). `shapes` to warstwa kształtów: prostokąt, elipsa, wielokąt i odręczny obrys, w jednostkach kratki. `reveal` wycina dziurę, `hide` nakłada mgłę z powrotem, a późniejszy kształt przykrywa wcześniejszy. Pasek mgły widzi tylko rola `gm` (nie wchodzi do `VTT.tool`). Krycie jest stałe: 75% przy roli `gm`, 100% przy roli `player`, także gdy MG ogląda stół gracza. Poza edycją mgła nie łapie kliknięć. Ping zostaje nad nią.
+
+`whiteboard.html` („Tablica”) to wspólny rysunek w grupie Scena. Każdy obiekt jest w `o.<id>` (`pen`, `rect`, `ellipse`, `line`, `arrow`, `text`, `image`; pole `n` to kolejność), a kolor tła w `paper`. Rysuje ten, kto ma `VTT.canEdit`. Obrazek to ścieżka assetu: przycisk woła `VTT.assets.pick`, a upuszczenie `map-asset` stawia grafikę pod kursorem. Cofanie i ponawianie żyje tylko w tej przeglądarce. Dane widgetu mają limit około 400 KB.
 
 `dice3d.html` („Kości 3D”) to rzuty 3D (three.js: d4, d6, d8, d10, d12, d20 i d100 jako dwa d10, dziesiątki + jedności). To osobny widget, a nie tryb zwykłych kości, więc o wyglądzie decyduje gracz: kto ma mocny komputer, dokłada Kości 3D, kto nie, zostaje przy zwykłych kościach albo karcie postaci. Widget ma `"rolls": true`, więc dostaje każdy rzut stołu (z karty postaci, z „Rzutów kością”, z własnego przycisku). Wynik losuje serwer jak zawsze; widget tylko animuje kości tak, żeby wylądowały dokładnie na wylosowanych ściankach. Dzięki temu stół ze zwykłymi kośćmi i Kośćmi 3D pokazuje ten sam wynik. Rzuty Losu i L5R widać tylko jako tekst wyniku. Nie ma `gm_only`: gracz może dodać go jako własny widget, a MG jako widget stołu. Przycisk **Cienie** wyłącza cienie i obniża rozdzielczość (słabszy sprzęt); `prefers-reduced-motion` pomija animację. Gdy WebGL jest niedostępny, widać sam wynik. Kości rysują się tylko podczas animacji, w spoczynku widget nie zużywa GPU.
 
@@ -113,7 +117,7 @@ Menu **+ Widget** układa typy według `category`, a wewnątrz grupy alfabetyczn
 - `handouts`: `text`, `image`, `handout` (przeglądarka pomocy: obrazek albo list), `pdf`, `pdf-legacy`
 - `session` (Przebieg): `clocks` (zegar, licznik i minutnik), `initiative`, `party`, `pool` (pula tokenów losu)
 - `comms`: `chat`, `safety`
-- `scene`: `map`, `assets`
+- `scene`: `map`, `whiteboard`, `assets`
 - `sheets`: `sheet`
 - `draw` (Losowanie): `tables`, `deck`
 

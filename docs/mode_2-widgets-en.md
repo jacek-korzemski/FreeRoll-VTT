@@ -54,7 +54,7 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 2. Open **Files** (GM), create a folder `widgets` and upload `hello.html` there (`files/widgets/hello.html`).
 3. Click **+ Widget** and pick "Hello". Open the eye to show it to players and the padlock to let them click.
 
-Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`. `dice3d.html` ("Kości 3D") is the 3D roller, see below. `pdf.html` and `pdf-legacy.html` are only a manifest with a `host` field: the table draws them itself, not inside a frame.
+Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`. `dice3d.html` ("Kości 3D") is the 3D roller, see below. `pdf.html` and `pdf-legacy.html` are only a manifest with a `host` field: the table draws them itself, not inside a frame.
 
 `assets.html` ("Assety") and `map.html` ("Mapa") are the tactical scene. The tool (select, place, erasers, element edit, ping) is this client's cursor: `VTT.tool`. It lives only in the browser, not in `state.json`, and a reload clears it. Escape, right-click, and closing the widget that set the tool also put it away. The same cursor applies to every open map; tokens and elements stay separate on each map.
 
@@ -63,6 +63,10 @@ Assets shows a library: an elements or tokens tab, and a table or `global/map|to
 The map stores each token at `tok.<id>` and each map element at `el.<id>` (`n` is the draw order). A GM note on a token is `gm:note.<id>` and is not sent to players. Older data in the `tokens` and `elements` arrays and the `gm:notes` object is still read, and when the widget can save, it is moved in one `VTT.state.commit` with `expect`. With no tool, the left button pans the map, and on a token it moves the token. Space plus the left button pans even while a tool is held.
 
 A ping stores `ping` as `{ x, y, id, by, ts }`. `by` is a per-map-instance token. Every map shows the animation; every map except the one that sent the ping also scrolls so that cell is centered. Opening the widget only remembers the current ping, with no animation. Freshness does not depend on the client's clock.
+
+Fog of war lives in the public key `fog`: `{ on, mode, grid, shapes }`. `mode` is `grid` or `shapes`. Only the active mode is shown; the other one stays stored. Turning fog on covers the whole stage. `grid` is a cell bitmap (`c`, `r`, base64 `bits`, bit 1 = revealed). `shapes` is a shape layer: rectangle, ellipse, polygon and freehand, in cell units. `reveal` cuts a hole, `hide` paints fog back, and a later shape covers an earlier one. Only a `gm` role sees the fog bar (it is not a `VTT.tool`). Opacity is fixed: 75% for role `gm`, 100% for role `player`, including when the GM is viewing a player's table. Outside edit mode the fog does not take clicks. Pings stay above it.
+
+`whiteboard.html` ("Tablica") is a shared drawing in the Scene group. Each object is `o.<id>` (`pen`, `rect`, `ellipse`, `line`, `arrow`, `text`, `image`; `n` is the draw order) and the background color is `paper`. Whoever has `VTT.canEdit` can draw. An image is an asset path: the button calls `VTT.assets.pick`, and dropping `map-asset` places the picture under the pointer. Undo and redo stay in that browser. One widget's data is capped at about 400 KB.
 
 `dice3d.html` ("Kości 3D") is the 3D roller (three.js: d4, d6, d8, d10, d12, d20 and d100 as two d10, tens + units). It is a separate widget, not a mode of the plain dice, so looks are a player preference: whoever has a strong computer adds Kości 3D, everyone else sticks with plain dice or the character sheet. The widget has `"rolls": true`, so it receives every table roll (from a character sheet, from "Rzuty kością", from its own button). The server rolls the numbers as always; the widget only animates dice so they land showing exactly the rolled faces. A table with plain dice and Kości 3D therefore shows the same result on both. Fate and L5R rolls appear only as result text. It is not `gm_only`: a player can add it as an own widget and the GM as a table widget. The **Cienie** (shadows) button turns shadows off and lowers the resolution (weaker hardware); `prefers-reduced-motion` skips the animation. Without WebGL only the result text is shown. The canvas is drawn only while dice move, so an idle widget does not use the GPU.
 
@@ -113,7 +117,7 @@ The **+ Widget** menu groups types by `category`, and alphabetically inside a gr
 - `handouts`: `text`, `image`, `handout` (the handout viewer: image or letter), `pdf`, `pdf-legacy`
 - `session` (Trackers): `clocks` (progress clock, counter and countdown), `initiative`, `party`, `pool` (Fate token pool)
 - `comms`: `chat`, `safety`
-- `scene`: `map`, `assets`
+- `scene`: `map`, `whiteboard`, `assets`
 - `sheets`: `sheet`
 - `draw` (Random): `tables`, `deck`
 

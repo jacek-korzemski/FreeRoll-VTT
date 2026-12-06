@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Dice 3D</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Kości 3D", "category": "dice", "size": [5, 5], "singleton": true, "rolls": true }
+</script>
+<style>
+  html, body { height: 100%; }
+  body { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  #stage {
+    position: relative; flex: 1; min-height: 80px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 35%, rgba(var(--panel2-rgb), 0.55) 0%, rgba(var(--bg-deep-rgb), 0.96) 88%);
+  }
+  #gl { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  #hint {
+    position: absolute; left: 0; top: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: center;
+    padding: 12px; text-align: center; color: var(--dim); font-size: 13px; font-style: italic; pointer-events: none;
+  }
+  #result {
+    position: absolute; left: 10px; top: 8px; right: 70px; pointer-events: none;
+    opacity: 0; transform: translateY(-4px); transition: opacity .25s ease, transform .25s ease;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  }
+  #result.show { opacity: 1; transform: none; }
+  .res-who { font-size: 12px; color: var(--dim); }
+  .res-line { font-size: 12px; color: var(--text); word-break: break-word; }
+  .res-total { font-size: 30px; font-weight: 800; line-height: 1.1; color: var(--accent-text); }
+  .res-total .ok { color: var(--ok); }
+  .res-total .fail { color: var(--danger); }
+  #fx {
+    position: absolute; right: 8px; top: 8px; padding: 2px 8px; font-size: 11px; color: var(--dim);
+    border-radius: 999px;
+  }
+  #fx.on { color: var(--accent-text); border-color: rgba(var(--accent-hover-rgb), 0.72); background: var(--accent); }
+  #bar { display: flex; flex-direction: column; gap: 7px; padding: 8px 10px 10px; border-top: 1px solid rgba(var(--text-strong-rgb), 0.08); }
+  .d3-types { display: flex; gap: 5px; flex-wrap: wrap; }
+  .d3-type {
+    flex: 1 0 auto; min-width: max-content; padding: 0.4rem 0.35rem;
+    background: color-mix(in srgb, var(--dice-color, #888) 10%, rgba(var(--bg-deep-rgb), 0.75));
+    border: 1px solid color-mix(in srgb, var(--dice-color, var(--dim)) 75%, transparent);
+    border-radius: 7px; color: var(--dice-color); font-size: 12px; font-weight: 700; white-space: nowrap;
+  }
+  .d3-type:hover:not(:disabled) { background: var(--dice-color); border-color: var(--dice-color); color: #fff; }
+  .d3-pool { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 26px; }
+  .d3-chip {
+    padding: 3px 8px; background: var(--dice-color); color: #fff; border: 0; border-radius: 6px;
+    font-size: 12px; font-weight: 700; cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  }
+  .d3-chip:hover { opacity: .82; }
+  .d3-empty { color: var(--dim); font-size: 12px; font-style: italic; }
+  .d3-row { display: flex; align-items: center; gap: 8px; }
+  .d3-mod { display: flex; align-items: center; gap: 5px; }
+  .d3-mod label { color: var(--dim); font-size: 12px; }
+  .d3-mod button { width: 28px; height: 28px; padding: 0; border-radius: 7px; }
+  .d3-mod input { width: 54px; text-align: center; }
+  #go {
+    flex: 1; font-weight: 600; padding: 7px 12px; border-radius: 7px; color: var(--accent-text);
+    background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 76%, #000) 100%);
+    border-color: rgba(var(--accent-hover-rgb), 0.72); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 12px rgba(var(--accent-rgb), 0.32);
+  }
+  #go:hover:not(:disabled) { background: linear-gradient(180deg, var(--accent-hover) 0%, var(--accent) 100%); border-color: var(--accent-hover); }
+  #wipe { background: rgba(var(--panel-rgb), 0.6); color: var(--dim); }
+  #err { color: var(--danger); font-size: 12px; min-height: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <div id="hint"></div>
+  <div id="result"></div>
+  <button type="button" id="fx"></button>
+</div>
+<div id="bar">
+  <div class="d3-types" id="types"></div>
+  <div class="d3-pool" id="pool"></div>
+  <div class="d3-row">
+    <div class="d3-mod"><label id="modl"></label><button type="button" data-mod="-1">&minus;</button><input id="mod" type="number" value="0"><button type="button" data-mod="1">+</button></div>
+    <button type="button" id="go"></button>
+    <button type="button" id="wipe">&#10005;</button>
+  </div>
+  <div id="err" hidden></div>
+</div>
+<!--@three-->
+<script>
+(function () {
+  var THREE = window.THREE;
+  var TWO_PI = Math.PI * 2;
+  var PHI = (1 + Math.sqrt(5)) / 2;
+  var Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+  var STR = {
+    pl: { roll: 'Rzuć', mod: 'Modyfikator', hint: 'Wybierz kości i rzuć. Rzuty z karty postaci i innych widgetów też spadną tutaj.', empty: 'Kliknij kość, aby dodać do puli', shadows: 'Cienie', nogl: 'Brak WebGL: widać tylko wyniki.', fate: 'Los' },
+    en: { roll: 'Roll', mod: 'Modifier', hint: 'Pick dice and roll. Rolls from character sheets and other widgets land here too.', empty: 'Click a die to add it to the pool', shadows: 'Shadows', nogl: 'No WebGL: results only.', fate: 'Fate' }
+  };
+  function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  var DICE = [
+    { type: 'd4', sides: 4, color: '#e74c3c' },
+    { type: 'd6', sides: 6, color: '#3498db' },
+    { type: 'd8', sides: 8, color: '#2ecc71' },
+    { type: 'd10', sides: 10, color: '#9b59b6' },
+    { type: 'd12', sides: 12, color: '#f39c12' },
+    { type: 'd20', sides: 20, color: '#e94560' },
+    { type: 'd100', sides: 100, color: '#1abc9c' }
+  ];
+  var TENS_COLOR = '#12806b';
+  var MAX_DICE = 30;
+
+  // ---------------------------------------------------------------- geometry
+
+  function cube() {
+    var out = [];
+    [-1, 1].forEach(function (x) { [-1, 1].forEach(function (y) { [-1, 1].forEach(function (z) { out.push([x, y, z]); }); }); });
+    return out;
+  }
+  function cyclic(a, b) {
+    var out = [];
+    [-1, 1].forEach(function (s1) { [-1, 1].forEach(function (s2) {
+      out.push([0, s1 * a, s2 * b]);
+      out.push([s1 * a, s2 * b, 0]);
+      out.push([s2 * b, 0, s1 * a]);
+    }); });
+    return out;
+  }
+  function trapezohedron() {
+    var h = 0.105, c = Math.cos(Math.PI / 5);
+    var a = h * (1 + c) / (1 - c);
+    var out = [[0, a, 0], [0, -a, 0]];
+    for (var k = 0; k < 10; k++) {
+      var ang = k * Math.PI / 5;
+      out.push([Math.cos(ang), k % 2 ? -h : h, Math.sin(ang)]);
+    }
+    return out;
+  }
+
+  var SPECS = {
+    d4: { N: 4, verts: [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], up: 'vertex', vertexLabels: true, vfont: 0.42, vpos: 0.58, scale: 1.2 },
+    d6: { N: 6, verts: cube(), up: 'edge', font: 0.82, scale: 0.92 },
+    d8: { N: 8, verts: [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], up: 'vertex', font: 0.62, scale: 1.05 },
+    d10: { N: 10, verts: trapezohedron(), up: 'apex', font: 0.58, shift: 0.1, scale: 1.0 },
+    d12: { N: 12, verts: cube().concat(
+      [[0, 1 / PHI, PHI], [0, 1 / PHI, -PHI], [0, -1 / PHI, PHI], [0, -1 / PHI, -PHI]],
+      [[1 / PHI, PHI, 0], [1 / PHI, -PHI, 0], [-1 / PHI, PHI, 0], [-1 / PHI, -PHI, 0]],
+      [[PHI, 0, 1 / PHI], [PHI, 0, -1 / PHI], [-PHI, 0, 1 / PHI], [-PHI, 0, -1 / PHI]]), up: 'vertex', font: 0.85, scale: 1.0 },
+    d20: { N: 20, verts: cyclic(1, PHI), up: 'vertex', font: 0.62, scale: 1.12 }
+  };
+
+  // regular-ish convex solid -> faces from the hull planes (outward normals, vertices sorted CCW seen from outside)
+  function hullFaces(vs) {
+    var out = [], EPS = 1e-5, n = vs.length;
+    for (var i = 0; i < n; i++) for (var j = i + 1; j < n; j++) for (var k = j + 1; k < n; k++) {
+      var nrm = new THREE.Vector3().subVectors(vs[j], vs[i]).cross(new THREE.Vector3().subVectors(vs[k], vs[i]));
+      if (nrm.lengthSq() < 1e-12) continue;
+      nrm.normalize();
+      var d = nrm.dot(vs[i]), pos = 0, neg = 0;
+      for (var m = 0; m < n; m++) {
+        var s = nrm.dot(vs[m]) - d;
+        if (s > EPS) pos++; else if (s < -EPS) neg++;
+      }
+      if (pos && neg) continue;
+      if (pos) { nrm.negate(); d = -d; }
+      var dup = false;
+      for (var q = 0; q < out.length; q++) if (out[q].n.dot(nrm) > 0.9999) { dup = true; break; }
+      if (dup) continue;
+      var idx = [];
+      for (var t = 0; t < n; t++) if (Math.abs(nrm.dot(vs[t]) - d) < EPS) idx.push(t);
+      var c = new THREE.Vector3();
+      idx.forEach(function (ix) { c.add(vs[ix]); });
+      c.divideScalar(idx.length);
+      var e1 = new THREE.Vector3().subVectors(vs[idx[0]], c).normalize();
+      var e2 = new THREE.Vector3().crossVectors(nrm, e1);
+      var tmp = new THREE.Vector3();
+      idx.sort(function (p, r) {
+        tmp.subVectors(vs[p], c); var ap = Math.atan2(tmp.dot(e2), tmp.dot(e1));
+        tmp.subVectors(vs[r], c); var ar = Math.atan2(tmp.dot(e2), tmp.dot(e1));
+        return ap - ar;
+      });
+      out.push({ n: nrm, d: d, idx: idx, center: c });
+    }
+    return out;
+  }
+
+  var defs = {};
+  function getDef(kind) {
+    if (defs[kind]) return defs[kind];
+    var spec = SPECS[kind];
+    var vs = spec.verts.map(function (a) { return new THREE.Vector3(a[0], a[1], a[2]); });
+    var maxLen = 0;
+    vs.forEach(function (v) { maxLen = Math.max(maxLen, v.length()); });
+    vs.forEach(function (v) { v.divideScalar(maxLen); });
+    var faces = hullFaces(vs);
+
+    faces.forEach(function (f) {
+      var upv;
+      if (spec.up === 'edge') upv = new THREE.Vector3().addVectors(vs[f.idx[0]], vs[f.idx[1]]).multiplyScalar(0.5).sub(f.center);
+      else if (spec.up === 'apex') {
+        var best = f.idx[0];
+        f.idx.forEach(function (ix) { if (Math.abs(vs[ix].y) > Math.abs(vs[best].y)) best = ix; });
+        upv = vs[best].clone().sub(f.center);
+      } else upv = vs[f.idx[0]].clone().sub(f.center);
+      upv.sub(f.n.clone().multiplyScalar(upv.dot(f.n))).normalize();
+      f.up = upv;
+      var right = new THREE.Vector3().crossVectors(upv, f.n);
+      var rf = 0;
+      var loc = f.idx.map(function (ix) {
+        var dv = vs[ix].clone().sub(f.center);
+        var p = [dv.dot(right), dv.dot(upv)];
+        rf = Math.max(rf, Math.hypot(p[0], p[1]));
+        return p;
+      });
+      f.local = loc.map(function (p) { return [p[0] / rf, p[1] / rf]; });
+    });
+
+    var vals = {};
+    var next = 1;
+    if (!spec.vertexLabels) {
+      faces.forEach(function (f, i) {
+        if (f.value) return;
+        var opp = i, bestDot = 2;
+        faces.forEach(function (g, j) { var dt = f.n.dot(g.n); if (j !== i && dt < bestDot) { bestDot = dt; opp = j; } });
+        f.value = next;
+        faces[opp].value = spec.N + 1 - next;
+        next++;
+      });
+      faces.forEach(function (f) { vals[f.value] = f; });
+    }
+
+    var cols = Math.ceil(Math.sqrt(faces.length)), rows = Math.ceil(faces.length / cols);
+    var cell = 256, W = cols * cell, H = rows * cell, S = cell * 0.46;
+    var pos = [], nor = [], uv = [];
+    faces.forEach(function (f, i) {
+      var cx = (i % cols + 0.5) * cell, cy = (Math.floor(i / cols) + 0.5) * cell;
+      f.cell = { cx: cx, cy: cy };
+      for (var k = 1; k < f.idx.length - 1; k++) {
+        [0, k, k + 1].forEach(function (li) {
+          var v = vs[f.idx[li]];
+          pos.push(v.x, v.y, v.z);
+          nor.push(f.n.x, f.n.y, f.n.z);
+          var p = f.local[li];
+          uv.push((cx + p[0] * S) / W, 1 - (cy - p[1] * S) / H);
+        });
+      }
+    });
+    var geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geom.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geom.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+
+    return (defs[kind] = {
+      kind: kind, spec: spec, verts: vs, faces: faces, byValue: vals, geom: geom,
+      edges: new THREE.EdgesGeometry(geom, 1), offset: faces[0].d, W: W, H: H, S: S
+    });
+  }
+
+  var mats = {};
+  function luminance(c) { return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; }
+  function getMaterial(def, variant, hex) {
+    var key = def.kind + '|' + variant;
+    if (mats[key]) return mats[key];
+    var base = new THREE.Color(hex);
+    var light = luminance(base) > 0.45;
+    var ink = light ? '#15151c' : '#ffffff';
+    var halo = light ? 'rgba(255,255,255,0.35)' : 'rgba(0,0,0,0.45)';
+    var cv = document.createElement('canvas');
+    cv.width = def.W; cv.height = def.H;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = hex;
+    ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    function text(str, x, y, fs, mark) {
+      ctx.font = '800 ' + fs + 'px system-ui, "Segoe UI", Arial, sans-serif';
+      var yy = y + fs * 0.36;
+      ctx.lineWidth = fs * 0.09;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = halo;
+      ctx.strokeText(str, x, yy);
+      ctx.fillStyle = ink;
+      ctx.fillText(str, x, yy);
+      if (mark) {
+        var w = ctx.measureText(str).width;
+        ctx.fillRect(x - w / 2, yy + fs * 0.1, w, fs * 0.07);
+      }
+    }
+    var S = def.S, spec = def.spec;
+    def.faces.forEach(function (f) {
+      ctx.save();
+      ctx.translate(f.cell.cx, f.cell.cy);
+      if (spec.vertexLabels) {
+        f.local.forEach(function (p, k) {
+          ctx.save();
+          ctx.translate(p[0] * spec.vpos * S, -p[1] * spec.vpos * S);
+          ctx.rotate(Math.atan2(p[0], p[1]));
+          text(String(f.idx[k] + 1), 0, 0, S * spec.vfont, false);
+          ctx.restore();
+        });
+      } else {
+        var label = variantLabel(variant, f.value);
+        var fs = S * spec.font * (variant === 'tens' ? 0.8 : 1);
+        text(label, 0, -(spec.shift || 0) * S, fs, (label === '6' || label === '9') && def.kind !== 'd6');
+      }
+      ctx.restore();
+    });
+    var tex = new THREE.CanvasTexture(cv);
+    tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    var out = {
+      material: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.32, metalness: 0.12 }),
+      line: new THREE.LineBasicMaterial({ color: base.clone().multiplyScalar(0.5) })
+    };
+    mats[key] = out;
+    return out;
+  }
+  function variantLabel(variant, value) {
+    if (variant === 'tens') { var t = (value % 10) * 10; return t < 10 ? '00' : String(t); }
+    if (variant === 'units' || variant === 'd10') return String(value % 10);
+    return String(value);
+  }
+
+  // ---------------------------------------------------------------- scene
+
+  var stage = document.getElementById('stage');
+  var canvas = document.getElementById('gl');
+  var hint = document.getElementById('hint');
+  var resultEl = document.getElementById('result');
+  var fxBtn = document.getElementById('fx');
+
+  var renderer = null, scene, camera, light, ground;
+  var high = !(navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2);
+  var bounds = { halfW: 8, halfD: 5, zc: 0 };
+  var dice = [];
+  var anim = null;
+  var raf = 0;
+  var currentRoll = null;
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function initGl() {
+    try {
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+    } catch (e) { renderer = null; return; }
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(30, 1, 1, 120);
+    camera.position.set(0, 24, 4.5);
+    camera.lookAt(0, 0, 0);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x445066, 0.35));
+    light = new THREE.DirectionalLight(0xffffff, 0.85);
+    light.castShadow = high;
+    light.shadow.mapSize.set(1024, 1024);
+    light.shadow.bias = -0.0008;
+    light.shadow.radius = 3;
+    scene.add(light);
+    scene.add(light.target);
+    ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.ShadowMaterial({ opacity: 0.38 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    ground.visible = high;
+    scene.add(ground);
+  }
+
+  function groundPoint(nx, ny) {
+    var v = new THREE.Vector3(nx, ny, 0.5).unproject(camera);
+    var o = camera.position, dir = v.sub(o);
+    var t = -o.y / dir.y;
+    return { x: o.x + dir.x * t, z: o.z + dir.z * t };
+  }
+
+  function resize() {
+    if (!renderer) return;
+    var w = stage.clientWidth, h = stage.clientHeight;
+    if (w < 20 || h < 20) return;
+    renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio || 1, 2) : 1);
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld(true);
+    var m = 0.9, top = Math.max(0.35, Math.min(m, 1 - 2 * 78 / h));
+    var a = groundPoint(-m, -m), b = groundPoint(m, -m), c = groundPoint(-m, top), d = groundPoint(m, top);
+    var halfW = Math.min(b.x, d.x, -a.x, -c.x);
+    var zMax = Math.min(a.z, b.z), zMin = Math.max(c.z, d.z);
+    bounds = { halfW: halfW, halfD: (zMax - zMin) / 2, zc: (zMax + zMin) / 2 };
+    light.position.set(-bounds.halfW * 0.35, 22, bounds.zc + 9);
+    light.target.position.set(0, 0, bounds.zc);
+    var sc = light.shadow.camera;
+    sc.left = -(bounds.halfW + 5); sc.right = bounds.halfW + 5;
+    sc.top = bounds.halfD + 8; sc.bottom = -(bounds.halfD + 8);
+    sc.near = 1; sc.far = 60;
+    sc.updateProjectionMatrix();
+    if (anim) finishAnim();
+    layoutDice();
+    renderNow();
+  }
+
+  // ---------------------------------------------------------------- layout and animation
+
+  var rnd = Math.random;
+
+  function slotsFor(n) {
+    var W = bounds.halfW * 2, D = bounds.halfD * 2, bestCols = 1, bestCell = 0;
+    for (var cols = 1; cols <= n; cols++) {
+      var rows = Math.ceil(n / cols), cell = Math.min(W / cols, D / rows);
+      if (cell > bestCell) { bestCell = cell; bestCols = cols; }
+    }
+    var cols2 = bestCols, rows2 = Math.ceil(n / cols2);
+    var R = Math.min(0.14 * Math.min(W, D), bestCell / 2.7);
+    var jitter = Math.max(0, bestCell - 2.7 * R) / 2 * 0.7;
+    var slots = [];
+    for (var i = 0; i < n; i++) {
+      var r = Math.floor(i / cols2), c = i % cols2;
+      var inRow = Math.min(cols2, n - r * cols2);
+      var off = (cols2 - inRow) / 2;
+      slots.push({
+        x: -W / 2 + (c + off + 0.5) * (W / cols2),
+        z: bounds.zc - D / 2 + (r + 0.5) * (D / rows2),
+        j: jitter
+      });
+    }
+    return { R: R, slots: slots };
+  }
+
+  function layoutDice() {
+    if (!dice.length) return;
+    var lay = slotsFor(dice.length);
+    dice.forEach(function (d) {
+      d.R = lay.R * d.def.spec.scale;
+      d.tx = d.nx * bounds.halfW;
+      d.tz = bounds.zc + d.nz * bounds.halfD;
+      d.mesh.scale.setScalar(d.R);
+      settle(d);
+    });
+  }
+
+  function settle(d) {
+    d.mesh.visible = true;
+    d.mesh.position.set(d.tx, d.def.offset * d.R, d.tz);
+    d.mesh.quaternion.copy(d.qT);
+  }
+
+  var _v = new THREE.Vector3();
+  function lowest(def, q, s) {
+    var m = 1e9;
+    for (var i = 0; i < def.verts.length; i++) {
+      _v.copy(def.verts[i]).applyQuaternion(q);
+      if (_v.y < m) m = _v.y;
+    }
+    return -m * s;
+  }
+
+  function targetQuat(def, value) {
+    var q = new THREE.Quaternion();
+    var jitter = (rnd() - 0.5) * 0.9;
+    if (def.spec.vertexLabels) {
+      q.setFromUnitVectors(def.verts[value - 1], Y_AXIS);
+      q.premultiply(new THREE.Quaternion().setFromAxisAngle(Y_AXIS, rnd() * TWO_PI));
+      return q;
+    }
+    var f = def.byValue[value];
+    q.setFromUnitVectors(f.n, Y_AXIS);
+    var u = f.up.clone().applyQuaternion(q);
+    var th = Math.atan2(-u.x, -u.z);
+    q.premultiply(new THREE.Quaternion().setFromAxisAngle(Y_AXIS, jitter - th));
+    return q;
+  }
+
+  function randAxis() {
+    var v = new THREE.Vector3(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5);
+    if (v.lengthSq() < 1e-4) v.set(1, 0.3, 0.2);
+    return v.normalize();
+  }
+
+  function clearDice() {
+    anim = null;
+    dice.forEach(function (d) { scene.remove(d.mesh); });
+    dice = [];
+  }
+
+  function addDie(kind, variant, color, value) {
+    var def = getDef(kind);
+    var mt = getMaterial(def, variant, color);
+    var mesh = new THREE.Mesh(def.geom, mt.material);
+    mesh.castShadow = true;
+    mesh.add(new THREE.LineSegments(def.edges, mt.line));
+    mesh.visible = false;
+    scene.add(mesh);
+    dice.push({
+      def: def, mesh: mesh, value: value, qT: targetQuat(def, value),
+      a1: randAxis(), a2: randAxis(),
+      th1: (2 + rnd() * 2) * TWO_PI * (rnd() < 0.5 ? -1 : 1),
+      th2: (1 + rnd() * 1.5) * TWO_PI * (rnd() < 0.5 ? -1 : 1),
+      jx: rnd() * 2 - 1, jz: rnd() * 2 - 1, R: 1, tx: 0, tz: 0, sx: 0, sz: 0, h0: 0, delay: 0, T: 1.8
+    });
+  }
+
+  // the server's rolled numbers become dice that land showing exactly those faces
+  function diceFromRoll(r) {
+    var list = [];
+    if (!r || r.type !== 'standard' || !r.parts) return list;
+    r.parts.forEach(function (p) {
+      if (p.const !== undefined || !p.rolls) return;
+      p.rolls.forEach(function (v) {
+        v = Number(v);
+        if (p.d === 100) {
+          var t = v === 100 ? 0 : Math.floor(v / 10), u = v === 100 ? 0 : v % 10;
+          list.push({ kind: 'd10', variant: 'tens', color: TENS_COLOR, value: t === 0 ? 10 : t });
+          list.push({ kind: 'd10', variant: 'units', color: '#1abc9c', value: u === 0 ? 10 : u });
+        } else if (SPECS['d' + p.d]) {
+          var color = '#888888';
+          DICE.forEach(function (x) { if (x.sides === p.d) color = x.color; });
+          list.push({ kind: 'd' + p.d, variant: p.d === 10 ? 'd10' : 'd' + p.d, color: color, value: v });
+        }
+      });
+    });
+    return list.slice(0, MAX_DICE);
+  }
+
+  var REST = 0.55;
+  var BP = (function () {
+    var cum = [0], acc = 1;
+    cum.push(acc);
+    for (var i = 1; i <= 4; i++) { acc += 2 * Math.pow(REST, i); cum.push(acc); }
+    return cum.map(function (x) { return x / acc; });
+  })();
+  function heightAt(p, h0) {
+    for (var i = 0; i < 5; i++) {
+      if (p <= BP[i + 1]) {
+        var u = (p - BP[i]) / (BP[i + 1] - BP[i]);
+        return i === 0 ? h0 * (1 - u * u) : h0 * Math.pow(REST * REST, i) * 4 * u * (1 - u);
+      }
+    }
+    return 0;
+  }
+
+  // Horizontal motion is simulated up front (friction, walls, dice shoving each other when both are low),
+  // so the landing spots come out of the throw. Faces are fixed separately by the target quaternion.
+  var DT = 1 / 60;
+  function simulate(end) {
+    var n = dice.length, steps = Math.ceil(end / DT) + 1;
+    var xMin = -bounds.halfW, xMax = bounds.halfW, zMin = bounds.zc - bounds.halfD, zMax = bounds.zc + bounds.halfD;
+    dice.forEach(function (d) {
+      d.xs = new Float32Array(steps); d.zs = new Float32Array(steps);
+      d.x = d.sx; d.z = d.sz; d.inside = false; d.rr = d.R * 0.92;
+    });
+    for (var s = 0; s < steps; s++) {
+      var t = s * DT, i, j;
+      for (i = 0; i < n; i++) {
+        var d = dice[i], p = (t - d.delay) / d.T;
+        if (p >= 0 && p < 1) {
+          var k = p > 0.75 ? 5.5 : 1.5, f = Math.exp(-k * DT);
+          d.vx *= f; d.vz *= f;
+          d.x += d.vx * DT; d.z += d.vz * DT;
+          if (!d.inside && d.z < zMax - d.rr) d.inside = true;
+          if (d.inside) {
+            if (d.x < xMin + d.rr) { d.x = xMin + d.rr; d.vx = Math.abs(d.vx) * 0.65; }
+            else if (d.x > xMax - d.rr) { d.x = xMax - d.rr; d.vx = -Math.abs(d.vx) * 0.65; }
+            if (d.z < zMin + d.rr) { d.z = zMin + d.rr; d.vz = Math.abs(d.vz) * 0.65; }
+            else if (d.z > zMax - d.rr) { d.z = zMax - d.rr; d.vz = -Math.abs(d.vz) * 0.65; }
+          }
+        } else if (p >= 1) { d.vx = 0; d.vz = 0; }
+        d.xs[s] = d.x; d.zs[s] = d.z;
+      }
+      for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) collide(dice[i], dice[j], t);
+    }
+    for (var it = 0; it < 40; it++) {
+      for (i = 0; i < n; i++) for (j = i + 1; j < n; j++) separate(dice[i], dice[j]);
+      dice.forEach(function (d) {
+        d.x = Math.max(xMin + d.rr, Math.min(xMax - d.rr, d.x));
+        d.z = Math.max(zMin + d.rr, Math.min(zMax - d.rr, d.z));
+      });
+    }
+    dice.forEach(function (d) {
+      d.xs[steps - 1] = d.x; d.zs[steps - 1] = d.z;
+      d.tx = d.x; d.tz = d.z;
+      d.nx = d.tx / bounds.halfW; d.nz = (d.tz - bounds.zc) / bounds.halfD;
+    });
+  }
+  function separate(a, b) {
+    var dx = b.x - a.x, dz = b.z - a.z, dist = Math.hypot(dx, dz), min = a.rr + b.rr;
+    if (dist >= min) return false;
+    if (dist < 1e-6) { dx = 1; dz = 0; dist = 1; }
+    var push = (min - dist) / 2, nx = dx / dist, nz = dz / dist;
+    a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
+    return true;
+  }
+  function collide(a, b, t) {
+    if (t < a.delay || t < b.delay) return;
+    var pa = (t - a.delay) / a.T, pb = (t - b.delay) / b.T;
+    if (pa >= 1 || pb >= 1) return;
+    if (heightAt(pa, a.h0) > a.R * 1.3 || heightAt(pb, b.h0) > b.R * 1.3) return;
+    var dx = b.x - a.x, dz = b.z - a.z, dist = Math.hypot(dx, dz);
+    if (dist >= a.rr + b.rr) return;
+    separate(a, b);
+    if (dist < 1e-6) return;
+    var nx = dx / dist, nz = dz / dist;
+    var va = a.vx * nx + a.vz * nz, vb = b.vx * nx + b.vz * nz;
+    if (va - vb <= 0) return;
+    var pn = (va - vb) * (1 + 0.7) / 2;
+    a.vx -= pn * nx; a.vz -= pn * nz; b.vx += pn * nx; b.vz += pn * nz;
+    a.th1 += (rnd() - 0.5) * 3; b.th1 += (rnd() - 0.5) * 3;
+  }
+
+  var _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _q = new THREE.Quaternion();
+  function stepDie(d, t) {
+    var p = (t - d.delay) / d.T;
+    if (p <= 0) { d.mesh.visible = false; return false; }
+    d.mesh.visible = true;
+    if (p >= 1) { settle(d); return true; }
+    var f = Math.min(d.xs.length - 1, t / DT), f0 = Math.floor(f), f1 = Math.min(d.xs.length - 1, f0 + 1), fr = f - f0;
+    var s = Math.pow(1 - p, 2.0);
+    _qa.setFromAxisAngle(d.a1, d.th1 * s);
+    _qb.setFromAxisAngle(d.a2, d.th2 * s);
+    _q.copy(_qa).multiply(_qb).multiply(d.qT);
+    d.mesh.quaternion.copy(_q);
+    var y = Math.max(d.def.offset * d.R + heightAt(p, d.h0), lowest(d.def, _q, d.R));
+    d.mesh.position.set(d.xs[f0] + (d.xs[f1] - d.xs[f0]) * fr, y, d.zs[f0] + (d.zs[f1] - d.zs[f0]) * fr);
+    return false;
+  }
+
+  function startAnim() {
+    var now = performance.now();
+    var lay = slotsFor(dice.length);
+    var unit = Math.min(bounds.halfW, bounds.halfD);
+    dice.forEach(function (d, i) {
+      d.R = lay.R * d.def.spec.scale;
+      d.mesh.scale.setScalar(d.R);
+      d.sx = (rnd() * 2 - 1) * bounds.halfW * 0.8;
+      d.sz = bounds.zc + bounds.halfD + 2.5 * lay.R;
+      d.h0 = lay.R * (3.5 + rnd() * 2) + unit * 0.05;
+      d.delay = Math.min(i * 0.05, 0.5);
+      d.T = 1.9 + rnd() * 0.4;
+      var ax = (rnd() * 2 - 1) * bounds.halfW * 0.9, az = bounds.zc - bounds.halfD * (0.1 + rnd() * 0.9);
+      var dist = Math.hypot(ax - d.sx, az - d.sz) || 1, v0 = dist / 0.55 * (1.1 + rnd() * 0.7);
+      d.vx = (ax - d.sx) / dist * v0;
+      d.vz = (az - d.sz) / dist * v0;
+      d.th1 = (2.5 + rnd() * 2) * TWO_PI * (rnd() < 0.5 ? -1 : 1);
+      d.th2 = (1.5 + rnd() * 1.5) * TWO_PI * (rnd() < 0.5 ? -1 : 1);
+    });
+    var last = 0;
+    dice.forEach(function (d) { last = Math.max(last, d.delay + d.T); });
+    simulate(last);
+    if (reduceMotion) { dice.forEach(settle); renderNow(); showResult(currentRoll); return; }
+    anim = { t0: now, end: last };
+    requestFrame();
+  }
+
+  function finishAnim() {
+    anim = null;
+    dice.forEach(settle);
+    showResult(currentRoll);
+  }
+
+  function renderNow() {
+    if (renderer) renderer.render(scene, camera);
+  }
+
+  function requestFrame() { if (!raf) raf = requestAnimationFrame(tick); }
+  function tick(now) {
+    raf = 0;
+    if (!anim) return;
+    var t = (now - anim.t0) / 1000;
+    if (t < 0) t = 0;
+    if (t >= anim.end) { finishAnim(); renderNow(); return; }
+    dice.forEach(function (d) { stepDie(d, t); });
+    renderNow();
+    requestFrame();
+  }
+
+  // ---------------------------------------------------------------- result overlay
+
+  function describe(r) {
+    if (!r.parts) return esc(r.formula || '');
+    return esc(r.parts.map(function (p, i) {
+      var sign = p.sign < 0 ? '-' : (i > 0 ? '+' : '');
+      if (p.const !== undefined) return sign + p.const;
+      return sign + p.n + 'd' + p.d + ' [' + p.rolls.join(', ') + ']';
+    }).join(' '));
+  }
+
+  function showResult(r) {
+    if (!r) return;
+    var who = esc(r.name || '') + (r.label ? ' &middot; ' + esc(r.label) : '');
+    var line = '', total = '';
+    if (r.type === 'fate') {
+      line = esc((r.dice || []).map(function (d) { return d.value > 0 ? '+' : (d.value < 0 ? '\u2212' : '0'); }).join(' ') + (r.modifier ? (r.modifier > 0 ? ' + ' : ' \u2212 ') + Math.abs(r.modifier) : ''));
+      var n = Number(r.total) || 0;
+      total = esc(n > 0 ? '+' + n : String(n));
+    } else if (r.type === 'l5r') {
+      var t = r.totals || {};
+      line = esc((r.dice || []).length + 'x L5R');
+      total = esc((t.success || 0) + ' / ' + (t.opportunity || 0) + ' / ' + (t.strife || 0));
+    } else {
+      line = describe(r);
+      total = esc(r.total != null ? r.total : '') + (r.success === true ? ' <span class="ok">&#10003;</span>' : (r.success === false ? ' <span class="fail">&#10007;</span>' : ''));
+    }
+    resultEl.innerHTML = '<div class="res-who">' + who + '</div><div class="res-line">' + line + '</div><div class="res-total">' + total + '</div>';
+    resultEl.classList.add('show');
+    hint.hidden = true;
+  }
+
+  function hideResult() {
+    resultEl.classList.remove('show');
+  }
+
+  // ---------------------------------------------------------------- incoming rolls
+
+  var seen = 0;
+  function lastId(list) { return list.length ? list[list.length - 1].id : 0; }
+
+  function accept(r) {
+    if (!r || !(r.id > seen)) return;
+    seen = r.id;
+    currentRoll = r;
+    hint.hidden = true;
+    hideResult();
+    if (!renderer) { showResult(r); return; }
+    clearDice();
+    diceFromRoll(r).forEach(function (x) { addDie(x.kind, x.variant, x.color, x.value); });
+    if (!dice.length) { renderNow(); showResult(r); return; }
+    startAnim();
+  }
+
+  function onRolls(list) {
+    if (!list.length) {
+      if (renderer) { clearDice(); renderNow(); }
+      hideResult();
+      currentRoll = null;
+      hint.hidden = false;
+      return;
+    }
+    var fresh = list.filter(function (r) { return r.id > seen; });
+    if (fresh.length) accept(fresh[fresh.length - 1]);
+  }
+
+  // ---------------------------------------------------------------- controls
+
+  var pool = [];
+  var modifier = 0;
+  var seq = 1;
+  var busy = false;
+
+  function formula() {
+    var counts = {};
+    pool.forEach(function (d) { counts[d.sides] = (counts[d.sides] || 0) + 1; });
+    var f = Object.keys(counts).sort(function (a, b) { return a - b; }).map(function (s) { return counts[s] + 'd' + s; }).join('+');
+    if (modifier) f += (modifier > 0 ? '+' : '') + modifier;
+    return f;
+  }
+
+  function renderBar() {
+    var Ls = L();
+    document.getElementById('modl').textContent = Ls.mod;
+    var go = document.getElementById('go');
+    var goLabel = '\uD83C\uDFB2 ' + Ls.roll;
+    if (go.textContent !== goLabel) go.textContent = goLabel;
+    go.disabled = !pool.length || busy;
+    document.getElementById('wipe').disabled = !pool.length && !modifier;
+    var modEl = document.getElementById('mod');
+    if (document.activeElement !== modEl) modEl.value = modifier;
+    var poolEl = document.getElementById('pool');
+    poolEl.innerHTML = pool.length
+      ? pool.map(function (d) { return '<button type="button" class="d3-chip" data-id="' + d.id + '" style="--dice-color:' + d.color + '">' + d.type + '</button>'; }).join('')
+      : '<span class="d3-empty">' + esc(Ls.empty) + '</span>';
+    Array.prototype.forEach.call(poolEl.querySelectorAll('.d3-chip'), function (b) {
+      b.addEventListener('click', function () {
+        var id = Number(b.getAttribute('data-id'));
+        pool = pool.filter(function (d) { return d.id !== id; });
+        renderBar();
+      });
+    });
+    if (fxBtn.textContent !== Ls.shadows) fxBtn.textContent = Ls.shadows;
+    fxBtn.className = high ? 'on' : '';
+    if (!currentRoll) hint.textContent = renderer ? Ls.hint : Ls.nogl;
+  }
+
+  function buildBar() {
+    var types = document.getElementById('types');
+    types.innerHTML = DICE.map(function (d) {
+      return '<button type="button" class="d3-type" data-add="' + d.sides + '" style="--dice-color:' + d.color + '">' + d.type + '</button>';
+    }).join('');
+    Array.prototype.forEach.call(types.querySelectorAll('[data-add]'), function (b) {
+      b.addEventListener('click', function () {
+        var sides = Number(b.getAttribute('data-add'));
+        var die = DICE.filter(function (x) { return x.sides === sides; })[0];
+        if (pool.length >= 30) return;
+        pool.push({ id: seq++, type: die.type, sides: die.sides, color: die.color });
+        renderBar();
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-mod]'), function (b) {
+      b.addEventListener('click', function () { modifier += Number(b.getAttribute('data-mod')); renderBar(); });
+    });
+    document.getElementById('mod').addEventListener('change', function (e) { modifier = parseInt(e.target.value, 10) || 0; renderBar(); });
+    document.getElementById('wipe').addEventListener('click', function () { pool = []; modifier = 0; renderBar(); });
+    document.getElementById('go').addEventListener('click', doRoll);
+    fxBtn.addEventListener('click', function () {
+      high = !high;
+      if (renderer) {
+        light.castShadow = high;
+        ground.visible = high;
+        resize();
+      }
+      renderBar();
+    });
+  }
+
+  function flash(msg) {
+    var el = document.getElementById('err');
+    el.textContent = msg;
+    el.hidden = !msg;
+    if (msg) setTimeout(function () { el.hidden = true; }, 4000);
+  }
+
+  function doRoll() {
+    if (!pool.length || busy) return;
+    busy = true;
+    renderBar();
+    VTT.roll(formula(), {}).then(function (entry) { accept(entry); }).catch(function (e) { flash(e.message); }).then(function () {
+      busy = false;
+      renderBar();
+    });
+  }
+
+  VTT.ready(function () {
+    initGl();
+    buildBar();
+    seen = lastId(VTT.rolls.list());
+    renderBar();
+    if (renderer) {
+      resize();
+      if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+      else window.addEventListener('resize', resize);
+    }
+    VTT.rolls.onChange(onRolls);
+  });
+})();
+</script>
+</body>
+</html>

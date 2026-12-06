@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { apiGet, IS_DEV, LOGOUT_URL } from './api.js'
 import { t } from './i18n.js'
 import PresetBar from './PresetBar.jsx'
+
+/** Kolejnosc grup w menu + Widget. Brak albo nieznane `category` w manifeście = custom. */
+const WIDGET_CATEGORIES = ['dice', 'handouts', 'session', 'comms', 'scene', 'sheets', 'draw']
+
+function categoryId(entry) {
+  const id = entry.manifest && entry.manifest.category
+  return WIDGET_CATEGORIES.includes(id) ? id : 'custom'
+}
 
 /** Bez ogonkow, zeby „kosci” trafilo w „Kości” i „kością”. */
 function fold(value) {
@@ -17,7 +25,9 @@ function widgetHay(entry) {
     .replace(/^.*[:/]/, '')
     .replace(/\.html$/i, '')
     .replace(/[-_]/g, ' ')
-  return fold(`${entry.manifest.name} ${stem}`)
+  const cat = t('widgetCat_' + categoryId(entry))
+  const gm = entry.manifest.gm_only ? t('gmOnlyBadge') : ''
+  return fold(`${entry.manifest.name} ${stem} ${cat} ${gm}`)
 }
 
 /** Fragment nazwy albo pliku. Od 4 liter wystarczy wspolny poczatek slowa („kosci” ≈ „koscia”). */
@@ -55,10 +65,10 @@ function AddMenu({ widgets, isGm, meId, onAdd, toast }) {
   const filtered = catalog
     .filter((entry) => queryHits(widgetHay(entry), query))
     .sort(byName)
-  const gmItems = isGm ? filtered.filter((entry) => entry.manifest.gm_only) : []
-  const restItems = filtered.filter((entry) => !isGm || !entry.manifest.gm_only)
-  const flat = [...gmItems, ...restItems]
-  const showGroups = isGm && catalog.some((entry) => entry.manifest.gm_only) && catalog.some((entry) => !entry.manifest.gm_only)
+  const groups = WIDGET_CATEGORIES.concat('custom')
+    .map((id) => ({ id, items: filtered.filter((entry) => categoryId(entry) === id) }))
+    .filter((group) => group.items.length > 0)
+  const flat = groups.flatMap((group) => group.items)
   const listKey = flat.map((entry) => entry.src).join('\n')
   const resolved = flat.find((entry) => entry.src === activeSrc && !taken(entry))
     || flat.find((entry) => !taken(entry))
@@ -151,7 +161,7 @@ function AddMenu({ widgets, isGm, meId, onAdd, toast }) {
       >
         {entry.manifest.name}
         {entry.manifest.singleton && <em className="badge">{t('singleton')}</em>}
-        {isGm && entry.manifest.gm_only && !showGroups && <em className="badge">{t('gmOnlyBadge')}</em>}
+        {isGm && entry.manifest.gm_only && <em className="badge">{t('gmOnlyBadge')}</em>}
         {entry.origin === 'file' && <em className="badge">files/</em>}
       </button>
     )
@@ -189,10 +199,12 @@ function AddMenu({ widgets, isGm, meId, onAdd, toast }) {
           </div>
           <div className="menu-scroll" ref={scrollRef} aria-busy={loading}>
             {!loading && flat.length === 0 && <div className="menu-empty">{t('widgetNoMatch')}</div>}
-            {showGroups && gmItems.length > 0 && <div className="menu-label">{t('widgetGroupGm')}</div>}
-            {gmItems.map(renderItem)}
-            {showGroups && restItems.length > 0 && <div className="menu-label">{t('widgetGroupRest')}</div>}
-            {restItems.map(renderItem)}
+            {groups.map((group) => (
+              <Fragment key={group.id}>
+                <div className="menu-label">{t('widgetCat_' + group.id)}</div>
+                {group.items.map(renderItem)}
+              </Fragment>
+            ))}
           </div>
         </div>
       )}

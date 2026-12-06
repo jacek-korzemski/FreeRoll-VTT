@@ -54,7 +54,7 @@ English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
 2. Otwórz **Files** (MG), utwórz folder `widgets` i wgraj tam `hello.html` (`files/widgets/hello.html`).
 3. Kliknij **+ Widget** i wybierz „Hello”. Otwórz oczko, żeby pokazać go graczom, i kłódkę, żeby mogli klikać.
 
-Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`. `pdf.html` i `pdf-legacy.html` to tylko manifest z polem `host`: stół rysuje je sam, nie w ramce.
+Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`. `dice3d.html` („Kości 3D”) to rzuty 3D, patrz niżej. `pdf.html` i `pdf-legacy.html` to tylko manifest z polem `host`: stół rysuje je sam, nie w ramce.
 
 `assets.html` („Assety”) i `map.html` („Mapa”) składają scenę taktyczną. Narzędzie (zaznaczanie, stawianie, gumki, edycja elementów, ping) to kursor tego klienta: `VTT.tool`. Żyje tylko w pamięci przeglądarki, nie w `state.json`, i znika po odświeżeniu. Escape, prawy przycisk i zamknięcie widgetu, który narzędzie ustawił, też je odkładają. Ten sam kursor działa na każdej otwartej mapie; tokeny i elementy zostają osobne dla każdej mapy.
 
@@ -63,6 +63,10 @@ Assety pokazują bibliotekę: zakładka elementy albo tokeny, źródło stół a
 Mapa trzyma każdy token w kluczu `tok.<id>`, a każdy element mapy w `el.<id>` (pole `n` to kolejność rysowania). Notatka MG przy tokenie to `gm:note.<id>` i nie idzie do graczy. Starszy zapis w tablicach `tokens`, `elements` i obiekcie `gm:notes` jest nadal czytany, a gdy da się zapisać, przenoszony jedną paczką `VTT.state.commit` z `expect`. Bez narzędzia lewy przycisk przesuwa mapę, a na tokenie przenosi token. Spacja i lewy przycisk przesuwają mapę także wtedy, gdy narzędzie jest w ręce.
 
 Ping zapisuje `ping` jako `{ x, y, id, by, ts }`. `by` to znacznik instancji mapy. Każda mapa pokazuje animację, a każda poza tą, która ping wysłała, przewija się tak, żeby kratka była na środku. Przy otwarciu widgetu aktualny ping jest tylko zapamiętany, bez animacji. Świeżość nie zależy od zegara klienta.
+
+`dice3d.html` („Kości 3D”) to rzuty 3D (three.js: d4, d6, d8, d10, d12, d20 i d100 jako dwa d10, dziesiątki + jedności). To osobny widget, a nie tryb zwykłych kości, więc o wyglądzie decyduje gracz: kto ma mocny komputer, dokłada Kości 3D, kto nie, zostaje przy zwykłych kościach albo karcie postaci. Widget ma `"rolls": true`, więc dostaje każdy rzut stołu (z karty postaci, z „Rzutów kością”, z własnego przycisku). Wynik losuje serwer jak zawsze; widget tylko animuje kości tak, żeby wylądowały dokładnie na wylosowanych ściankach. Dzięki temu stół ze zwykłymi kośćmi i Kośćmi 3D pokazuje ten sam wynik. Rzuty Losu i L5R widać tylko jako tekst wyniku. Nie ma `gm_only`: gracz może dodać go jako własny widget, a MG jako widget stołu. Przycisk **Cienie** wyłącza cienie i obniża rozdzielczość (słabszy sprzęt); `prefers-reduced-motion` pomija animację. Gdy WebGL jest niedostępny, widać sam wynik. Kości rysują się tylko podczas animacji, w spoczynku widget nie zużywa GPU.
+
+Plik jest składany: three.js nie da się załadować z sieci (CSP ramki), więc `three.min.js` (r149) jest wklejony inline. Źródło edytujesz w `tables/mode_2/widgets-src/dice3d/dice3d.src.html`, potem `node scripts/build-dice3d.mjs` zapisuje `widgets/dice3d.html` (commitowany). Manifest musi zostać na początku pliku: serwer czyta z widgetu tylko pierwsze 16 KB.
 
 ## Budowa widgetu
 
@@ -80,7 +84,8 @@ Opcjonalny blok JSON na stronie. Serwer czyta go, gdy ktoś dodaje widget:
 <script type="application/json" id="vtt-manifest">
 {
   "name": "Karta postaci",
-  "size": [5, 7],
+  "category": "sheets",
+  "size": [5, 6],
   "singleton": false,
   "exports": ["name", "fate"],
   "accepts": ["fate-token"],
@@ -92,7 +97,8 @@ Opcjonalny blok JSON na stronie. Serwer czyta go, gdy ktoś dodaje widget:
 | Pole | Znaczenie |
 |---|---|
 | `name` | Domyślny tytuł (MG może go zmienić). |
-| `size` | Domyślna szerokość i wysokość w komórkach siatki. |
+| `category` | Grupa w menu **+ Widget**. Dozwolone: `dice` (Kości), `handouts` (Handouty), `session` (Przebieg), `comms` (Komunikacja), `scene` (Scena), `sheets` (Postacie), `draw` (Losowanie). Puste albo inne trafia do grupy Własne. |
+| `size` | Domyślna szerokość i wysokość w komórkach siatki. Wysokość startowa jest obcinana do 6. Później widget można rozciągnąć, także powyżej 6 (do 24). |
 | `singleton` | `true` = może istnieć tylko jedna instancja (np. okno kości). Serwer odrzuci drugą. |
 | `exports` | Klucze, które inne widgety mogą czytać. `["*"]` eksportuje wszystko. Brak na liście = prywatne. |
 | `accepts` | Rodzaje przeciąganych obiektów, które widget przyjmuje jako cel (`"*"` = każdy). |
@@ -101,7 +107,17 @@ Opcjonalny blok JSON na stronie. Serwer czyta go, gdy ktoś dodaje widget:
 | `gm_only` | `true` = typ może dodać tylko MG. Gracz nie widzi go w **+ Widget**, a serwer odrzuca jego `add` (403). MG dodaje go normalnie i pokazuje okiem, więc wszyscy widzą tę samą instancję. Pole mają `dice`, `fate-die`, `l5r`, `safety`, `party` i `chat`; własny plik z `files/widgets/` może ustawić to samo. |
 | `host` | Tylko wbudowane widgety. `pdf` albo `pdf-legacy`: stół rysuje komponent zamiast ramki. W `files/widgets/` to pole jest ignorowane. |
 
-Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widget i dodaj ponownie.
+Menu **+ Widget** układa typy według `category`, a wewnątrz grupy alfabetycznie. Szukajka łapie też nazwę grupy. Wbudowane:
+
+- `dice`: `dice`, `dice3d`, `fate-die`, `l5r`
+- `handouts`: `text`, `image`, `handout` (przeglądarka pomocy: obrazek albo list), `pdf`, `pdf-legacy`
+- `session` (Przebieg): `clocks` (zegar, licznik i minutnik), `initiative`, `party`, `pool` (pula tokenów losu)
+- `comms`: `chat`, `safety`
+- `scene`: `map`, `assets`
+- `sheets`: `sheet`
+- `draw` (Losowanie): `tables`, `deck`
+
+Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widget i dodaj ponownie. Grupa w menu nie bierze się z tej kopii: lista czyta `category` z pliku przy każdym otwarciu.
 
 ## Dokumentacja API `VTT`
 
@@ -314,6 +330,8 @@ Nagłówek każdego widgetu ma:
 Dwuklik na tytule zmienia nazwę (MG, a gracz we własnym widgecie).
 
 ## Układ, gotowe układy i półka
+
+Nowy stół ma 12 kolumn i 6 wierszy. Widget przy dodaniu bierze wysokość z `size`, ale nie wyższą niż 6 kratek. Rozciągnięcie w dół nadal dokłada wiersze, do 24.
 
 Nie ma trybu edycji układu: **przeciągasz widget za nagłówek** i **zmieniasz rozmiar prawą krawędzią, dolną krawędzią albo prawym dolnym rogiem**, zawsze. W trakcie przeciągania pojawia się siatka i podgląd docelowego miejsca. Jeśli upuścisz widget na inny, tamten ustępuje (jest spychany w dół) i oba dojeżdżają na miejsce animacją. Na szerokim ekranie komórka ma 112 px i może się zmienić tylko o 15 px, żeby siatka doszła do krawędzi. Na wąskim ekranie komórka zostaje duża (168 px), więc dwie kratki nadal mieszczą czytelny moduł, a plansza scrolluje się w bok. Plansza wyższa niż okno scrolluje się w dół. Widgetu nie da się zwęzić poniżej dwóch kratek.
 

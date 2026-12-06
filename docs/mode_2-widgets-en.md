@@ -54,7 +54,7 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 2. Open **Files** (GM), create a folder `widgets` and upload `hello.html` there (`files/widgets/hello.html`).
 3. Click **+ Widget** and pick "Hello". Open the eye to show it to players and the padlock to let them click.
 
-Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`. `pdf.html` and `pdf-legacy.html` are only a manifest with a `host` field: the table draws them itself, not inside a frame.
+Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`. `dice3d.html` ("Kości 3D") is the 3D roller, see below. `pdf.html` and `pdf-legacy.html` are only a manifest with a `host` field: the table draws them itself, not inside a frame.
 
 `assets.html` ("Assety") and `map.html` ("Mapa") are the tactical scene. The tool (select, place, erasers, element edit, ping) is this client's cursor: `VTT.tool`. It lives only in the browser, not in `state.json`, and a reload clears it. Escape, right-click, and closing the widget that set the tool also put it away. The same cursor applies to every open map; tokens and elements stay separate on each map.
 
@@ -63,6 +63,10 @@ Assets shows a library: an elements or tokens tab, and a table or `global/map|to
 The map stores each token at `tok.<id>` and each map element at `el.<id>` (`n` is the draw order). A GM note on a token is `gm:note.<id>` and is not sent to players. Older data in the `tokens` and `elements` arrays and the `gm:notes` object is still read, and when the widget can save, it is moved in one `VTT.state.commit` with `expect`. With no tool, the left button pans the map, and on a token it moves the token. Space plus the left button pans even while a tool is held.
 
 A ping stores `ping` as `{ x, y, id, by, ts }`. `by` is a per-map-instance token. Every map shows the animation; every map except the one that sent the ping also scrolls so that cell is centered. Opening the widget only remembers the current ping, with no animation. Freshness does not depend on the client's clock.
+
+`dice3d.html` ("Kości 3D") is the 3D roller (three.js: d4, d6, d8, d10, d12, d20 and d100 as two d10, tens + units). It is a separate widget, not a mode of the plain dice, so looks are a player preference: whoever has a strong computer adds Kości 3D, everyone else sticks with plain dice or the character sheet. The widget has `"rolls": true`, so it receives every table roll (from a character sheet, from "Rzuty kością", from its own button). The server rolls the numbers as always; the widget only animates dice so they land showing exactly the rolled faces. A table with plain dice and Kości 3D therefore shows the same result on both. Fate and L5R rolls appear only as result text. It is not `gm_only`: a player can add it as an own widget and the GM as a table widget. The **Cienie** (shadows) button turns shadows off and lowers the resolution (weaker hardware); `prefers-reduced-motion` skips the animation. Without WebGL only the result text is shown. The canvas is drawn only while dice move, so an idle widget does not use the GPU.
+
+The file is assembled: three.js cannot be loaded from the network (frame CSP), so `three.min.js` (r149) is pasted inline. Edit the source in `tables/mode_2/widgets-src/dice3d/dice3d.src.html`, then `node scripts/build-dice3d.mjs` writes `widgets/dice3d.html` (committed). Keep the manifest at the top of the file: the server reads only the first 16 KB of a widget for it.
 
 ## Anatomy of a widget
 
@@ -80,7 +84,8 @@ An optional JSON block in the page. The server reads it when someone adds the wi
 <script type="application/json" id="vtt-manifest">
 {
   "name": "Character sheet",
-  "size": [5, 7],
+  "category": "sheets",
+  "size": [5, 6],
   "singleton": false,
   "exports": ["name", "fate"],
   "accepts": ["fate-token"],
@@ -92,7 +97,8 @@ An optional JSON block in the page. The server reads it when someone adds the wi
 | Field | Meaning |
 |---|---|
 | `name` | Default title (the GM can rename it). |
-| `size` | Default width and height in grid cells. |
+| `category` | Group in the **+ Widget** menu. Allowed: `dice`, `handouts`, `session` (Trackers), `comms`, `scene`, `sheets`, `draw` (Random). Empty or anything else lands in Custom. |
+| `size` | Default width and height in grid cells. The starting height is capped at 6. A widget can be resized afterwards, including past 6 (up to 24). |
 | `singleton` | `true` = only one instance may exist (for example the dice window). The server rejects a second one. |
 | `exports` | Keys other widgets may read from this widget. `["*"]` exports everything. Not listed = private. |
 | `accepts` | Drag kinds this widget accepts as a drop target (`"*"` = any). |
@@ -101,7 +107,17 @@ An optional JSON block in the page. The server reads it when someone adds the wi
 | `gm_only` | `true` = only the GM can add this type. Players do not see it in **+ Widget** and the server rejects their `add` (403). The GM adds it normally and shows it with the eye, so everyone sees the same instance. Set on `dice`, `fate-die`, `l5r`, `safety`, `party` and `chat`; your own file in `files/widgets/` can set it too. |
 | `host` | Built-in widgets only. `pdf` or `pdf-legacy`: the table draws a component instead of a frame. The field is ignored in `files/widgets/`. |
 
-The manifest is stored when the widget is added. Change it later by removing and re-adding the widget.
+The **+ Widget** menu groups types by `category`, and alphabetically inside a group. Search also matches the group name. Built-ins:
+
+- `dice`: `dice`, `dice3d`, `fate-die`, `l5r`
+- `handouts`: `text`, `image`, `handout` (the handout viewer: image or letter), `pdf`, `pdf-legacy`
+- `session` (Trackers): `clocks` (progress clock, counter and countdown), `initiative`, `party`, `pool` (Fate token pool)
+- `comms`: `chat`, `safety`
+- `scene`: `map`, `assets`
+- `sheets`: `sheet`
+- `draw` (Random): `tables`, `deck`
+
+The manifest is stored when the widget is added. Change it later by removing and re-adding the widget. The menu group does not come from that copy: the list reads `category` from the file each time it opens.
 
 ## VTT API reference
 
@@ -314,6 +330,8 @@ Each widget header has:
 Double-click the title to rename (GM, and the player on their own widget).
 
 ## Layout, ready-made layouts and the shelf
+
+A new table starts at 12 columns by 6 rows. A widget is added at the height from `size`, and never taller than 6 cells. Stretching it downward still grows the grid, up to 24 rows.
 
 There is no layout edit mode: **drag a widget by its header** and **resize it with the right edge, bottom edge or bottom-right corner**, at any time. A grid and a preview of the target place appear while you drag. If you drop a widget on another one, the other widget makes room (it is pushed down) and both animate into place. On a wide screen a cell is 112 px and may change by only 15 px so the grid meets the window edge. On a narrow screen the cell stays large (168 px), so two cells still hold a readable module and the board scrolls sideways. A board taller than the window scrolls down. A widget cannot be resized below two cells wide.
 

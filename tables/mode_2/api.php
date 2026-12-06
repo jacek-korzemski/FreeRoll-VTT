@@ -537,7 +537,7 @@ function vtt2DefaultState()
 {
     return [
         'version' => 1,
-        'layout' => ['cols' => 12, 'rows' => 8],
+        'layout' => ['cols' => 12, 'rows' => 6],
         'nextId' => 1,
         'widgets' => [],
         'events' => [],
@@ -563,7 +563,7 @@ function vtt2ReadState()
         }
     }
     if (!isset($state['layout']['cols'])) {
-        $state['layout'] = ['cols' => 12, 'rows' => 8];
+        $state['layout'] = ['cols' => 12, 'rows' => 6];
     }
     foreach ($state['widgets'] as $i => $w) {
         // json_decode(assoc) zamienia {} na [] - klient zawsze dostaje obiekt
@@ -618,7 +618,7 @@ function vtt2RefreshManifests(&$state)
         $builtin = strpos((string)($w['src'] ?? ''), 'builtin:') === 0;
         $cacheKey = $path . '|' . $mtime . '|' . ($builtin ? '1' : '0');
         if (!isset($cache[$cacheKey])) {
-            $html = (string)file_get_contents($path);
+            $html = vtt2ReadManifestSource($path);
             $fallback = pathinfo($path, PATHINFO_FILENAME);
             $cache[$cacheKey] = vtt2NormalizeManifest(vtt2ParseManifest($html), $fallback, $builtin);
         }
@@ -860,6 +860,16 @@ function vtt2CleanFileName($name)
     return $name;
 }
 
+/** Manifest stoi na poczatku pliku, wiec duzy widget (np. z wklejona biblioteka) nie jest czytany w calosci. */
+function vtt2ReadManifestSource($path)
+{
+    $head = (string)file_get_contents($path, false, null, 0, 16384);
+    if (preg_match('#<script[^>]*id=["\']vtt-manifest["\'][^>]*>.*?</script>#is', $head)) {
+        return $head;
+    }
+    return (string)file_get_contents($path);
+}
+
 function vtt2ParseManifest($html)
 {
     $m = [];
@@ -876,7 +886,8 @@ function vtt2NormalizeManifest($raw, $fallbackName, $builtin = false)
 {
     $size = [4, 3];
     if (isset($raw['size']) && is_array($raw['size']) && count($raw['size']) === 2) {
-        $size = [max(1, min(24, (int)$raw['size'][0])), max(1, min(24, (int)$raw['size'][1]))];
+        // wysokosc startowa max 6 kratek; pozniejszy resize moze urosnac do 24
+        $size = [max(1, min(24, (int)$raw['size'][0])), max(1, min(6, (int)$raw['size'][1]))];
     }
     $list = function ($v) {
         $out = [];
@@ -899,6 +910,11 @@ function vtt2NormalizeManifest($raw, $fallbackName, $builtin = false)
         'chat' => !empty($raw['chat']),
         'gm_only' => !empty($raw['gm_only']),
     ];
+    // category: grupa w menu + Widget. Nieznana wartosc odpada, klient kladzie taki widget w "Wlasne".
+    $categories = ['dice', 'handouts', 'session', 'comms', 'scene', 'sheets', 'draw'];
+    if (isset($raw['category']) && is_string($raw['category']) && in_array($raw['category'], $categories, true)) {
+        $manifest['category'] = $raw['category'];
+    }
     // host: widget rysowany przez stol, nie w ramce. Tylko wbudowane pliki, znane wartosci.
     if ($builtin && isset($raw['host']) && in_array($raw['host'], ['pdf', 'pdf-legacy'], true)) {
         $manifest['host'] = $raw['host'];
@@ -1319,7 +1335,7 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
                 }
             }
             $path = vtt2ResolveWidgetSrc($src);
-            $html = (string)file_get_contents($path);
+            $html = vtt2ReadManifestSource($path);
             $fallbackName = pathinfo($path, PATHINFO_FILENAME);
             $manifest = vtt2NormalizeManifest(vtt2ParseManifest($html), $fallbackName, strpos($src, 'builtin:') === 0);
             if ($isOwn && $manifest['gm_only']) {
@@ -1348,6 +1364,9 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
                 $grid = isset($op['grid'])
                     ? vtt2ValidateGrid($op['grid'], $state['layout'])
                     : vtt2FindFreeSpot($state, $manifest['size'][0], $manifest['size'][1], $maxCols);
+            }
+            if ($grid['h'] > 6) {
+                $grid['h'] = 6;
             }
             $title = isset($op['title']) && is_string($op['title']) && trim($op['title']) !== ''
                 ? mb_substr(trim($op['title']), 0, 60) : $manifest['name'];
@@ -1871,7 +1890,7 @@ function vtt2ListWidgetCatalog($forGm = true)
 {
     $out = [];
     foreach ((array)glob(VTT2_WIDGETS_DIR . '/*.html') as $path) {
-        $html = (string)file_get_contents($path);
+        $html = vtt2ReadManifestSource($path);
         $manifest = vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME), true);
         if (!$forGm && $manifest['gm_only']) {
             continue;
@@ -1883,7 +1902,7 @@ function vtt2ListWidgetCatalog($forGm = true)
         ];
     }
     foreach ((array)glob(VTT2_FILES_DIR . '/widgets/*.html') as $path) {
-        $html = (string)file_get_contents($path);
+        $html = vtt2ReadManifestSource($path);
         $manifest = vtt2NormalizeManifest(vtt2ParseManifest($html), pathinfo($path, PATHINFO_FILENAME), false);
         if (!$forGm && $manifest['gm_only']) {
             continue;

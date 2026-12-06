@@ -275,6 +275,11 @@ button.ghost:hover:not(:disabled) {
   color: var(--color-text-dim);
   padding: 8px 10px 2px;
 }
+.menu-scroll > .menu-label:not(:first-child) {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(var(--color-text-strong-rgb), 0.08);
+}
 .menu-empty {
   color: var(--color-text-dim);
   font-size: 13px;

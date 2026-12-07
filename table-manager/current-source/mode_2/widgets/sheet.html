@@ -54,6 +54,10 @@
   var sheet = document.getElementById('sheet');
   var timers = {};
   var loaded = null;
+  var tplFieldListeners = [];
+  var tplDestroy = [];
+  var tplWriteTimer = null;
+  var tplWriteBatch = {};
 
   // ------------------------------------------------------------ pola szablonu
 
@@ -83,8 +87,7 @@
   }
 
   // Opcja <select> może nieść data-set="pole=wartość|pole2=wartość".
-  // Widget nie uruchamia <script> szablonu, więc w ten sposób lista broni
-  // wypełnia kości, zasięg i odrzut. Puste wartości czyszczą pole.
+  // Puste wartości czyszczą pole.
   function applyOptionSet(el) {
     if (!el.options || el.selectedIndex < 0) return;
     var opt = el.options[el.selectedIndex];
@@ -106,6 +109,80 @@
     if (VTT.canEdit && Object.keys(batch).length) VTT.state.set(batch);
   }
 
+  function notifyTemplateField(name, value) {
+    tplFieldListeners.slice().forEach(function (fn) {
+      try { fn(name, value); } catch (err) { console.error(err); }
+    });
+  }
+
+  function templateFieldElement(name) {
+    return sheet.querySelector('[data-field="' + String(name).replace(/"/g, '\\"') + '"]');
+  }
+
+  function queueTemplateWrite(name, value) {
+    if (!name || RESERVED[name]) return;
+    tplWriteBatch[name] = value;
+    if (tplWriteTimer) return;
+    tplWriteTimer = setTimeout(flushTemplateWrites, 0);
+  }
+
+  function flushTemplateWrites() {
+    if (tplWriteTimer) clearTimeout(tplWriteTimer);
+    tplWriteTimer = null;
+    var batch = tplWriteBatch;
+    tplWriteBatch = {};
+    if (VTT.canEdit && Object.keys(batch).length) VTT.state.set(batch);
+  }
+
+  function templateApi() {
+    var mount = [];
+    return {
+      root: sheet,
+      fields: Object.assign({}, VTT.state.all()),
+      getField: function (name) {
+        var el = templateFieldElement(name);
+        return el ? valueOf(el) : VTT.state.get(name, '');
+      },
+      setField: function (name, value) {
+        if (!VTT.canEdit) return;
+        var el = templateFieldElement(name);
+        if (!el) return;
+        setEl(el, value);
+        clearTimeout(timers[name]);
+        delete timers[name];
+        queueTemplateWrite(name, valueOf(el));
+      },
+      onFieldChange: function (fn) { if (typeof fn === 'function') tplFieldListeners.push(fn); },
+      onMount: function (fn) { if (typeof fn === 'function') mount.push(fn); },
+      onDestroy: function (fn) { if (typeof fn === 'function') tplDestroy.push(fn); },
+      _mount: mount
+    };
+  }
+
+  function cleanupTemplateScripts() {
+    flushTemplateWrites();
+    tplFieldListeners.length = 0;
+    var list = tplDestroy.splice(0);
+    list.forEach(function (fn) {
+      try { fn(); } catch (err) { console.error(err); }
+    });
+  }
+
+  function runTemplateScripts(scripts) {
+    cleanupTemplateScripts();
+    if (!scripts.length) return;
+    var api = templateApi();
+    window.__vttSheetTemplateApi = api;
+    scripts.forEach(function (code) {
+      var el = document.createElement('script');
+      el.textContent = ';(function(vtt){"use strict";\n' + code + '\n})(window.__vttSheetTemplateApi);';
+      sheet.appendChild(el);
+    });
+    api._mount.forEach(function (fn) {
+      try { fn(); } catch (err) { console.error(err); }
+    });
+  }
+
   function bindFields() {
     var data = VTT.state.all();
     var seed = {};
@@ -123,13 +200,15 @@
       }
       el.disabled = !VTT.canEdit;
       el.addEventListener('input', function () {
-        if (isCheck(el)) return;
+        if (isCheck(el) || el.tagName === 'SELECT') return;
         clearTimeout(timers[name]);
         timers[name] = setTimeout(function () { writeField(el); }, 350);
+        notifyTemplateField(name, valueOf(el));
       });
       el.addEventListener('change', function () {
         writeField(el);
         applyOptionSet(el);
+        if (isCheck(el) || el.tagName === 'SELECT') notifyTemplateField(name, valueOf(el));
       });
     });
     if (VTT.canEdit && Object.keys(seed).length) VTT.state.set(seed);
@@ -193,16 +272,27 @@
 
   function loadTemplate(path) {
     loaded = path;
+    cleanupTemplateScripts();
     if (!path) { showMessage(VTT.me.role === 'gm' ? 'Choose a template above.' : '...'); return; }
     VTT.assets.read(path, 'text').then(function (html) {
       if (loaded !== path) return;
       var doc = new DOMParser().parseFromString(html, 'text/html');
       var css = '';
+      var scripts = [];
+      var allowScripts = false;
+      var meta = doc.querySelector('meta[name="vtt-template-scripts"]');
+      if (meta && /^(1|true|yes|enabled)$/i.test((meta.getAttribute('content') || '').trim())) allowScripts = true;
       Array.prototype.forEach.call(doc.querySelectorAll('style'), function (s) { css += s.textContent + '\n'; s.remove(); });
-      Array.prototype.forEach.call(doc.querySelectorAll('script, link, meta, title, iframe, object, embed'), function (s) { s.remove(); });
+      Array.prototype.forEach.call(doc.querySelectorAll('script'), function (s) {
+        if (allowScripts && !s.src) scripts.push(s.textContent || '');
+        s.remove();
+      });
+      Array.prototype.forEach.call(doc.querySelectorAll('link, meta, title, iframe, object, embed'), function (s) { s.remove(); });
       document.getElementById('tpl-style').textContent = css;
+      cleanupTemplateScripts();
       sheet.innerHTML = doc.body.innerHTML;
       bindFields();
+      runTemplateScripts(scripts);
     }).catch(function (err) { showMessage('Template error: ' + err.message); });
   }
 

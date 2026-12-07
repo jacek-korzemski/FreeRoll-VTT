@@ -363,9 +363,9 @@ The name at login is required. It decides the profile `data/profiles/<pid>.json`
 
 The sheet widget loads the HTML templates used by mode_1 (`data-field`, `data-roll`, `data-roll-label`, `data-roll-check`, `@field`, `+@a?@b`). Copies for testing are in `tables/mode_2/files/templates/`. As GM, add "Karta postaci" and pick a template from the dropdown. Field values live in the widget data under the field's name, so other widgets can read them (`@{karta-a.str}`). The names `template` and `fate` are reserved.
 
-Not supported: scripts inside a template (`<script>`, `<iframe>`, `<link>` are stripped). Template styles are kept. The `data-roll-check` attribute understands `lte` and `gte`.
+Template scripts are stripped by default. A template can explicitly enable them with `<meta name="vtt-template-scripts" content="enabled">`; the widget then runs local `<script>` blocks without `src` using the same API as mode_1: `vtt.root`, `vtt.fields`, `getField`, `setField`, `onFieldChange`, `onMount` and `onDestroy`. `setField` respects the widget lock/permissions. `<iframe>`, `<link>` and external scripts are still stripped, and template styles are kept. The `data-roll-check` attribute understands `lte` and `gte`.
 
-If the player does not yet have a field in the widget data, a non-empty `value` attribute (and `checked` on a checkbox) is stored the first time the template opens. A list option with `data-set` in the form `field=value|field2=value` writes those fields when the choice changes — that is how weapon stats fill in on the sheet, which the mode_1 notepad computes with a script instead.
+If the player does not yet have a field in the widget data, a non-empty `value` attribute (and `checked` on a checkbox) is stored the first time the template opens. A list option with `data-set` in the form `field=value|field2=value` writes those fields when the choice changes.
 
 ## Security rules
 

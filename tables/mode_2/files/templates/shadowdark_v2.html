@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="vtt-template-scripts" content="enabled">
+<title>Shadowdark v2</title>
+<style>
+.sd{position:relative;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:#1a120b;background:#e6d8b6;padding:12px;font-size:14px;line-height:1.35;box-sizing:border-box;min-width:0}
+.sd *{box-sizing:border-box}
+.sd [hidden]{display:none!important}
+.sd h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:28px;line-height:1.1;color:#ffe9a6;letter-spacing:.04em;text-shadow:0 1px 2px #000}
+.sd h2{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:1.2;text-transform:uppercase;letter-spacing:.08em;padding:8px 12px;color:#fff7e0;background:linear-gradient(#5b3b20,#3a2413);border:1px solid #1d110a;border-radius:6px 6px 0 0;text-shadow:0 1px 1px #000}
+.sd small{color:#3d2c1b;font-size:12px}
+.sd-card{border:1px solid #6d5136;border-radius:7px;margin:10px 0;background:#fbf6e7;box-shadow:0 1px 3px rgba(0,0,0,.25);overflow:hidden}
+.sd-card .body{padding:12px}
+.sd-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:linear-gradient(#321f11,#1e130a);color:#fff7e0;border:1px solid #0d0703;padding:12px 14px;border-radius:7px}
+.sd-top small{color:#f5e6c4;font-size:13px}
+.sd-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;justify-content:flex-end}
+.sd-top .sd-hdr{display:flex;align-items:center;gap:6px;margin:0;color:#fff3d1;font-size:13px;font-weight:600}
+.sd-top .sd-check{color:#fff3d1!important}
+.sd-top select{width:auto;min-width:64px;min-height:30px}
+.sd-warnings{margin:10px 0 0;background:#fde4d8;border:2px solid #9b2f22;border-radius:6px;padding:8px 12px;color:#5a1208;font-weight:600;font-size:13px}
+.sd-warnings div{margin:3px 0}
+.sd-btn{border:1px solid #1d110a;background:linear-gradient(#b98a4c,#7c5526);color:#fffdf5;border-radius:5px;padding:6px 12px;font-weight:700;cursor:pointer;font-family:inherit;font-size:13px;text-transform:uppercase;letter-spacing:.03em;text-shadow:0 1px 1px rgba(0,0,0,.45);white-space:nowrap}
+.sd-btn:hover{filter:brightness(1.12)}
+.sd-btn.danger{background:linear-gradient(#b8432f,#7e2316)}
+.sd-btn.ghost{background:#fff7e0;color:#3a2412;border-color:#8a6a3f;text-shadow:none}
+.sd-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px 10px}
+.c2{grid-column:span 2}
+.c3{grid-column:span 3}
+.c4{grid-column:span 4}
+.c5{grid-column:span 5}
+.c6{grid-column:span 6}
+.c8{grid-column:span 8}
+.c12{grid-column:span 12}
+.sd label,.sd .label{display:block;font-size:12px;font-weight:700;color:#3a2a18;margin:0 0 3px;line-height:1.25}
+.sd input[type=text],.sd input[type=number],.sd input:not([type]),.sd select,.sd textarea{width:100%;border:1px solid #7b5f3b;background:#fffdf6;color:#150e08;border-radius:4px;padding:5px 7px;font:inherit;font-size:14px;min-height:32px}
+.sd input:focus,.sd select:focus,.sd textarea:focus{outline:2px solid #c98a2b;outline-offset:0;border-color:#5a3a1a}
+.sd textarea{resize:vertical;line-height:1.35}
+.sd input.calc,.sd textarea.calc{background:#eadcbb;color:#1a120b;font-weight:700;border-color:#a18052}
+.sd input.xs{max-width:72px;text-align:center}
+.sd input.sm{max-width:110px}
+.sd input.wide{min-width:150px}
+.inline{display:flex;align-items:center;gap:6px}
+.inline>*{flex:1;min-width:0}
+.sd-stat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sd-stat{border:2px solid #5a3b22;border-radius:8px;background:#efe1c0;text-align:center;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.sd-stat>label{margin:0;font-size:14px;font-weight:700;letter-spacing:.05em;color:#2b1c0e;text-transform:uppercase}
+.sd-stat>small{margin:-4px 0 0;font-size:12px}
+.sd-stat .score{width:84px;font-size:26px;font-weight:700;text-align:center;min-height:44px;padding:2px}
+.sd-stat .mod{width:84px;font-size:18px;font-weight:700;text-align:center;min-height:32px;padding:2px}
+.sd-stat .roll-btn{width:100%}
+.sd-vitals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.sd-vital{border:1px solid #7d6548;border-radius:6px;background:#efe1c0;padding:8px;display:flex;flex-direction:column;gap:5px;align-items:stretch}
+.sd-vital>small{font-size:12px}
+.sd-vital .roll-btn{white-space:normal}
+.sd table{width:100%;border-collapse:collapse;background:#fffbef}
+.sd th{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#fff7e0;background:#4a2f18;border:1px solid #2f1c0d;padding:6px;text-align:left}
+.sd td{border:1px solid #a08564;padding:5px 6px;vertical-align:middle;font-size:14px}
+.sd tbody tr:nth-child(even) td{background:#f5ead0}
+.sd td input.xs,.sd td input.sm{max-width:80px}
+.center{text-align:center}
+.roll-btn{border:1px solid #2f1c0d;background:#5a3816;color:#fffaf0;border-radius:4px;padding:4px 9px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.roll-btn:hover{background:#7a4f20}
+.sd-mini{font-size:13px;color:#3d2c1b;margin-top:8px;line-height:1.4}
+.sd-check{display:flex!important;align-items:center;gap:6px;font-size:13px!important;font-weight:600!important;color:#1a120b!important;margin:0!important;text-transform:none!important;letter-spacing:0!important}
+.sd-check input{width:auto!important;min-height:auto!important;margin:0}
+.sd-modal-backdrop{position:fixed;inset:0;background:rgba(17,10,5,.68);display:flex;align-items:center;justify-content:center;z-index:30;padding:20px}
+.sd-modal{width:min(480px,100%);background:#fbf6e7;border:3px solid #3a2415;border-radius:7px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.sd-modal.wide{width:min(980px,100%);max-height:min(90vh,880px);display:flex;flex-direction:column}
+.sd-modal .body{padding:12px}
+.sd-modal.wide .body{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
+.sd-modal p{margin:6px 0;font-size:14px}
+.sd-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}
+.sd-spell-bar{display:flex;align-items:center;gap:10px;margin-top:10px}
+.sd-spell-bar .sd-mini{margin:0}
+.sd-spell-table-wrap{max-height:280px;overflow:auto;margin-top:8px;border:1px solid #a08564;border-radius:4px}
+.sd-spell-table-wrap table{margin:0}
+.sd-spell-table-wrap th{position:sticky;top:0;z-index:1}
+.sd-spell-intro{margin:0;font-size:13px;color:#3d2c1b}
+.sd-spell-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sd-spell-tools input{flex:1;min-width:180px}
+.sd-tier-btn{border:1px solid #8a6a3f;background:#fff7e0;color:#3a2412;border-radius:99px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.sd-tier-btn.on{background:#5a3816;color:#fffaf0;border-color:#2f1c0d}
+.sd-spell-layout{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:10px;min-height:0}
+.sd-spell-list,.sd-spell-detail{max-height:min(52vh,480px);overflow:auto;border:1px solid #a08564;border-radius:6px;background:#fffdf6}
+.sd-spell-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid #eadcbb;background:transparent;padding:8px 10px;cursor:pointer;font:inherit;font-size:14px;color:#1a120b}
+.sd-spell-item.on{background:#efe1c0}
+.sd-spell-item small{color:#6a5030;font-size:12px;font-weight:700;white-space:nowrap}
+.sd-spell-item.limited small{color:#9b2f22}
+.sd-spell-detail{padding:12px 14px}
+.sd-spell-detail h3{margin:0 0 8px;font-family:Georgia,"Times New Roman",serif;font-size:22px;color:#2b1c0e}
+.sd-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.sd-pill{background:#efe1c0;border:1px solid #a08564;border-radius:99px;padding:2px 8px;font-size:12px;font-weight:700;color:#3a2a18}
+.sd-spell-detail p{margin:0 0 8px;line-height:1.45}
+.sd-spell-warn{background:#fde4d8;border:2px solid #9b2f22;border-radius:6px;padding:8px 10px;color:#5a1208;margin:0 0 10px}
+.sd-spell-empty{padding:14px;color:#6a5030}
+@media(max-width:700px){.sd-spell-layout{grid-template-columns:minmax(0,1fr)}.sd-spell-list,.sd-spell-detail{max-height:240px}}
+@media(max-width:900px){.c2,.c3,.c4,.c5{grid-column:span 6}.c6,.c8{grid-column:span 12}.sd-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.sd-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.c2,.c3,.c4,.c5,.c6{grid-column:span 12}.sd-actions{justify-content:flex-start}.sd-top{align-items:flex-start;flex-direction:column}.sd-vitals{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="sd">
+  <div class="sd-top">
+    <div><h1>Shadowdark</h1></div>
+    <div class="sd-actions">
+      <label class="sd-hdr">Poziom startowy <select data-field="gen_level" value="1"><option value="0">0</option><option value="1" selected>1</option></select></label>
+      <button type="button" class="sd-btn" data-action="generate">Losowa postać</button>
+      <button type="button" class="sd-btn danger" data-action="levelup-open">Level up</button>
+    </div>
+  </div>
+  <div class="sd-warnings" data-warnings hidden></div>
+
+  <section class="sd-card"><h2>Tożsamość</h2><div class="body sd-grid">
+    <div class="c5"><label>Imię postaci</label><input data-field="character_name" placeholder="np. Jorbin Kamiennik"></div>
+    <div class="c2"><label>Poziom</label><input type="number" data-field="level" class="xs" min="0" max="10" value="0"></div>
+    <div class="c2"><label>XP</label><input type="number" data-field="xp" class="sm" min="0" value="0"></div>
+    <div class="c3"><label>XP do następnego poziomu</label><input data-field="xp_next" class="calc" readonly></div>
+    <div class="c3"><label>Przodek</label><select data-field="ancestry"><option value="">wybierz…</option><option value="human">Human</option><option value="elf">Elf</option><option value="dwarf">Dwarf</option><option value="halfling">Halfling</option><option value="half-orc">Half-Orc</option><option value="goblin">Goblin</option></select></div>
+    <div class="c3"><label>Klasa</label><select data-field="class_id"><option value="">brak / poziom 0</option><option value="fighter">Fighter</option><option value="priest">Priest</option><option value="thief">Thief</option><option value="wizard">Wizard</option></select></div>
+    <div class="c3"><label>Tło</label><select data-field="background"><option value="">wybierz…</option><option value="urchin">Urchin</option><option value="wanted">Wanted</option><option value="cult_initiate">Cult Initiate</option><option value="thieves_guild">Thieves' Guild</option><option value="banished">Banished</option><option value="orphaned">Orphaned</option><option value="wizards_apprentice">Wizard's Apprentice</option><option value="jeweler">Jeweler</option><option value="herbalist">Herbalist</option><option value="barbarian">Barbarian</option><option value="mercenary">Mercenary</option><option value="sailor">Sailor</option><option value="acolyte">Acolyte</option><option value="soldier">Soldier</option><option value="ranger">Ranger</option><option value="scout">Scout</option><option value="minstrel">Minstrel</option><option value="scholar">Scholar</option><option value="noble">Noble</option><option value="chirurgeon">Chirurgeon</option></select></div>
+    <div class="c3"><label>Wyrównanie</label><select data-field="alignment"><option value="">wybierz…</option><option value="lawful">Lawful</option><option value="neutral">Neutral</option><option value="chaotic">Chaotic</option></select></div>
+    <div class="c4"><label>Bóstwo</label><select data-field="deity"><option value="">wybierz…</option><option value="Saint Terragnis">Saint Terragnis (L)</option><option value="Gede">Gede (N)</option><option value="Madeera the Covenant">Madeera the Covenant (L)</option><option value="Ord">Ord (N)</option><option value="Memnon">Memnon (C)</option><option value="Ramlaat">Ramlaat (C)</option><option value="Shune the Vile">Shune the Vile (C)</option><option value="The Lost">The Lost (?)</option><option value="none">brak / agnostyk</option></select></div>
+    <div class="c4"><label>Tytuł (z poziomu, klasy i wyrównania)</label><input data-field="title" class="calc" readonly></div>
+    <div class="c4"><label>Języki (z przodka, klasy i wyborów)</label><input data-field="languages" class="calc" readonly></div>
+  </div></section>
+
+  <section class="sd-card"><h2>Cechy i parametry</h2><div class="body">
+    <div class="sd-stat-grid">
+      <div class="sd-stat"><label>STR</label><small>Siła</small><input type="number" data-field="str_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="str_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@str_mod" data-roll-label="Test STR">test</button></div>
+      <div class="sd-stat"><label>DEX</label><small>Zręczność</small><input type="number" data-field="dex_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="dex_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@dex_mod" data-roll-label="Test DEX">test</button></div>
+      <div class="sd-stat"><label>CON</label><small>Kondycja</small><input type="number" data-field="con_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="con_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@con_mod" data-roll-label="Test CON">test</button></div>
+      <div class="sd-stat"><label>INT</label><small>Inteligencja</small><input type="number" data-field="int_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="int_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@int_mod" data-roll-label="Test INT">test</button></div>
+      <div class="sd-stat"><label>WIS</label><small>Mądrość</small><input type="number" data-field="wis_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="wis_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@wis_mod" data-roll-label="Test WIS">test</button></div>
+      <div class="sd-stat"><label>CHA</label><small>Charyzma</small><input type="number" data-field="cha_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="cha_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@cha_mod" data-roll-label="Test CHA">test</button></div>
+    </div>
+    <div class="sd-vitals">
+      <div class="sd-vital"><label>Punkty wytrzymałości (HP)</label><div class="inline"><input type="number" data-field="hp_current" class="xs" placeholder="bieżące"><input type="number" data-field="hp_max" class="xs" placeholder="maks."></div><small>bieżące / maksymalne</small></div>
+      <div class="sd-vital"><label>Klasa pancerza (AC)</label><input data-field="ac" class="xs calc" readonly><button type="button" class="roll-btn" data-roll="d20+@dex_mod" data-roll-label="Inicjatywa">inicjatywa (d20 + DEX)</button></div>
+      <div class="sd-vital"><label>Umieranie (death timer)</label><button type="button" class="roll-btn" data-roll="1d4+@con_mod" data-roll-label="Death timer">1d4 + CON (min. 1)</button><small>rundy po spadku do 0 HP</small></div>
+      <div class="sd-vital"><label>Miejsca na przedmioty</label><div class="inline"><input type="number" data-field="gear_slots_used" class="xs" placeholder="użyte"><input data-field="gear_slots_max" class="xs calc" readonly></div><small>użyte / maks. (większe z STR lub 10)</small></div>
+    </div>
+  </div></section>
+
+  <section class="sd-card"><h2>Dziedzictwo i klasa</h2><div class="body sd-grid">
+    <div class="c6"><label>Cecha przodka</label><textarea rows="3" data-field="ancestry_feature" class="calc" readonly></textarea></div>
+    <div class="c6"><label>Cechy klasy</label><textarea rows="3" data-field="class_features" class="calc" readonly></textarea></div>
+    <div class="c3" data-show="ancestry:elf"><label>Elf: Farsight</label><select data-field="elf_farsight"><option value="">wybierz…</option><option value="ranged">+1 do ataków dystansowych</option><option value="spellcasting">+1 do rzutów czarów</option></select></div>
+    <div class="c3" data-show="ancestry:human"><label>Human: dodatkowy język</label><select data-field="human_lang"><option value="">wybierz…</option></select></div>
+    <div class="c3" data-show="class_id:fighter"><label>Fighter: Grit</label><select data-field="fighter_grit"><option value="">wybierz…</option><option value="str">Strength</option><option value="dex">Dexterity</option></select></div>
+    <div class="c3" data-show="class_id:fighter"><label>Fighter: bazowa Weapon Mastery</label><select data-field="fighter_mastery_base"></select></div>
+    <div class="c3" data-show="class_id:priest"><label>Priest: rzadki język</label><select data-field="priest_lang"><option value="">wybierz…</option></select></div>
+    <div class="c6" data-show="class_id:wizard"><label>Wizard: języki (2 wspólne + 2 rzadkie)</label><div class="sd-grid"><select data-field="wizard_common1" style="grid-column:span 3"></select><select data-field="wizard_common2" style="grid-column:span 3"></select><select data-field="wizard_rare1" style="grid-column:span 3"></select><select data-field="wizard_rare2" style="grid-column:span 3"></select></div></div>
+  </div></section>
+
+  <section class="sd-card"><h2>Broń i pancerz</h2><div class="body">
+    <div class="sd-grid">
+      <div class="c4"><label>Pancerz</label><select data-field="armor_id"><option value="none">brak</option><option value="leather">Leather armor</option><option value="chainmail">Chainmail</option><option value="plate">Plate mail</option></select></div>
+      <div class="c2" style="align-self:end"><label class="sd-check"><input type="checkbox" data-field="shield">Tarcza (+2 AC)</label></div>
+      <div class="c2" style="align-self:end" data-show="armor_id:chainmail|plate"><label class="sd-check" title="Mithral: bez kar do stealth i pływania, −1 miejsce na przedmiot"><input type="checkbox" data-field="mithral">Mithral</label></div>
+      <div class="c2"><label>Premia AC</label><input type="number" data-field="ac_misc" class="xs" value="0"></div>
+      <div class="c2"><label>Premia trafienia wręcz</label><input type="number" data-field="attack_melee_misc" class="xs" value="0"></div>
+      <div class="c2"><label>Premia trafienia dystans</label><input type="number" data-field="attack_ranged_misc" class="xs" value="0"></div>
+      <div class="c2"><label>Premia obrażeń</label><input type="number" data-field="damage_misc" class="xs" value="0"></div>
+      <div class="c2"><label>Premia do czarów</label><input type="number" data-field="spellcasting_misc" class="xs" value="0"></div>
+      <div class="c12"><label>Notatki pancerza (wyliczone)</label><input data-field="armor_notes" class="calc" readonly></div>
+    </div>
+    <table style="margin-top:10px"><thead><tr><th style="width:24%">Broń</th><th style="width:12%">Tryb</th><th class="center">Trafienie</th><th class="center">Rzut</th><th>Obrażenia</th><th class="center">Rzut</th><th class="center">Zasięg</th><th class="center">Ręce</th></tr></thead><tbody>
+      <tr><td><select data-field="atk1_weapon"></select><input type="hidden" data-field="atk1_name"><input type="hidden" data-field="atk1_bs"></td><td><select data-field="atk1_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk1_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk1_hit" data-roll-label="Atak: @atk1_name">trafienie</button></td><td><input data-field="atk1_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk1_dmg" data-roll-label="Obrażenia: @atk1_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk1_bs" data-roll-label="Backstab: @atk1_name" data-backstab="1" hidden>backstab</button></td><td class="center"><input data-field="atk1_range" class="xs calc" readonly></td><td class="center"><label class="sd-check" data-twohand="1" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk1_twohand">2 ręce</label></td></tr>
+      <tr><td><select data-field="atk2_weapon"></select><input type="hidden" data-field="atk2_name"><input type="hidden" data-field="atk2_bs"></td><td><select data-field="atk2_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk2_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk2_hit" data-roll-label="Atak: @atk2_name">trafienie</button></td><td><input data-field="atk2_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk2_dmg" data-roll-label="Obrażenia: @atk2_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk2_bs" data-roll-label="Backstab: @atk2_name" data-backstab="2" hidden>backstab</button></td><td class="center"><input data-field="atk2_range" class="xs calc" readonly></td><td class="center"><label class="sd-check" data-twohand="2" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk2_twohand">2 ręce</label></td></tr>
+      <tr><td><select data-field="atk3_weapon"></select><input type="hidden" data-field="atk3_name"><input type="hidden" data-field="atk3_bs"></td><td><select data-field="atk3_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk3_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk3_hit" data-roll-label="Atak: @atk3_name">trafienie</button></td><td><input data-field="atk3_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk3_dmg" data-roll-label="Obrażenia: @atk3_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk3_bs" data-roll-label="Backstab: @atk3_name" data-backstab="3" hidden>backstab</button></td><td class="center"><input data-field="atk3_range" class="xs calc" readonly></td><td class="center"><label class="sd-check" data-twohand="3" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk3_twohand">2 ręce</label></td></tr>
+      <tr><td><select data-field="atk4_weapon"></select><input type="hidden" data-field="atk4_name"><input type="hidden" data-field="atk4_bs"></td><td><select data-field="atk4_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk4_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk4_hit" data-roll-label="Atak: @atk4_name">trafienie</button></td><td><input data-field="atk4_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk4_dmg" data-roll-label="Obrażenia: @atk4_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk4_bs" data-roll-label="Backstab: @atk4_name" data-backstab="4" hidden>backstab</button></td><td class="center"><input data-field="atk4_range" class="xs calc" readonly></td><td class="center"><label class="sd-check" data-twohand="4" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk4_twohand">2 ręce</label></td></tr>
+    </tbody></table>
+    <div class="sd-mini">Trafienie liczy się tak: modyfikator cechy (Siła przy broni wręcz, Zręczność przy dystansowej; przy Finesse i broni rzucanej bierzemy wyższy z tych dwóch) plus premia z pola powyżej, Farsight elfa, Mighty półorka oraz Weapon Mastery. Obrażenia to kość broni plus Weapon Mastery, Mighty (tylko wręcz) i premia obrażeń. Modyfikator cechy nie dodaje się do obrażeń.</div>
+  </div></section>
+
+  <section class="sd-card" data-show="class_id:priest|wizard"><h2>Czary</h2><div class="body">
+    <div class="sd-grid">
+      <div class="c3"><label>Modyfikator rzutu czaru <span data-spell-stat>(-)</span></label><input data-field="spellcasting_mod" class="xs calc" readonly></div>
+      <div class="c4"><label>Znane czary wg tabeli</label><input data-field="spells_known_summary" class="calc" readonly></div>
+      <div class="c5"><label>Uwagi do czarów</label><input data-field="spell_notes"></div>
+    </div>
+    <div class="sd-spell-bar"><button type="button" class="sd-btn" data-action="spellbook-open">Dodaj czar</button><span class="sd-mini">Lista czarów tej klasy. Tier spoza tabeli poziomu trzeba potwierdzić.</span></div>
+    <div class="sd-spell-table-wrap"><table><thead><tr><th>Czar</th><th class="center">Tier</th><th class="center">DC / rzut</th></tr></thead><tbody>
+      <tr><td><input data-field="spell1_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell1_tier" class="xs"></td><td class="center"><input data-field="spell1_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell1_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell2_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell2_tier" class="xs"></td><td class="center"><input data-field="spell2_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell2_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell3_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell3_tier" class="xs"></td><td class="center"><input data-field="spell3_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell3_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell4_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell4_tier" class="xs"></td><td class="center"><input data-field="spell4_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell4_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell5_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell5_tier" class="xs"></td><td class="center"><input data-field="spell5_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell5_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell6_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell6_tier" class="xs"></td><td class="center"><input data-field="spell6_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell6_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell7_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell7_tier" class="xs"></td><td class="center"><input data-field="spell7_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell7_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell8_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell8_tier" class="xs"></td><td class="center"><input data-field="spell8_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell8_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell9_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell9_tier" class="xs"></td><td class="center"><input data-field="spell9_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell9_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell10_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell10_tier" class="xs"></td><td class="center"><input data-field="spell10_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell10_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell11_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell11_tier" class="xs"></td><td class="center"><input data-field="spell11_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell11_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell12_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell12_tier" class="xs"></td><td class="center"><input data-field="spell12_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell12_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell13_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell13_tier" class="xs"></td><td class="center"><input data-field="spell13_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell13_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell14_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell14_tier" class="xs"></td><td class="center"><input data-field="spell14_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell14_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell15_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell15_tier" class="xs"></td><td class="center"><input data-field="spell15_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell15_name">rzut</button></td></tr>
+      <tr><td><input data-field="spell16_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell16_tier" class="xs"></td><td class="center"><input data-field="spell16_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell16_name">rzut</button></td></tr>
+    </tbody></table></div>
+    <div class="sd-mini">Rzut czaru: d20 + modyfikator (INT dla Wizard, WIS dla Priest) przeciw DC = 10 + tier. Porażka blokuje czar do odpoczynku; naturalna 1 wywołuje mishap albo penance. Turn undead (Priest) nie liczy się do znanych czarów i nie wpisuj go tutaj.</div>
+  </div></section>
+
+  <section class="sd-card"><h2>Talenty</h2><div class="body">
+    <table><thead><tr><th>Opis / wybór</th></tr></thead><tbody>
+      <tr><td><input type="hidden" data-field="talent1_id"><input data-field="talent1_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent2_id"><input data-field="talent2_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent3_id"><input data-field="talent3_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent4_id"><input data-field="talent4_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent5_id"><input data-field="talent5_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent6_id"><input data-field="talent6_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent7_id"><input data-field="talent7_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent8_id"><input data-field="talent8_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent9_id"><input data-field="talent9_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent10_id"><input data-field="talent10_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent11_id"><input data-field="talent11_note" class="wide"></td></tr>
+      <tr><td><input type="hidden" data-field="talent12_id"><input data-field="talent12_note" class="wide"></td></tr>
+    </tbody></table>
+    <div class="sd-mini">Talenty podnoszące cechę (+2 do Siły, Zręczności i podobne) generator oraz awans dopisują od razu do wyniku. Losowa postać wpisuje w pola powyżej premie do pancerza, trafień i czarów, które wynikają z wylosowanych talentów. Późniejsze premie, także do obrażeń, poprawiasz ręcznie, a opis talentu zostawiasz tutaj.</div>
+  </div></section>
+
+  <section class="sd-card"><h2>Ekwipunek</h2><div class="body sd-grid">
+    <div class="c2"><label>Złoto (gp)</label><input type="number" data-field="coin_gp" class="sm" value="0"></div>
+    <div class="c2"><label>Srebro (sp)</label><input type="number" data-field="coin_sp" class="sm" value="0"></div>
+    <div class="c2"><label>Miedź (cp)</label><input type="number" data-field="coin_cp" class="sm" value="0"></div>
+    <div class="c6"><label>Dodaj z listy</label><div class="inline"><select id="gear-pick"></select><button type="button" class="sd-btn ghost" data-action="add-gear">dodaj</button></div></div>
+    <div class="c6"><label>Przedmioty i zasoby</label><textarea rows="7" data-field="gear" placeholder="Przedmiot — zajmowane miejsca / notatki"></textarea></div>
+    <div class="c6"><label>Swobodne do noszenia (bez miejsca)</label><textarea rows="7" data-field="free_gear" placeholder="np. holy symbol / thieves' tools"></textarea></div>
+  </div></section>
+
+  <section class="sd-card"><h2>Notatki i dziennik</h2><div class="body sd-grid"><div class="c6"><label>Notatki</label><textarea rows="8" data-field="notes"></textarea></div><div class="c6"><label>Dziennik generowania i awansów</label><textarea rows="8" data-field="gen_log" class="calc" readonly></textarea></div></div></section>
+
+  <div class="sd-modal-backdrop" data-modal="spellbook" hidden><div class="sd-modal wide"><h2>Dodaj czar</h2><div class="body"><p class="sd-spell-intro" data-spell-intro></p><div class="sd-spell-tools"><input type="search" data-spell-search placeholder="Szukaj nazwy albo opisu"><button type="button" class="sd-tier-btn on" data-action="spell-filter" data-spell-filter="0">Wszystkie</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="1">Tier 1</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="2">Tier 2</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="3">Tier 3</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="4">Tier 4</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="5">Tier 5</button></div><div class="sd-spell-layout"><div class="sd-spell-list" data-spell-list></div><div class="sd-spell-detail" data-spell-detail></div></div><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="spellbook-close">Zamknij</button></div></div></div></div>
+  <div class="sd-modal-backdrop" data-modal="notice" hidden><div class="sd-modal"><h2>Informacja</h2><div class="body"><p data-notice-text></p><div class="sd-modal-actions"><button type="button" class="sd-btn" data-action="notice-close">OK</button></div></div></div></div>
+  <div class="sd-modal-backdrop" data-modal="generate" hidden><div class="sd-modal"><h2>Potwierdź generowanie</h2><div class="body"><p><strong>Wylosowanie nowej postaci nadpisze wartości na karcie.</strong></p><p>Czy chcesz kontynuować?</p><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="generate-cancel">Anuluj</button><button type="button" class="sd-btn danger" data-action="generate-confirm">Kontynuuj</button></div></div></div></div>
+  <div class="sd-modal-backdrop" data-modal="levelup" hidden><div class="sd-modal"><h2>Potwierdź level up</h2><div class="body"><p><strong>Cofnięcie awansu jest możliwe tylko przez ręczną zmianę wartości na karcie postaci.</strong></p><p data-levelup-summary></p><p>Czy chcesz kontynuować?</p><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="levelup-cancel">Anuluj</button><button type="button" class="sd-btn danger" data-action="levelup-confirm">Kontynuuj</button></div></div></div></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+var ABILITIES=['str','dex','con','int','wis','cha'];
+var ANCESTRIES={
+human:{name:'Human',languages:['Common'],feature:'Ambitious: na 1. poziomie dostajesz dodatkowy rzut na talent. Znasz Common i jeden dodatkowy język wspólny (pole „Human: dodatkowy język”).'},
+elf:{name:'Elf',languages:['Common','Elvish','Sylvan'],feature:'Farsight: +1 do ataków dystansowych albo +1 do rzutów czarów (wybór w polu „Elf: Farsight”).'},
+dwarf:{name:'Dwarf',languages:['Common','Dwarvish'],feature:'Stout: +2 HP na starcie; rzuty HP na każdy poziom z przewagą (advantage).'},
+halfling:{name:'Halfling',languages:['Common'],feature:'Stealthy: raz dziennie możesz stać się niewidzialny na 3 rundy.'},
+'half-orc':{name:'Half-Orc',languages:['Common','Orcish'],feature:'Mighty: +1 do ataku i obrażeń bronią wręczną (melee).'},
+goblin:{name:'Goblin',languages:['Common','Goblin'],feature:'Keen Senses: nie możesz zostać zaskoczony.'}
+};
+var CLASSES={
+fighter:{name:'Fighter',hitDie:8,weapons:'wszystkie bronie',armor:'wszystkie pancerze i tarcze',features:'Weapon Mastery: jeden typ broni, +1 do ataku i obrażeń oraz połowa poziomu (w dół). Grit: wybierz STR albo DEX — przewaga przy przezwyciężaniu przeciwnej siły. Hauler: dodatni modyfikator CON dodaje się do miejsc na przedmioty.'},
+priest:{name:'Priest',hitDie:6,weapons:'club, crossbow, dagger, mace, longsword, staff, warhammer',armor:'wszystkie pancerze i tarcze',features:'Turn undead znasz automatycznie i nie liczy się do znanych czarów. Bóstwo musi pasować do wyrównania; święty symbol nie zajmuje miejsca na przedmiot.'},
+thief:{name:'Thief',hitDie:4,weapons:'club, crossbow, dagger, shortbow, shortsword',armor:'leather armor i mithral chainmail',features:'Backstab: dodatkowa kość broni plus połowa poziomu (w dół) przy celu, który nie jest świadomy ataku. Thievery: przewaga przy wspinaczce, skradaniu i ukrywaniu, przebraniach, pułapkach i kieszonkowstwie/zamkach; narzędzia złodzieja nie zajmują miejsc.'},
+wizard:{name:'Wizard',hitDie:4,weapons:'dagger, staff',armor:'brak',features:'Learning Spells: zwój można przestudiować (DC 15 INT, zwój przepada, czar nie liczy się do znanych). Spellcasting: czary z listy Wizard według tabeli znanych czarów.'}
+};
+var CLASS_WEAPONS={priest:['club','crossbow','dagger','mace','longsword','staff','warhammer'],thief:['club','crossbow','dagger','shortbow','shortsword'],wizard:['dagger','staff']};
+var WEAPONS={
+bastard_sword:{name:'Bastard sword',slots:2,type:'M',range:'C',dmg:'1d8',dmg2:'1d10',props:'V'},
+club:{name:'Club',slots:1,type:'M',range:'C',dmg:'1d4',dmg2:'',props:''},
+crossbow:{name:'Crossbow',slots:1,type:'R',range:'F',dmg:'1d6',dmg2:'',props:'2H, L'},
+dagger:{name:'Dagger',slots:1,type:'M/R',range:'C/N',dmg:'1d4',dmg2:'',props:'F, Th'},
+greataxe:{name:'Greataxe',slots:2,type:'M',range:'C',dmg:'1d8',dmg2:'1d10',props:'V'},
+greatsword:{name:'Greatsword',slots:2,type:'M',range:'C',dmg:'1d12',dmg2:'',props:'2H'},
+javelin:{name:'Javelin',slots:1,type:'M/R',range:'C/F',dmg:'1d4',dmg2:'',props:'Th'},
+longbow:{name:'Longbow',slots:1,type:'R',range:'F',dmg:'1d8',dmg2:'',props:'2H'},
+longsword:{name:'Longsword',slots:1,type:'M',range:'C',dmg:'1d8',dmg2:'',props:''},
+mace:{name:'Mace',slots:1,type:'M',range:'C',dmg:'1d6',dmg2:'',props:''},
+shortbow:{name:'Shortbow',slots:1,type:'R',range:'F',dmg:'1d4',dmg2:'',props:'2H'},
+shortsword:{name:'Shortsword',slots:1,type:'M',range:'C',dmg:'1d6',dmg2:'',props:''},
+spear:{name:'Spear',slots:1,type:'M/R',range:'C/N',dmg:'1d6',dmg2:'',props:'Th'},
+staff:{name:'Staff',slots:1,type:'M',range:'C',dmg:'1d4',dmg2:'',props:'2H'},
+warhammer:{name:'Warhammer',slots:2,type:'M',range:'C',dmg:'1d10',dmg2:'',props:'2H'}
+};
+var WEAPON_ORDER=['bastard_sword','club','crossbow','dagger','greataxe','greatsword','javelin','longbow','longsword','mace','shortbow','shortsword','spear','staff','warhammer'];
+var ARMOR_NAMES={none:'brak',leather:'Leather armor',chainmail:'Chainmail',plate:'Plate mail'};
+var COMMON_LANGS=['Dwarvish','Elvish','Giant','Goblin','Merran','Orcish','Reptilian','Sylvan','Thanian'];
+var PRIEST_RARE_LANGS=['Celestial','Diabolic','Primordial'];
+var WIZARD_RARE_LANGS=['Celestial','Diabolic','Primordial','Draconic'];
+var NAMES={
+dwarf:['Hilde','Torbin','Marga','Bruno','Karina','Naugrim','Brenna','Darvin','Elga','Alric','Isolde','Gendry','Bruga','Junnor','Vidrid','Torson','Brielle','Ulfgar','Sarna','Grimm'],
+elf:['Eliara','Ryarn','Sariel','Tirolas','Galira','Varos','Daeniel','Axidor','Hiralia','Cyrwin','Lothiel','Zaphiel','Nayra','Ithior','Amriel','Elyon','Jirwyn','Natinel','Fiora','Ruhiel'],
+goblin:['Iggs','Tark','Nix','Lenk','Roke','Fitz','Tila','Riggs','Prim','Zeb','Finn','Borg','Yark','Deeg','Nibs','Brak','Fink','Rizzo','Squib','Grix'],
+halfling:['Willow','Benny','Annie','Tucker','Marie','Hobb','Cora','Gordie','Rose','Ardo','Alma','Norbert','Jennie','Barvin','Tilly','Pike','Lydia','Marlow','Astrid','Jasper'],
+'half-orc':['Vara','Gralk','Ranna','Korv','Zasha','Hrogar','Klara','Tragan','Brolga','Drago','Yelena','Krull','Ulara','Tulk','Shiraal','Wulf','Ivara','Hirok','Aja','Zoraan'],
+human:['Zali','Bram','Clara','Nattias','Rina','Denton','Mirena','Aran','Morgan','Giralt','Tamra','Oscar','Ishana','Rogar','Jasmin','Tarin','Yuri','Malchor','Lienna','Godfrey']
+};
+var DEITIES={lawful:['Saint Terragnis','Madeera the Covenant'],neutral:['Gede','Ord'],chaotic:['Memnon','Ramlaat','Shune the Vile']};
+var DEITY_ALIGN={'Saint Terragnis':'lawful','Madeera the Covenant':'lawful','Gede':'neutral','Ord':'neutral','Memnon':'chaotic','Ramlaat':'chaotic','Shune the Vile':'chaotic'};
+var ALIGN_NAMES={lawful:'Lawful',neutral:'Neutral',chaotic:'Chaotic'};
+var TITLES={
+fighter:{lawful:['Squire','Cavalier','Knight','Thane','Lord/Lady'],neutral:['Warrior','Barbarian','Battlerager','Warchief','Chieftain'],chaotic:['Knave','Bandit','Slayer','Reaver','Warlord']},
+priest:{lawful:['Acolyte','Crusader','Templar','Champion','Paladin'],neutral:['Seeker','Invoker','Haruspex','Mystic','Oracle'],chaotic:['Initiate','Zealot','Cultist','Scourge','Chaos Knight']},
+thief:{lawful:['Footpad','Burglar','Rook','Underboss','Boss'],neutral:['Robber','Outlaw','Rogue','Renegade','Bandit King/Queen'],chaotic:['Thug','Cutthroat','Shadow','Assassin','Wraith']},
+wizard:{lawful:['Apprentice','Conjurer','Arcanist','Mage','Archmage'],neutral:['Shaman','Seer','Warden','Sage','Druid'],chaotic:['Adept','Channeler','Witch/Warlock','Diabolist','Sorcerer']}
+};
+var PRIEST_SPELLS=['Cure wounds','Holy weapon','Light','Protection from evil','Shield of faith'];
+var WIZARD_SPELLS=['Alarm','Burning hands','Charm person','Detect magic','Feather fall','Floating disk','Hold portal','Light','Mage armor','Magic missile','Protection from evil','Sleep'];
+var LEVEL0_GEAR=['Torch','Dagger','Pole','Shortbow and 5 arrows','Rope, 60 ft','Oil, flask','Crowbar','Iron spikes (10)','Flint and steel','Grappling hook','Club','Caltrops (one bag)'];
+var BASIC_GEAR=['Arrows (20)','Backpack','Caltrops (one bag)','Crossbow bolts (20)','Crowbar','Flask or bottle','Flint and steel','Grappling hook','Iron spikes (10)','Lantern','Mirror','Oil, flask','Pole, 10 ft','Rations (3)','Rope, 60 ft','Torch','Crawling kit (7 gp, 7 miejsc)'];
+var SPELL_TABLE={priest:{1:[2,0,0,0,0],2:[3,0,0,0,0],3:[3,1,0,0,0],4:[3,2,0,0,0],5:[3,2,1,0,0],6:[3,2,2,0,0],7:[3,3,2,1,0],8:[3,3,2,2,0],9:[3,3,2,2,1],10:[3,3,3,2,2]},wizard:{1:[3,0,0,0,0],2:[4,0,0,0,0],3:[4,1,0,0,0],4:[4,2,0,0,0],5:[4,2,1,0,0],6:[4,3,2,0,0],7:[4,3,2,1,0],8:[4,4,2,2,0],9:[4,4,3,2,1],10:[4,4,4,2,2]}};
+var SPELL_SLOTS=16;
+var SPELLBOOK=[{"name":"Acid arrow","tier":2,"cls":"wizard","dur":"skupienie","range":"daleko, w zasięgu wzroku","text":"Bełt zostaje w jednym celu i zadaje 1d6 obrażeń co rundę, dopóki utrzymujesz skupienie."},{"name":"Alarm","tier":1,"cls":"wizard","dur":"1 dzień","range":"blisko, 5 stóp","text":"Dotykasz przedmiot. Gdy dotknie go albo minie go istota spoza tych wskazanych przy rzucaniu, słyszysz w głowie dzwonek."},{"name":"Alter self","tier":2,"cls":"wizard","dur":"5 rund","range":"siebie","text":"Dodajesz ciału jedną cechę, która już do niego pasuje, na przykład skrzela albo pazury. Nie rosną skrzydła ani nowe kończyny."},{"name":"Animate dead","tier":3,"cls":"wizard","dur":"1 dzień","range":"blisko, 5 stóp","text":"Szczątki humanoida z głową i co najmniej trzema kończynami wstają jako zombie albo szkielet pod twoją kontrolą. Działa w twojej turze, a po dobie rozsypuje się w pył."},{"name":"Antimagic shell","tier":5,"cls":"wizard","dur":"skupienie","range":"siebie","text":"Wokół ciebie staje kostka wielkości niedaleko, w której nie działa magia i do której magia nie wchodzi. Rusza się razem z tobą. Dispel magic jej nie zdejmuje."},{"name":"Arcane eye","tier":4,"cls":"wizard","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Niewidzialne oko wielkości winogrona. Widzisz przez nie, widzi w ciemności na niedaleko, leci o niedaleko w twojej turze i mieści się w dziurkę od klucza."},{"name":"Augury","tier":2,"cls":"priest","dur":"natychmiast","range":"siebie","text":"Pytasz MG o jeden konkretny plan. MG mówi, czy wynik będzie pomyślny, czy niepomyślny."},{"name":"Bless","tier":2,"cls":"priest","dur":"natychmiast","range":"blisko, 5 stóp","text":"Dotknięta istota dostaje żeton szczęścia."},{"name":"Blind/Deafen","tier":2,"cls":"priest","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Jedna widziana istota ślepnie albo głuchnie. Ma utrudnienie przy czynnościach, które wymagają utraconego zmysłu."},{"name":"Burning hands","tier":1,"cls":"wizard","dur":"natychmiast","range":"blisko, 5 stóp","text":"Płomień obejmuje obszar bliski wokół ciebie. Istoty w środku dostają 1d6 obrażeń, a łatwopalne rzeczy się zajmują."},{"name":"Charm person","tier":1,"cls":"wizard","dur":"1d8 dni","range":"niedaleko, do 30 stóp","text":"Humanoid poziomu 2 albo niższego traktuje cię jak przyjaciela. Czar pęka, gdy ty albo sojusznik zrobicie mu krzywdę, którą zauważy. Po końcu wie, że był zaczarowany."},{"name":"Cleansing weapon","tier":2,"cls":"priest","dur":"5 rund","range":"blisko, 5 stóp","text":"Dotknięta broń zadaje dodatkowo 1d4 obrażeń, a przeciw nieumarłym 1d6."},{"name":"Cloudkill","tier":4,"cls":"wizard","dur":"5 rund","range":"daleko, w zasięgu wzroku","text":"Trująca chmura wielkości kostki niedaleko, zagina się za rogi. W środku istota jest oślepiona i na początku tury dostaje 2d6. Istota poziomu 9 albo mniej, która kończy turę w całości w chmurze, ginie."},{"name":"Command","tier":3,"cls":"priest","dur":"skupienie","range":"daleko, w zasięgu wzroku","text":"Jednowyrazowy rozkaz istocie, która cię rozumie. Słucha go, dopóki się skupiasz. Jeśli rozkaz jest dla niej wprost szkodliwy, może przerwać czar testem Charyzmy przeciw twojemu rzutowi."},{"name":"Commune","tier":4,"cls":"priest","dur":"natychmiast","range":"siebie","text":"Do trzech pytań tak albo nie. MG odpowiada zgodnie z prawdą. Kolejny rzut tego czaru w ciągu doby: nieudany rzut liczy się jak krytyczna porażka."},{"name":"Confusion","tier":4,"cls":"wizard","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Widziana istota nie podejmuje działań i w swojej turze idzie w losową stronę. Od poziomu 9 może na początku tury zdać test Mądrości przeciw twojemu rzutowi i przerwać czar."},{"name":"Control water","tier":4,"cls":"both","dur":"skupienie","range":"daleko, w zasięgu wzroku","text":"Kształtujesz wodę do 100 stóp szerokości i głębokości: zmieniasz kształt, ignorujesz grawitację albo kierunek nurtu."},{"name":"Create undead","tier":5,"cls":"wizard","dur":"1 dzień","range":"blisko, 5 stóp","text":"Przyzywasz wighta albo wraitha obok siebie. Jest pod twoją kontrolą i działa w twojej turze. Po dobie znika w dymie."},{"name":"Cure wounds","tier":1,"cls":"priest","dur":"natychmiast","range":"blisko, 5 stóp","text":"Dotyk leczy tyle kości d6, ile wynosi 1 + połowa poziomu, zaokrąglona w dół."},{"name":"Detect magic","tier":1,"cls":"wizard","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Wyczuwasz magię w zasięgu niedalekim. Dwie rundy skupienia zdradzają ogólne właściwości. Pełna przeszkoda blokuje czar."},{"name":"Detect thoughts","tier":2,"cls":"wizard","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Co rundę poznajesz bieżące myśli jednej widzianej istoty. W swojej turze cel robi test Mądrości przeciw twojemu rzutowi. Sukces kończy czar i ujawnia twoją obecność."},{"name":"Dimension door","tier":4,"cls":"wizard","dur":"natychmiast","range":"siebie","text":"Ty i jedna chętna istota w zasięgu bliskim teleportujecie się w punkt, który widzisz."},{"name":"Disintegrate","tier":5,"cls":"wizard","dur":"natychmiast","range":"daleko, w zasięgu wzroku","text":"Cel poziomu 5 albo mniej ginie. Od poziomu 6 dostaje 3d8 obrażeń. Niemagiczny przedmiot do wielkości dużego drzewa zostaje zniszczony."},{"name":"Divination","tier":4,"cls":"wizard","dur":"natychmiast","range":"siebie","text":"Jedno pytanie tak albo nie. MG odpowiada zgodnie z prawdą. Kolejny rzut tego czaru w ciągu doby: nieudany rzut liczy się jak krytyczna porażka."},{"name":"Divine vengeance","tier":5,"cls":"priest","dur":"10 rund","range":"siebie","text":"Przez czas trwania latasz o niedaleko, twoja broń jest magiczna i masz +4 do ataku oraz obrażeń bronią."},{"name":"Dispel magic","tier":3,"cls":"wizard","dur":"natychmiast","range":"niedaleko, do 30 stóp","text":"Kończysz jeden czar, który działa na jeden widziany cel."},{"name":"Dominion","tier":5,"cls":"priest","dur":"10 rund","range":"niedaleko, do 30 stóp","text":"Na pomoc przychodzą istoty o łącznym poziomie do 16. Chaotyczna postać wzywa demony albo diabły, praworządna i neutralna anioły. Działają z własnej woli w twojej turze. Ponowny rzut dopiero po pokucie."},{"name":"Fabricate","tier":3,"cls":"wizard","dur":"10 rund","range":"niedaleko, do 30 stóp","text":"Z surowców wielkości drzewa powstaje gotowa rzecz, na przykład most z kamieni. Nie działa na istoty. Po końcu czaru wraca do surowca."},{"name":"Feather fall","tier":1,"cls":"wizard","dur":"natychmiast","range":"siebie","text":"Możesz rzucić ten czar w trakcie upadku. Opadasz na tyle wolno, że lądujesz na nogach."},{"name":"Fireball","tier":3,"cls":"wizard","dur":"natychmiast","range":"daleko, w zasięgu wzroku","text":"Wybuch obejmuje kostkę wielkości niedaleko. Istoty w środku dostają 4d6 obrażeń."},{"name":"Fixed object","tier":2,"cls":"wizard","dur":"5 rund","range":"blisko, 5 stóp","text":"Dotknięty przedmiot do 5 funtów zostaje w miejscu i utrzymuje do 5000 funtów."},{"name":"Flame strike","tier":4,"cls":"priest","dur":"natychmiast","range":"daleko, w zasięgu wzroku","text":"Widziana istota dostaje 2d6 obrażeń od słupa ognia."},{"name":"Floating disk","tier":1,"cls":"wizard","dur":"10 rund","range":"niedaleko, do 30 stóp","text":"Dysk siły unosi do 20 miejsc ekwipunku na wysokości pasa i trzyma się niedaleko ciebie. Nie pokonuje uskoku wyższego niż człowiek."},{"name":"Fly","tier":3,"cls":"wizard","dur":"5 rund","range":"siebie","text":"Latasz o niedaleko i możesz zawisnąć w miejscu."},{"name":"Gaseous form","tier":3,"cls":"wizard","dur":"10 rund","range":"siebie","text":"Ty i ekwipunek stajecie się dymem. Przelatujesz przez szczeliny, czujesz teren i ruch do niedaleka. W tej postaci nie rzucasz czarów."},{"name":"Heal","tier":5,"cls":"priest","dur":"natychmiast","range":"blisko, 5 stóp","text":"Dotknięta istota odzyskuje wszystkie punkty wytrzymałości. Ponowny rzut dopiero po odpoczynku."},{"name":"Hold monster","tier":5,"cls":"wizard","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Paraliżujesz jedną widzianą istotę. Od poziomu 9 może na początku tury zdać test Siły przeciw twojemu rzutowi i przerwać czar."},{"name":"Hold person","tier":2,"cls":"wizard","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Paraliżujesz widzianego humanoida poziomu 4 albo niższego."},{"name":"Hold portal","tier":1,"cls":"wizard","dur":"10 rund","range":"niedaleko, do 30 stóp","text":"Zamykasz przejście. Otwarcie wymaga testu Siły przeciw twojemu rzutowi czaru. Knock zdejmuje ten czar."},{"name":"Holy weapon","tier":1,"cls":"priest","dur":"5 rund","range":"blisko, 5 stóp","text":"Dotknięta broń staje się magiczna i dostaje +1 do ataku oraz obrażeń."},{"name":"Illusion","tier":3,"cls":"wizard","dur":"skupienie","range":"daleko, w zasięgu wzroku","text":"Widzialna i słyszalna iluzja do wielkości kostki niedaleko. Nie zadaje ran. Oglądający z daleka przejrzy ją testem Mądrości przeciw twojemu rzutowi. Dotknięcie też ją zdradza."},{"name":"Invisibility","tier":2,"cls":"wizard","dur":"10 rund","range":"blisko, 5 stóp","text":"Dotknięta istota jest niewidzialna. Czar pęka, gdy zaatakuje albo rzuci czar."},{"name":"Judgment","tier":5,"cls":"priest","dur":"5 rund","range":"blisko, 5 stóp","text":"Wyganiasz inteligentną istotę poziomu 10 albo mniej wraz z dobytkiem. Po powrocie ma pełne PW, jeśli bóg jest zadowolony, 1 PW, jeśli jest zagniewany, albo bez zmian, jeśli czynów nie ocenia."},{"name":"Knock","tier":2,"cls":"wizard","dur":"natychmiast","range":"niedaleko, do 30 stóp","text":"Widziane drzwi, okno, brama, skrzynia albo portal otwierają się razem ze zwykłymi zamkami. Słychać głośne stuknięcie."},{"name":"Lay to rest","tier":3,"cls":"priest","dur":"natychmiast","range":"blisko, 5 stóp","text":"Niszczysz nieumarłego poziomu 9 albo mniej, którego dotykasz."},{"name":"Levitate","tier":2,"cls":"wizard","dur":"skupienie","range":"siebie","text":"W swojej turze unosisz się o niedaleko w pionie. Od pełnego przedmiotu możesz odepchnąć się w poziomie."},{"name":"Light","tier":1,"cls":"both","dur":"1 godzina czasu rzeczywistego","range":"blisko, 5 stóp","text":"Dotknięty przedmiot świeci bez ciepła i oświetla na niedaleko."},{"name":"Lightning bolt","tier":3,"cls":"wizard","dur":"natychmiast","range":"daleko, w zasięgu wzroku","text":"Promień w linii prostej na daleko. Trafione istoty dostają 3d6 obrażeń."},{"name":"Mage armor","tier":1,"cls":"wizard","dur":"10 rund","range":"siebie","text":"Twoja klasa pancerza staje się 14, a przy krytycznym sukcesie rzutu czaru 18."},{"name":"Magic circle","tier":3,"cls":"wizard","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Krąg wielkości kostki niedaleko wokół ciebie, przeciw nazwanemu rodzajowi istot. Nie atakują, nie rzucają wrogich czarów i nie opętują nikogo w środku."},{"name":"Magic missile","tier":1,"cls":"wizard","dur":"natychmiast","range":"daleko, w zasięgu wzroku","text":"Rzut tego czaru robisz z przewagą. Pocisk zadaje 1d4 obrażeń jednemu celowi."},{"name":"Mass cure","tier":3,"cls":"priest","dur":"natychmiast","range":"niedaleko, do 30 stóp","text":"Sojusznicy w zasięgu niedalekim odzyskują 2d6 punktów wytrzymałości."},{"name":"Mirror image","tier":2,"cls":"wizard","dur":"5 rund","range":"siebie","text":"Tworzysz kopie siebie w liczbie połowy poziomu, w dół, minimum 1. Atak w ciebie pudłuje i niszczy jedną kopię."},{"name":"Misty step","tier":2,"cls":"wizard","dur":"natychmiast","range":"siebie","text":"Teleportujesz się o niedaleko w miejsce, które widzisz."},{"name":"Passwall","tier":4,"cls":"wizard","dur":"5 rund","range":"blisko, 5 stóp","text":"W dotkniętej barierze otwiera się tunel twojego wzrostu, do niedaleka, w linii prostej."},{"name":"Pillar of salt","tier":4,"cls":"priest","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Widziana istota poziomu 5 albo mniej staje się słupem soli. Trzy rundy skupienia z rzędu utrwalają przemianę."},{"name":"Plane shift","tier":5,"cls":"both","dur":"natychmiast","range":"blisko, 5 stóp","text":"Ty i chętne istoty w zasięgu bliskim przechodzicie na wybraną płaszczyznę. Bez wcześniejszej wizyty w tym miejscu lądujecie losowo."},{"name":"Polymorph","tier":4,"cls":"wizard","dur":"10 rund","range":"blisko, 5 stóp","text":"Dotknięta istota staje się naturalnym stworzeniem tej samej albo mniejszej wielkości. Dostaje jego fizyczne cechy, zostawia niefizyczne, a sprzęt wtapia się w formę. Przy 0 PW wraca w prawdziwej postaci z połową wcześniejszych PW. Niechętny cel może mieć poziom co najwyżej równy połowie twojego, w dół, minimum 1."},{"name":"Power word kill","tier":5,"cls":"wizard","dur":"natychmiast","range":"niedaleko, do 30 stóp","text":"Istota poziomu 9 albo mniej, która cię słyszy, ginie. Nieudany rzut liczy się jak krytyczna porażka, a pech czaru rzucasz z utrudnieniem."},{"name":"Prismatic orb","tier":5,"cls":"wizard","dur":"natychmiast","range":"daleko, w zasięgu wzroku","text":"Kula ognia, zimna albo elektryczności zadaje 3d8 obrażeń. Jeśli ten żywioł jest zabójczy dla natury celu, obrażenia są podwójne."},{"name":"Prophecy","tier":5,"cls":"priest","dur":"natychmiast","range":"siebie","text":"Jedno pytanie. MG odpowiada prawdę w granicach wiedzy boga. Ponowny rzut dopiero po pokucie."},{"name":"Protection from energy","tier":3,"cls":"wizard","dur":"skupienie","range":"blisko, 5 stóp","text":"Dotknięta istota jest odporna na wybrany rodzaj: ogień, zimno albo elektryczność."},{"name":"Protection from evil","tier":1,"cls":"both","dur":"skupienie","range":"blisko, 5 stóp","text":"Istoty chaotyczne mają utrudnienie na ataki i wrogie rzuty czarów przeciw celowi. Nie mogą go opętać, zniewolić ani omamić. Już obecny byt robi test Charyzmy przeciw rzutowi i przy porażce zostaje wyrzucony."},{"name":"Rebuke unholy","tier":3,"cls":"priest","dur":"natychmiast","range":"niedaleko, do 30 stóp","text":"Święty symbol. Praworządny albo neutralny kapłan działa na demony, diabły i outsiderów, chaotyczny na anioły i dzikie naturalne istoty. Test Charyzmy przeciw rzutowi. Porażka o 10 albo więcej i poziom nie wyższy niż twój: zniszczenie. Inna porażka: ucieczka na 5 rund."},{"name":"Regenerate","tier":4,"cls":"priest","dur":"skupienie","range":"blisko, 5 stóp","text":"Dotknięta istota odzyskuje 1d4 PW w twojej turze. Odrasta też utracona część ciała."},{"name":"Resilient sphere","tier":4,"cls":"wizard","dur":"5 rund","range":"blisko, 5 stóp","text":"Szklana sfera sięga od ciebie na blisko. Nic jej nie przejdzie i nic jej nie zgniecie. W turze toczysz ją o niedaleko."},{"name":"Restoration","tier":3,"cls":"priest","dur":"natychmiast","range":"blisko, 5 stóp","text":"Kończysz jedną klątwę, chorobę albo dolegliwość dotkniętej istoty."},{"name":"Scrying","tier":5,"cls":"wizard","dur":"skupienie","range":"siebie","text":"Widzisz i słyszysz wybraną istotę albo miejsce na tej samej płaszczyźnie. Nieznany cel podnosi ST rzutu do 18. Oglądani mogą co rundę zdać test Mądrości i zauważyć obserwację."},{"name":"Sending","tier":3,"cls":"wizard","dur":"natychmiast","range":"bez limitu","text":"Krótka myśl do znajomej istoty na tej samej płaszczyźnie."},{"name":"Shapechange","tier":5,"cls":"wizard","dur":"skupienie","range":"siebie","text":"Przybierasz kształt widzianego naturalnego stworzenia poziomu 10 albo mniej. Dostajesz jego fizyczne cechy, zostawiasz niefizyczne, w tym INT, WIS i CHA. Przy 0 PW wracasz z 1 PW."},{"name":"Shield of faith","tier":1,"cls":"priest","dur":"5 rund","range":"siebie","text":"Dostajesz +2 do klasy pancerza."},{"name":"Silence","tier":2,"cls":"wizard","dur":"skupienie","range":"daleko, w zasięgu wzroku","text":"Kostka wielkości niedaleko jest wyciszona. W środku nikt nie słyszy i nic stamtąd nie słychać."},{"name":"Sleep","tier":1,"cls":"wizard","dur":"natychmiast","range":"niedaleko, do 30 stóp","text":"Żywe istoty poziomu 2 albo niższego w kostce wielkości niedaleko od ciebie zasypiają. Budzi je mocne szarpnięcie albo rana."},{"name":"Smite","tier":2,"cls":"priest","dur":"natychmiast","range":"niedaleko, do 30 stóp","text":"Widziana istota dostaje 1d6 obrażeń."},{"name":"Speak with dead","tier":3,"cls":"both","dur":"natychmiast","range":"blisko, 5 stóp","text":"Dotknięte ciało odpowiada na do trzech pytań tak albo nie, po jednym. MG odpowiada zgodnie z prawdą. Kolejny rzut tego czaru w ciągu doby: nieudany rzut liczy się jak krytyczna porażka."},{"name":"Stoneskin","tier":4,"cls":"wizard","dur":"10 rund","range":"siebie","text":"Klasa pancerza staje się 17, a przy krytycznym sukcesie rzutu czaru 20."},{"name":"Summon extraplanar","tier":5,"cls":"wizard","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Elemental albo outsider poziomu 7 albo mniej jest pod twoją kontrolą i działa w twojej turze. Utrata skupienia oddaje go spod kontroli i zwraca przeciw tobie. Odesłanie wymaga udanego rzutu czaru w twojej turze."},{"name":"Telekinesis","tier":4,"cls":"wizard","dur":"skupienie","range":"daleko, w zasięgu wzroku","text":"Unosisz istotę albo przedmiot do 1000 funtów i przesuwasz o niedaleko."},{"name":"Teleport","tier":5,"cls":"wizard","dur":"natychmiast","range":"blisko, 5 stóp","text":"Ty i wybrane chętne istoty w zasięgu bliskim przenosicie się na tej samej płaszczyźnie do znanego sigilu albo miejsca, w którym byłeś. Inaczej jest 50% szansy, że zejdziecie z kursu."},{"name":"Turn undead","tier":1,"cls":"priest","dur":"natychmiast","range":"niedaleko, do 30 stóp","text":"Święty symbol. Nieumarli w zasięgu niedalekim robią test Charyzmy przeciw rzutowi. Porażka o 10 albo więcej i poziom nie wyższy niż twój: zniszczenie. Inna porażka: ucieczka na 5 rund. Kapłan zna ten czar od początku i nie liczy się on do znanych czarów.","auto":true},{"name":"Wall of force","tier":4,"cls":"wizard","dur":"5 rund","range":"niedaleko, do 30 stóp","text":"Przezroczysta ściana pokrywa obszar niedaleko na niedaleko. Nic na tej płaszczyźnie przez nią nie przejdzie."},{"name":"Web","tier":2,"cls":"wizard","dur":"5 rund","range":"daleko, w zasięgu wzroku","text":"Kostka wielkości niedaleko z pajęczyny. Uwięziona istota nie rusza się, póki nie zda testu Siły przeciw twojemu rzutowi czaru."},{"name":"Wish","tier":5,"cls":"wizard","dur":"natychmiast","range":"siebie","text":"Jedno życzenie, wypowiedziane jak najdokładniej. MG ustala, jak się spełnia. Nieudany rzut liczy się jak krytyczna porażka, a pech czaru rzucasz z utrudnieniem."},{"name":"Wrath","tier":4,"cls":"priest","dur":"10 rund","range":"siebie","text":"Twoja broń staje się magiczna z premią +2 i zadaje dodatkową kość d8 obrażeń."},{"name":"Zone of truth","tier":2,"cls":"priest","dur":"skupienie","range":"niedaleko, do 30 stóp","text":"Widziana istota w zasięgu nie może świadomie skłamać."}];
+
+function num(v){var n=parseInt(v,10);return isNaN(n)?0:n}
+function fmt(n){return n>=0?'+'+n:''+n}
+function mod(score){if(score===''||score==null)return 0;score=num(score);if(score<=3)return-4;if(score<=5)return-3;if(score<=7)return-2;if(score<=9)return-1;if(score<=11)return 0;if(score<=13)return 1;if(score<=15)return 2;if(score<=17)return 3;return 4}
+function d(n){return Math.floor(Math.random()*n)+1}
+function rollDice(count,sides){var out=[],i;for(i=0;i<count;i++)out.push(d(sides));return out}
+function pick(arr){return arr[d(arr.length)-1]}
+function pickDistinct(list,count){var pool=list.slice(),out=[];while(out.length<count&&pool.length){out.push(pool.splice(d(pool.length)-1,1)[0])}return out}
+var ELC={};
+function fieldEl(name){if(!ELC[name])ELC[name]=vtt.root.querySelector('[data-field="'+name+'"]');return ELC[name]}
+function get(name){var el=fieldEl(name);if(!el)return '';if(el.type==='checkbox')return el.checked;return el.value||''}
+function set(name,value){vtt.setField(name,value)}
+function batch(fn){derivedBusy=true;try{fn()}finally{derivedBusy=false}updateDerived()}
+function checkbox(name){return !!get(name)}
+function appendLog(text){var cur=get('gen_log')||'';set('gen_log',cur+(cur&&!cur.match(/\n$/)?'\n':'')+text+'\n')}
+function fillSelect(el,items,placeholder,labels){
+  if(!el)return;
+  var cur=el.value,doc=el.ownerDocument,found=false;
+  el.innerHTML='';
+  var o=doc.createElement('option');o.value='';o.textContent=placeholder||'—';el.appendChild(o);
+  items.forEach(function(it){var op=doc.createElement('option');op.value=it.value;op.textContent=it.label;el.appendChild(op);if(it.value===cur)found=true});
+  if(cur&&!found){var x=doc.createElement('option');x.value=cur;x.textContent=(labels&&labels[cur])||cur;el.appendChild(x)}
+  el.value=cur||'';
+}
+function weaponOptions(){return WEAPON_ORDER.map(function(id){var w=WEAPONS[id];return{value:id,label:w.name+' ('+w.dmg+(w.dmg2?'/'+w.dmg2:'')+')'+(w.props.indexOf('2H')>=0?' 2H':'')}})}
+function addTalent(id,note){var i;for(i=1;i<=12;i++){if(!get('talent'+i+'_id')){set('talent'+i+'_id',id);set('talent'+i+'_note',note);return true}}appendLog('Brak wolnego wiersza talentów: '+note)}
+function talentIds(){var out=[],i,v;for(i=1;i<=12;i++){v=get('talent'+i+'_id');if(v)out.push(v)}return out}
+function countTalent(id){return talentIds().filter(function(v){return v===id}).length}
+function bumpStat(stat,points){var old=num(get(stat+'_score'));set(stat+'_score',old+points);return old+points}
+function freeStatTalent(cls){var gains={},i,stat;for(i=0;i<2;i++){stat=pick(ABILITIES);gains[stat]=(gains[stat]||0)+1;bumpStat(stat,1)}var txt=Object.keys(gains).map(function(k){return '+'+gains[k]+' '+k.toUpperCase()}).join(', ');addTalent(cls+'_free','Wynik 12: generator rozdzielił '+txt);return 'wybór +2 punkty do cech ('+txt+')'}
+function randomWeaponFor(cls){var list=CLASS_WEAPONS[cls]||WEAPON_ORDER;return pick(list)}
+function randomUnmasteredWeapon(cls){var used={},list=WEAPON_ORDER.filter(function(id){return id!==get('fighter_mastery_base')});talentIds().forEach(function(v){if(v.indexOf('fighter_mastery_')===0)used[v.replace('fighter_mastery_','')]=1});list=list.filter(function(id){return !used[id]});return list.length?pick(list):randomWeaponFor(cls)}
+function knownSpells(){var out={},i,s;for(i=1;i<=SPELL_SLOTS;i++){s=get('spell'+i+'_name');if(s)out[s]=1}return out}
+function placeSpell(name,tier){if(!name||knownSpells()[name])return false;var i;for(i=1;i<=SPELL_SLOTS;i++){if(!get('spell'+i+'_name')){set('spell'+i+'_name',name);set('spell'+i+'_tier',String(tier||1));return true}}appendLog('Brak wolnego wiersza czarów: '+name);return false}
+function rollTalent(reason){
+  var cls=get('class_id');if(!cls)return '';
+  var a=d(6),b=d(6),t=a+b,txt='',guard=0;
+  if(cls==='thief'){while(t===2&&countTalent('thief_initiative_adv')&&guard<10){a=d(6);b=d(6);t=a+b;guard++}}
+  if(cls==='fighter'){
+    if(t===2){var wid=randomUnmasteredWeapon(cls);addTalent('fighter_mastery_'+wid,'Weapon Mastery: '+WEAPONS[wid].name);txt='Weapon Mastery: '+WEAPONS[wid].name}
+    else if(t<=6){addTalent('fighter_attack_both','+1 do ataków wręcz i dystansowych');txt='+1 wręcz/dystans'}
+    else if(t<=9){var st=pick(['str','dex','con']);bumpStat(st,2);addTalent('fighter_stat_'+st,'+2 '+st.toUpperCase());txt='+2 '+st.toUpperCase()}
+    else if(t<=11){var ar=pick(['leather','chainmail','plate']);addTalent('fighter_armor_'+ar,'+1 AC, gdy nosisz '+ARMOR_NAMES[ar]);txt='+1 AC z '+ARMOR_NAMES[ar]}
+    else txt=freeStatTalent('fighter');
+  }
+  else if(cls==='priest'){
+    if(t===2){addTalent('priest_spell_adv','Przewaga na jeden znany czar — wpisz czar');txt='przewaga na czar'}
+    else if(t<=6){var kind=pick(['melee','ranged']);addTalent('priest_attack_'+kind,'+1 do ataków '+(kind==='melee'?'wręcz':'dystansowych'));txt='+1 '+kind}
+    else if(t<=9){addTalent('priest_spellcasting','+1 do rzutów czarów');txt='+1 czary'}
+    else if(t<=11){var st2=pick(['str','wis']);bumpStat(st2,2);addTalent('priest_stat_'+st2,'+2 '+st2.toUpperCase());txt='+2 '+st2.toUpperCase()}
+    else txt=freeStatTalent('priest');
+  }
+  else if(cls==='thief'){
+    if(t===2){addTalent('thief_initiative_adv','Przewaga na inicjatywę');txt='przewaga na inicjatywę'}
+    else if(t<=5){addTalent('thief_backstab','Backstab: +1 kość obrażeń');txt='backstab +1 kość'}
+    else if(t<=9){var st3=pick(['str','dex','cha']);bumpStat(st3,2);addTalent('thief_stat_'+st3,'+2 '+st3.toUpperCase());txt='+2 '+st3.toUpperCase()}
+    else if(t<=11){addTalent('thief_attack_both','+1 do ataków wręcz i dystansowych');txt='+1 wręcz/dystans'}
+    else txt=freeStatTalent('thief');
+  }
+  else if(cls==='wizard'){
+    if(t===2){var mt=pick(['broń','pancerz','czar lub zwój']);addTalent('wizard_magic_item','Wytwórz losowy magiczny przedmiot: '+mt);txt='magiczny przedmiot: '+mt}
+    else if(t<=7){if(Math.random()<0.5){bumpStat('int',2);addTalent('wizard_stat_int','+2 INT');txt='+2 INT'}else{addTalent('wizard_spellcasting','+1 do rzutów czarów');txt='+1 czary'}}
+    else if(t<=9){addTalent('wizard_spell_adv','Przewaga na jeden znany czar — wpisz czar');txt='przewaga na czar'}
+    else if(t<=11){var free=WIZARD_SPELLS.filter(function(s){return !knownSpells()[s]}),sp=free.length?pick(free):'';if(sp)placeSpell(sp);addTalent('wizard_extra_spell','Dodatkowy czar'+(sp?': '+sp:''));txt='dodatkowy czar'+(sp?': '+sp:'')}
+    else txt=freeStatTalent('wizard');
+  }
+  var line='Talent ('+reason+'): 2d6 = '+a+'+'+b+' = '+t+' → '+txt;appendLog(line);return line
+}
+function titleFor(){var cls=get('class_id'),al=get('alignment'),lv=num(get('level'));if(!cls||!al||lv<1)return '';var row=TITLES[cls][al]||TITLES[cls].neutral;return row[Math.min(4,Math.floor((lv-1)/2))]||''}
+function updateTitle(){set('title',titleFor())}
+function spellsSummary(){var cls=get('class_id'),lv=num(get('level'));if(!SPELL_TABLE[cls]||lv<1)return '';var arr=SPELL_TABLE[cls][Math.min(10,lv)],parts=[];arr.forEach(function(n,i){if(n)parts.push('tier '+(i+1)+': '+n)});return parts.join(', ')}
+function updateSpellSummary(){set('spells_known_summary',spellsSummary())}
+function updateFeatures(){
+  var a=ANCESTRIES[get('ancestry')],cls=get('class_id'),c=CLASSES[cls],txt='';
+  set('ancestry_feature',a?a.name+': '+a.feature:'');
+  if(c){
+    txt=c.name+' — kość trafień d'+c.hitDie+'. Bronie: '+c.weapons+'. Pancerz: '+c.armor+'. '+c.features;
+    if(cls==='fighter'){var base=WEAPONS[get('fighter_mastery_base')];txt+=' Wybór: Grit '+(get('fighter_grit')?get('fighter_grit').toUpperCase():'—')+', Weapon Mastery '+(base?base.name:'—')+'.'}
+  }
+  set('class_features',txt);
+}
+function baseLanguages(){
+  var a=ANCESTRIES[get('ancestry')],langs=a?a.languages.slice():[],cls=get('class_id');
+  if(get('ancestry')==='human'&&get('human_lang'))langs.push(get('human_lang'));
+  if(cls==='priest'&&get('priest_lang'))langs.push(get('priest_lang'));
+  if(cls==='wizard')['wizard_common1','wizard_common2','wizard_rare1','wizard_rare2'].forEach(function(f){var x=get(f);if(x)langs.push(x)});
+  return langs.filter(function(v,i,arr){return v&&arr.indexOf(v)===i})
+}
+function updateLanguages(){set('languages',baseLanguages().join(', '))}
+function isCaster(){return get('class_id')==='priest'||get('class_id')==='wizard'}
+function masteryCount(wid){if(get('class_id')!=='fighter')return 0;return (get('fighter_mastery_base')===wid||talentIds().indexOf('fighter_mastery_'+wid)>=0)?1:0}
+function weaponAllowedMode(w,mode){if(w.type==='M')return 'melee';if(w.type==='R')return 'ranged';return mode==='ranged'?'ranged':'melee'}
+function weaponAllowedFor(cls,wid){var list=CLASS_WEAPONS[cls];return !list||list.indexOf(wid)>=0}
+function armorAllowedFor(cls,armor,mith){
+  if(!cls)return true;
+  if(cls==='wizard')return armor==='none';
+  if(cls==='thief')return armor==='none'||armor==='leather'||(armor==='chainmail'&&mith);
+  return true
+}
+function updateAttack(i){
+  var wid=get('atk'+i+'_weapon'),w=WEAPONS[wid],bsEl=vtt.root.querySelector('[data-backstab="'+i+'"]'),twoEl=vtt.root.querySelector('[data-twohand="'+i+'"]');
+  var lv=num(get('level')),cls=get('class_id');
+  if(!w){
+    set('atk'+i+'_name','');set('atk'+i+'_hit','');set('atk'+i+'_dmg','');set('atk'+i+'_range','');set('atk'+i+'_bs','');set('atk'+i+'_twohand',false);
+    if(bsEl)bsEl.hidden=true;if(twoEl)twoEl.hidden=true;return
+  }
+  var mode=weaponAllowedMode(w,get('atk'+i+'_mode')||'melee'),melee=mode==='melee';
+  set('atk'+i+'_mode',mode);
+  var hit=melee?mod(get('str_score')):mod(get('dex_score'));
+  if(w.props.indexOf('F')>=0||(w.props.indexOf('Th')>=0&&!melee))hit=Math.max(mod(get('str_score')),mod(get('dex_score')));
+  hit+=num(get(melee?'attack_melee_misc':'attack_ranged_misc'));
+  if(get('ancestry')==='elf'&&!melee&&get('elf_farsight')==='ranged')hit+=1;
+  if(get('ancestry')==='half-orc'&&melee)hit+=1;
+  var mastery=masteryCount(wid),masteryBonus=mastery?1+Math.floor(lv/2):0;
+  hit+=masteryBonus;
+  var dmgBonus=num(get('damage_misc'))+masteryBonus;
+  if(get('ancestry')==='half-orc'&&melee)dmgBonus+=1;
+  if(!w.dmg2&&checkbox('atk'+i+'_twohand'))set('atk'+i+'_twohand',false);
+  var die=(checkbox('atk'+i+'_twohand')&&w.dmg2)?w.dmg2:w.dmg;
+  set('atk'+i+'_name',w.name);
+  set('atk'+i+'_hit',fmt(hit));
+  set('atk'+i+'_dmg',die+(dmgBonus?fmt(dmgBonus):''));
+  set('atk'+i+'_range',w.range);
+  if(twoEl)twoEl.hidden=!w.dmg2;
+  if(cls==='thief'){
+    var extra=1+Math.floor(lv/2)+countTalent('thief_backstab'),count=1+extra,diePart=die.replace(/^1?d/,'');
+    set('atk'+i+'_bs',count+'d'+diePart+(dmgBonus?fmt(dmgBonus):''));
+    if(bsEl)bsEl.hidden=false;
+  }else{
+    set('atk'+i+'_bs','');
+    if(bsEl)bsEl.hidden=true;
+  }
+}
+function updateSpellDc(i){var t=num(get('spell'+i+'_tier'));set('spell'+i+'_dc',t?10+t:'')}
+function computeWarnings(){
+  var out=[],cls=get('class_id'),lv=num(get('level')),armor=get('armor_id')||'none',mith=checkbox('mithral'),al=get('alignment'),i,wid,w,clsName=cls?CLASSES[cls].name:'';
+  if(lv>=1&&cls&&!armorAllowedFor(cls,armor,mith))out.push('Pancerz „'+ARMOR_NAMES[armor]+'” nie jest dozwolony dla klasy '+clsName+'.');
+  for(i=1;i<=4;i++){
+    wid=get('atk'+i+'_weapon');if(!wid)continue;w=WEAPONS[wid];
+    if(lv>=1&&cls&&!weaponAllowedFor(cls,wid))out.push('Atak '+i+' („'+w.name+'”) nie jest na liście broni klasy '+clsName+'.');
+    if(checkbox('shield')&&(w.props.indexOf('2H')>=0||(w.dmg2&&checkbox('atk'+i+'_twohand'))))out.push('Tarcza blokuje rękę: atak '+i+' („'+w.name+'”) wymaga dwóch rąk.');
+  }
+  var deityAlign=DEITY_ALIGN[get('deity')];
+  if(cls==='priest'&&al&&deityAlign&&deityAlign!==al)out.push('Kapłan musi wybrać bóstwo zgodne z wyrównaniem (masz '+ALIGN_NAMES[al]+', bóstwo jest '+ALIGN_NAMES[deityAlign]+').');
+  var used=num(get('gear_slots_used')),max=num(get('gear_slots_max'));
+  if(max&&used>max)out.push('Przeciążenie: '+used+' z '+max+' miejsc na przedmioty.');
+  ABILITIES.forEach(function(a){var raw=get(a+'_score');if(raw!==''&&(num(raw)<3||num(raw)>20))out.push('Cecha '+a.toUpperCase()+' poza zakresem (3–18, talenty mogą podnieść do 20).')});
+  if(isCaster()&&lv>=1){
+    var expected=SPELL_TABLE[cls][Math.min(10,lv)][0],known=0;
+    for(i=1;i<=SPELL_SLOTS;i++){if(get('spell'+i+'_name')&&(num(get('spell'+i+'_tier'))||1)===1)known++}
+    if(known<expected)out.push('Brakuje czarów tier 1: '+known+' z '+expected+' wg tabeli dla poziomu '+lv+'.');
+  }
+  if(lv>=1&&lv<10&&cls&&num(get('xp'))>=lv*10)out.push('Masz wystarczająco XP na awans — kliknij „Level up”.');
+  return out
+}
+function renderWarnings(){
+  var box=vtt.root.querySelector('[data-warnings]');if(!box)return;
+  var list=computeWarnings();box.innerHTML='';
+  list.forEach(function(t){var p=box.ownerDocument.createElement('div');p.textContent='• '+t;box.appendChild(p)});
+  box.hidden=!list.length;
+}
+function applyVisibility(){
+  vtt.root.querySelectorAll('[data-show]').forEach(function(el){
+    var spec=el.getAttribute('data-show').split(':');
+    var ok=(spec[1]||'').split('|').indexOf(String(get(spec[0])))>=0;
+    el.hidden=!ok;
+  });
+}
+var derivedBusy=false,derivedPending=false;
+function updateDerived(){
+  // Przeliczenie ustawia pola, co wywołuje onFieldChange -> updateDerived.
+  // Zamiast zagnieżdżać przeliczenia, zaznaczamy potrzebę kolejnego przebiegu i robimy pętlę do stabilizacji.
+  if(derivedBusy){derivedPending=true;return}
+  derivedBusy=true;
+  try{
+    var guard=0;
+    do{derivedPending=false;computeDerived();guard++}while(derivedPending&&guard<8);
+  }finally{derivedBusy=false}
+}
+function computeDerived(){
+  ABILITIES.forEach(function(a){var s=get(a+'_score');set(a+'_mod',s===''?'':fmt(mod(s)))});
+  var cls=get('class_id'),armor=get('armor_id')||'none',mith=checkbox('mithral'),dex=mod(get('dex_score'));
+  var ac=10+dex,armorBase='10 + DEX';
+  if(armor==='leather'){ac=11+dex;armorBase='11 + DEX'}
+  else if(armor==='chainmail'){ac=13+dex;armorBase='13 + DEX'}
+  else if(armor==='plate'){ac=15;armorBase='15'}
+  if(checkbox('shield'))ac+=2;
+  ac+=num(get('ac_misc'));
+  set('ac',ac);
+  var slots=Math.max(10,num(get('str_score')));
+  if(cls==='fighter'&&mod(get('con_score'))>0)slots+=mod(get('con_score'));
+  set('gear_slots_max',slots);
+  var sc=0;
+  if(cls==='wizard')sc=mod(get('int_score'));
+  if(cls==='priest')sc=mod(get('wis_score'));
+  if(isCaster()){
+    sc+=num(get('spellcasting_misc'));
+    if(get('ancestry')==='elf'&&get('elf_farsight')==='spellcasting')sc+=1;
+  }
+  set('spellcasting_mod',fmt(sc));
+  var spellStat=vtt.root.querySelector('[data-spell-stat]');
+  if(spellStat)spellStat.textContent=cls==='wizard'?'(INT)':cls==='priest'?'(WIS)':'(-)';
+  updateSpellSummary();
+  var notes=[armorBase];
+  if(armor==='chainmail'&&!mith)notes.push('disadv. na stealth i pływanie');
+  if(armor==='plate'&&!mith)notes.push('disadv. na stealth, brak pływania');
+  if((armor==='chainmail'||armor==='plate')&&mith)notes.push('mithral: bez kar stealth/pływanie, −1 miejsce');
+  if(checkbox('shield'))notes.push('tarcza +2 AC (jedna ręka)');
+  set('armor_notes',notes.join('; '));
+  var i,j;
+  for(i=1;i<=4;i++)updateAttack(i);
+  for(j=1;j<=SPELL_SLOTS;j++)updateSpellDc(j);
+  applyVisibility();
+  renderWarnings();
+}
+function updateXpNext(){var lv=num(get('level'));set('xp_next',lv<1?'po 1. przygodzie':lv>=10?'maks. poziom':String(lv*10))}
+function rebuildDynamic(){
+  var i;
+  var common=COMMON_LANGS.map(function(x){return{value:x,label:x}}),rare=PRIEST_RARE_LANGS.map(function(x){return{value:x,label:x}}),wrare=WIZARD_RARE_LANGS.map(function(x){return{value:x,label:x}});
+  fillSelect(fieldEl('human_lang'),common,'wybierz…');
+  fillSelect(fieldEl('priest_lang'),rare,'wybierz…');
+  fillSelect(fieldEl('wizard_common1'),common,'wspólny…');
+  fillSelect(fieldEl('wizard_common2'),common,'wspólny…');
+  fillSelect(fieldEl('wizard_rare1'),wrare,'rzadki…');
+  fillSelect(fieldEl('wizard_rare2'),wrare,'rzadki…');
+  var wopts=weaponOptions();
+  fillSelect(fieldEl('fighter_mastery_base'),wopts,'wybierz broń…');
+  for(i=1;i<=4;i++)fillSelect(fieldEl('atk'+i+'_weapon'),wopts,'wybierz broń…');
+  var gear=BASIC_GEAR.concat(WEAPON_ORDER.map(function(id){return WEAPONS[id].name}),['Leather armor','Chainmail','Plate mail','Shield']).map(function(x){return{value:x,label:x}});
+  fillSelect(vtt.root.querySelector('#gear-pick'),gear,'wybierz przedmiot…');
+}
+function restoreDynamic(){Object.keys(vtt.fields||{}).forEach(function(k){var el=fieldEl(k);if(!el)return;if(el.type==='checkbox')el.checked=!!vtt.fields[k];else el.value=vtt.fields[k]})}
+function clearGenerated(){
+  var fields=['ancestry','class_id','background','alignment','deity','title','languages','elf_farsight','fighter_grit','fighter_mastery_base','human_lang','priest_lang','wizard_common1','wizard_common2','wizard_rare1','wizard_rare2','armor_id','shield','mithral','ac_misc','attack_melee_misc','attack_ranged_misc','damage_misc','spellcasting_misc','gear','free_gear','coin_gp','coin_sp','coin_cp','hp_current','hp_max','gear_slots_used','xp'];
+  fields.forEach(function(f){var el=fieldEl(f);if(el&&el.type==='checkbox')set(f,false);else set(f,'')});
+  ABILITIES.forEach(function(a){set(a+'_score','')});
+  var i;
+  for(i=1;i<=4;i++){set('atk'+i+'_weapon','');set('atk'+i+'_mode','melee');set('atk'+i+'_twohand',false)}
+  for(i=1;i<=12;i++){set('talent'+i+'_id','');set('talent'+i+'_note','')}
+  for(i=1;i<=SPELL_SLOTS;i++){set('spell'+i+'_name','');set('spell'+i+'_tier','')}
+  set('xp',0);
+}
+function rollStatArray(){var out={};ABILITIES.forEach(function(ab){var r=rollDice(3,6);out[ab]=r.reduce(function(x,y){return x+y},0)});return out}
+function rollStats(log){
+  var cls=get('class_id'),key=cls==='wizard'?'int':cls==='priest'?'wis':'',use=rollStatArray(),tries=1;
+  if(key){while(mod(use[key])<0&&tries<40){use=rollStatArray();tries++}}
+  if(tries>1)log.push('Przerzut cech: '+CLASSES[cls].name+' nie zaczyna z ujemnym modyfikatorem rzutu czaru ('+(key==='int'?'INT':'WIS')+' co najmniej 10). Próby: '+tries+'.');
+  log.push('Cechy 3d6 po kolei: '+ABILITIES.map(function(ab){return ab.toUpperCase()+' '+use[ab]}).join(', '));
+  ABILITIES.forEach(function(ab){set(ab+'_score',use[ab])});
+}
+function randomDeity(al,cls){
+  if(cls==='priest')return pick(DEITIES[al]||DEITIES.neutral);
+  var r=d(8);
+  return r<=2?'Saint Terragnis':r===3?'Gede':r===4?'Madeera the Covenant':r===5?'Ord':r===6?'Memnon':r===7?'Shune the Vile':'Ramlaat';
+}
+function hpRoll(sides,ancestry){var r1=d(sides),r2=ancestry==='dwarf'?d(sides):0,r=Math.max(r1,r2);return{value:r,text:r2?r1+'/'+r2+'→'+r:''+r}}
+function generate(){
+  var dirty=get('character_name')||get('hp_max')||get('str_score')||get('class_id')||get('ancestry');
+  if(dirty){vtt.root.querySelector('[data-modal="generate"]').hidden=false;return}
+  doGenerate();
+}
+function doGenerate(){batch(doGenerateInner)}
+function doGenerateInner(){
+  clearGenerated();
+  var log=[],lvl=num(get('gen_level'))?1:0;
+  var aroll=d(12),anc=aroll<=4?'human':aroll<=6?'elf':aroll<=8?'dwarf':aroll<=10?'halfling':aroll===11?'half-orc':'goblin';
+  set('ancestry',anc);
+  set('level',lvl);
+  log.push('Poziom startowy: '+lvl);
+  log.push('Przodek d12 = '+aroll+' → '+ANCESTRIES[anc].name);
+  var cls='';
+  if(lvl===1){var cr=d(4);cls=['fighter','priest','thief','wizard'][cr-1];set('class_id',cls);log.push('Klasa d4 = '+cr+' → '+CLASSES[cls].name)}
+  rollStats(log);
+  var bg=d(20),bgs=['urchin','wanted','cult_initiate','thieves_guild','banished','orphaned','wizards_apprentice','jeweler','herbalist','barbarian','mercenary','sailor','acolyte','soldier','ranger','scout','minstrel','scholar','noble','chirurgeon'];
+  set('background',bgs[bg-1]);log.push('Tło d20 = '+bg+' → '+bgs[bg-1]);
+  var ar=d(6),al=ar<=3?'lawful':ar<=5?'neutral':'chaotic';
+  set('alignment',al);log.push('Wyrównanie d6 = '+ar+' → '+al);
+  var deity=randomDeity(al,cls);
+  set('deity',deity);log.push('Bóstwo → '+deity);
+  var nr=d(20),nm=NAMES[anc][nr-1];
+  set('character_name',nm);log.push('Imię d20 = '+nr+' → '+nm);
+  if(anc==='human'){var hl=pick(COMMON_LANGS);set('human_lang',hl);log.push('Dodatkowy język (Human) → '+hl)}
+  if(anc==='elf'){set('elf_farsight',pick(['ranged','spellcasting']));log.push('Elf Farsight → '+get('elf_farsight'))}
+  if(cls==='fighter'){set('fighter_grit',pick(['str','dex']));set('fighter_mastery_base',randomWeaponFor(cls));log.push('Fighter Grit → '+get('fighter_grit').toUpperCase()+'; Weapon Mastery → '+WEAPONS[get('fighter_mastery_base')].name)}
+  if(cls==='priest'){set('priest_lang',pick(PRIEST_RARE_LANGS));log.push('Priest rzadki język → '+get('priest_lang'))}
+  if(cls==='wizard'){
+    // dodatkowe wspólne języki nie mogą powtórzyć języków z przodka (inaczej slot się marnuje)
+    var knownAnc=ANCESTRIES[anc].languages.concat([get('human_lang')]),commonPool=COMMON_LANGS.filter(function(x){return knownAnc.indexOf(x)<0}),commons=pickDistinct(commonPool,2),rares=pickDistinct(WIZARD_RARE_LANGS,2);set('wizard_common1',commons[0]||'');set('wizard_common2',commons[1]||'');set('wizard_rare1',rares[0]||'');set('wizard_rare2',rares[1]||'');log.push('Wizard języki → '+commons.concat(rares).join(', '))}
+  set('gen_log','');
+  log.forEach(appendLog);
+  if(lvl===0){
+    var hp0=Math.max(1,mod(get('con_score')))+(anc==='dwarf'?2:0);
+    set('hp_max',hp0);set('hp_current',hp0);
+    appendLog('HP poziomu 0: CON (min. 1)'+(anc==='dwarf'?' +2 dwarf':'')+' = '+hp0);
+    var count=d(4),items=[];
+    appendLog('Ekwipunek poziomu 0: liczba przedmiotów d4 = '+count);
+    for(var gi=0;gi<count;gi++){var gr=d(12),item=LEVEL0_GEAR[gr-1];items.push(item);appendLog('Przedmiot d12 = '+gr+' → '+item)}
+    set('gear',items.join('\n'));
+    set('gear_slots_used',items.length);
+    set('coin_gp',0);
+    ['dagger','shortbow','club'].forEach(function(id){
+      var found=items.some(function(x){return x.toLowerCase().indexOf(id)===0});
+      if(found){for(var ai=1;ai<=4;ai++)if(!get('atk'+ai+'_weapon')){set('atk'+ai+'_weapon',id);break}}
+    });
+  }else{
+    var hd=CLASSES[cls].hitDie,hr=hpRoll(hd,anc),hp=Math.max(1,hr.value+mod(get('con_score')))+(anc==='dwarf'?2:0);
+    set('hp_max',hp);set('hp_current',hp);
+    appendLog('HP klasy: d'+hd+' = '+hr.text+' + CON '+fmt(mod(get('con_score')))+(anc==='dwarf'?' +2 dwarf':'')+', min. 1 → '+hp);
+    if(cls==='priest'){
+      var ps=pickDistinct(PRIEST_SPELLS,2);
+      ps.forEach(function(name){placeSpell(name)});
+      appendLog('Czary Priest tier 1: '+ps.join(', ')+' (Turn undead znasz automatycznie, nie liczy się do znanych)');
+    }
+    if(cls==='wizard'){
+      var ws=pickDistinct(WIZARD_SPELLS,3);
+      ws.forEach(function(name){placeSpell(name)});
+      appendLog('Czary Wizard tier 1: '+ws.join(', '));
+    }
+    rollTalent('poziom 1');
+    if(anc==='human')rollTalent('Human, poziom 1');
+    var wid=randomWeaponFor(cls);
+    set('atk1_weapon',wid);
+    var armor=cls==='wizard'?'none':'leather';
+    set('armor_id',armor);
+    set('coin_gp',5);
+    var gearLines=['Crawling kit — 7 miejsc (7 gp)',WEAPONS[wid].name+' — '+WEAPONS[wid].slots+' miejsc'];
+    if(armor!=='none')gearLines.push('Leather armor — 1 miejsce');
+    set('gear_slots_used',7+WEAPONS[wid].slots+(armor!=='none'?1:0));
+    if(cls==='priest')set('free_gear','holy symbol');
+    if(cls==='thief')set('free_gear','thieves’ tools');
+    set('gear',gearLines.join('\n'));
+    appendLog('Ekwipunek poziomu 1 (losowa postać): crawling kit, '+WEAPONS[wid].name+(armor!=='none'?', leather armor':'')+', 5 gp');
+  }
+  set('xp',0);
+  applyGeneratedBonuses();
+  updateXpNext();updateTitle();updateLanguages();updateFeatures();updateDerived();
+  appendLog('Zakończono generowanie. Przejrzyj wybory i ręcznie popraw dowolne pole.');
+}
+function applyGeneratedBonuses(){
+  var armor=get('armor_id')||'none',ac=0,melee,ranged,spell;
+  ['leather','chainmail','plate'].forEach(function(ar){
+    var n=countTalent('fighter_armor_'+ar);
+    if(!n)return;
+    if(ar===armor)ac+=n;
+    else appendLog('Talent +'+n+' AC działa tylko w pancerzu '+ARMOR_NAMES[ar]+'. Nie wpisano go do premii AC, bo postać nosi: '+ARMOR_NAMES[armor]+'.');
+  });
+  melee=countTalent('fighter_attack_both')+countTalent('thief_attack_both')+countTalent('priest_attack_melee');
+  ranged=countTalent('fighter_attack_both')+countTalent('thief_attack_both')+countTalent('priest_attack_ranged');
+  spell=countTalent('priest_spellcasting')+countTalent('wizard_spellcasting');
+  set('ac_misc',ac);set('attack_melee_misc',melee);set('attack_ranged_misc',ranged);set('damage_misc',0);set('spellcasting_misc',spell);
+  if(num(get('level'))>=1)appendLog('Premie z talentów: AC '+fmt(ac)+', trafienie wręcz '+fmt(melee)+', dystans '+fmt(ranged)+', obrażenia +0, czary '+fmt(spell)+'. Dalsze premie popraw ręcznie.');
+}
+function showNotice(text){vtt.root.querySelector('[data-notice-text]').textContent=text;vtt.root.querySelector('[data-modal="notice"]').hidden=false}
+function openLevelModal(){
+  var lv=num(get('level')),cls=get('class_id');
+  if(lv>=10){showNotice('Postać osiągnęła maksymalny poziom 10.');return}
+  if(!cls){showNotice('Najpierw wybierz klasę. Postać poziomu 0 wybiera klasę przy awansie na poziom 1.');return}
+  var need=Math.max(1,lv)*10,enough=lv<1||num(get('xp'))>=need;
+  var sum=vtt.root.querySelector('[data-levelup-summary]');
+  sum.textContent='Awans z poziomu '+lv+' na '+(lv+1)+'. '+(lv===0?'Awans po pierwszej wyprawie: zostanie wyrzucone pełne HP klasy i talent.':'Wymagane XP: '+need+'. Masz: '+num(get('xp'))+(enough?' — wymóg spełniony.':' — UWAGA: wymóg XP nie jest spełniony.'))+' XP zostanie wyzerowane.';
+  vtt.root.querySelector('[data-modal="levelup"]').hidden=false;
+}
+function closeLevelModal(){vtt.root.querySelector('[data-modal="levelup"]').hidden=true}
+function levelUp(){batch(levelUpInner)}
+function levelUpInner(){
+  var lv=num(get('level')),cls=get('class_id'),anc=get('ancestry');
+  if(!cls||lv>=10)return;
+  var oldSummary=spellsSummary();
+  if(lv===0){
+    set('level',1);set('xp',0);
+    appendLog('LEVEL UP: poziom 0 → 1');
+    var hd=CLASSES[cls].hitDie,hr=hpRoll(hd,anc),hp=Math.max(1,hr.value+mod(get('con_score')))+(anc==='dwarf'?2:0);
+    set('hp_max',hp);set('hp_current',hp);
+    appendLog('HP zastąpione rzutem klasy: d'+hd+' = '+hr.text+' + CON '+fmt(mod(get('con_score')))+(anc==='dwarf'?' +2 dwarf':'')+', min. 1 → '+hp);
+    rollTalent('awans 0→1');
+    if(anc==='human')rollTalent('Human, awans 0→1');
+  }else{
+    var nl=lv+1;
+    set('level',nl);set('xp',0);
+    appendLog('LEVEL UP: poziom '+lv+' → '+nl);
+    var hd2=CLASSES[cls].hitDie,hr2=hpRoll(hd2,anc),gain=hr2.value;
+    var maxhp=num(get('hp_max'))+gain;
+    set('hp_max',maxhp);
+    appendLog('HP: d'+hd2+' = '+hr2.text+' → +'+gain+' (maks. '+maxhp+')');
+    if(nl%2===1)rollTalent('poziom '+nl);
+  }
+  updateXpNext();updateTitle();updateDerived();
+  var newSummary=spellsSummary();
+  if(newSummary!==oldSummary)appendLog('Znane czary wg tabeli: '+(newSummary||'brak')+'. Dodaj je przyciskiem „Dodaj czar” albo wpisz ręcznie.');
+  appendLog('Awans zakończony. Cofnięcie wymaga ręcznej korekty pól.');
+}
+var spellFilter=0,spellSelected='',spellArmed=false,spellMsg='';
+function spellByName(name){var i;for(i=0;i<SPELLBOOK.length;i++)if(SPELLBOOK[i].name===name)return SPELLBOOK[i];return null}
+function classSpellLabel(){return get('class_id')==='priest'?'kapłan':get('class_id')==='wizard'?'mag':'postać'}
+function allowedTierList(){var cls=get('class_id'),lv=num(get('level')),out=[],i,row;if(!SPELL_TABLE[cls]||lv<1)return out;row=SPELL_TABLE[cls][Math.min(10,lv)];for(i=0;i<row.length;i++)if(row[i])out.push(i+1);return out}
+function tierAllowed(sp){var cls=get('class_id'),lv=num(get('level'));if(!sp||sp.auto||!SPELL_TABLE[cls]||lv<1)return false;return SPELL_TABLE[cls][Math.min(10,lv)][sp.tier-1]>0}
+function spellsForClass(){var cls=get('class_id'),box=vtt.root.querySelector('[data-spell-search]'),q=box?(box.value||'').toLowerCase():'';return SPELLBOOK.filter(function(sp){if(sp.cls!=='both'&&sp.cls!==cls)return false;if(spellFilter&&sp.tier!==spellFilter)return false;if(!q)return true;return (sp.name+' '+sp.text+' '+sp.dur+' '+sp.range).toLowerCase().indexOf(q)>=0}).sort(function(a,b){return a.tier-b.tier||(a.name<b.name?-1:a.name>b.name?1:0)})}
+function renderSpellDetail(){
+  var box=vtt.root.querySelector('[data-spell-detail]'),doc=box.ownerDocument,sp=spellByName(spellSelected),h,pills,p,n,actions,cancel,ok,add;
+  box.innerHTML='';
+  if(!sp){n=doc.createElement('div');n.className='sd-spell-empty';n.textContent='Wybierz czar z listy.';box.appendChild(n);return}
+  h=doc.createElement('h3');h.textContent=sp.name;box.appendChild(h);
+  pills=doc.createElement('div');pills.className='sd-pills';
+  ['Tier '+sp.tier,'Czas: '+sp.dur,'Zasięg: '+sp.range,sp.cls==='both'?'Lista: kapłan i mag':(sp.cls==='priest'?'Lista: kapłan':'Lista: mag')].forEach(function(t){var s=doc.createElement('span');s.className='sd-pill';s.textContent=t;pills.appendChild(s)});
+  box.appendChild(pills);
+  p=doc.createElement('p');p.textContent=sp.text;box.appendChild(p);
+  if(spellMsg){var m=doc.createElement('p');m.textContent=spellMsg;box.appendChild(m)}
+  if(sp.auto){n=doc.createElement('div');n.className='sd-spell-warn';n.textContent='Kapłan zna Turn undead od początku. Nie zajmuje miejsca wśród znanych czarów, więc nie wpisuje się go na listę.';box.appendChild(n);return}
+  if(knownSpells()[sp.name]){n=doc.createElement('p');n.textContent='Ten czar jest już na karcie.';box.appendChild(n);return}
+  if(spellArmed&&!tierAllowed(sp)){
+    var allowed=allowedTierList();
+    n=doc.createElement('div');n.className='sd-spell-warn';
+    n.textContent='Ten czar jest tier '+sp.tier+'. Na poziomie '+num(get('level'))+' '+classSpellLabel()+' według tabeli ma: '+(allowed.length?allowed.map(function(t){return 'tier '+t}).join(', '):'brak dostępnego tieru')+'. Dodać mimo to? MG może dać czar spoza tabeli, jeśli tego wymaga przygoda.';
+    box.appendChild(n);
+    actions=doc.createElement('div');actions.className='sd-modal-actions';
+    cancel=doc.createElement('button');cancel.type='button';cancel.className='sd-btn ghost';cancel.setAttribute('data-action','spell-add-cancel');cancel.textContent='Anuluj';
+    ok=doc.createElement('button');ok.type='button';ok.className='sd-btn danger';ok.setAttribute('data-action','spell-add-anyway');ok.textContent='Dodaj mimo to';
+    actions.appendChild(cancel);actions.appendChild(ok);box.appendChild(actions);return
+  }
+  add=doc.createElement('button');add.type='button';add.className='sd-btn';add.setAttribute('data-action','spell-add');add.textContent='Dodaj do znanych czarów';box.appendChild(add);
+}
+function renderSpellbook(){
+  var intro=vtt.root.querySelector('[data-spell-intro]'),allowed=allowedTierList(),who=classSpellLabel();
+  if(intro)intro.textContent=who.charAt(0).toUpperCase()+who.slice(1)+', poziom '+num(get('level'))+'. Tabela: '+(allowed.length?allowed.map(function(t){return 'tier '+t}).join(', '):'brak czarów na tym poziomie')+'. Czar z innego tieru można dodać po potwierdzeniu.';
+  vtt.root.querySelectorAll('[data-spell-filter]').forEach(function(btn){btn.classList.toggle('on',num(btn.getAttribute('data-spell-filter'))===spellFilter)});
+  var listEl=vtt.root.querySelector('[data-spell-list]'),doc=listEl.ownerDocument,top=listEl.scrollTop,rows=spellsForClass();
+  listEl.innerHTML='';
+  if(!rows.length){var empty=doc.createElement('div');empty.className='sd-spell-empty';empty.textContent='Brak czarów dla tego filtra.';listEl.appendChild(empty)}
+  rows.forEach(function(sp){
+    var b=doc.createElement('button'),name=doc.createElement('span'),meta=doc.createElement('small'),bits=['T'+sp.tier];
+    b.type='button';
+    b.className='sd-spell-item'+(sp.name===spellSelected?' on':'')+(tierAllowed(sp)||sp.auto?'':' limited');
+    b.setAttribute('data-action','spell-pick');
+    b.setAttribute('data-spell-name',sp.name);
+    name.textContent=sp.name;b.appendChild(name);
+    if(sp.auto)bits.push('auto');
+    else if(knownSpells()[sp.name])bits.push('na karcie');
+    else if(!tierAllowed(sp))bits.push('poza tierem');
+    meta.textContent=bits.join(' · ');b.appendChild(meta);listEl.appendChild(b);
+  });
+  listEl.scrollTop=top;
+  renderSpellDetail();
+}
+function openSpellbook(){
+  spellMsg='';spellArmed=false;
+  var rows=SPELLBOOK.filter(function(sp){return sp.cls==='both'||sp.cls===get('class_id')});
+  rows.sort(function(a,b){return a.tier-b.tier||(a.name<b.name?-1:1)});
+  if(!spellByName(spellSelected)||(spellByName(spellSelected).cls!=='both'&&spellByName(spellSelected).cls!==get('class_id')))spellSelected=rows.length?rows[0].name:'';
+  vtt.root.querySelector('[data-modal="spellbook"]').hidden=false;
+  var s=vtt.root.querySelector('[data-spell-search]');if(s)s.value='';
+  renderSpellbook();
+}
+function closeSpellbook(){vtt.root.querySelector('[data-modal="spellbook"]').hidden=true}
+function tryAddSpell(force){
+  var sp=spellByName(spellSelected);
+  if(!sp||sp.auto)return;
+  if(knownSpells()[sp.name]){spellMsg='Ten czar jest już na karcie.';spellArmed=false;renderSpellbook();return}
+  if(!tierAllowed(sp)&&!force){spellArmed=true;spellMsg='';renderSpellbook();return}
+  if(!placeSpell(sp.name,sp.tier)){spellMsg='Brak wolnego wiersza. Na karcie jest '+SPELL_SLOTS+' miejsc.';spellArmed=false;renderSpellbook();return}
+  appendLog('Dodano czar: '+sp.name+' (tier '+sp.tier+')'+(!tierAllowed(sp)?' — poza tabelą poziomu':''));
+  spellArmed=false;spellMsg='Dodano do znanych czarów.';renderSpellbook();
+}
+function addGear(){var sel=vtt.root.querySelector('#gear-pick');if(!sel||!sel.value)return;var cur=get('gear')||'';set('gear',cur+(cur&&!cur.match(/\n$/)?'\n':'')+sel.value);sel.value=''}
+function onAction(e){
+  if(e.target.getAttribute&&e.target.getAttribute('data-modal')==='spellbook'){e.target.hidden=true;return}
+  var btn=e.target.closest?e.target.closest('[data-action]'):null;
+  if(!btn||!vtt.root.contains(btn))return;
+  var act=btn.getAttribute('data-action');
+  if(act==='generate')generate();
+  else if(act==='generate-cancel')vtt.root.querySelector('[data-modal="generate"]').hidden=true;
+  else if(act==='generate-confirm'){vtt.root.querySelector('[data-modal="generate"]').hidden=true;doGenerate()}
+  else if(act==='notice-close')vtt.root.querySelector('[data-modal="notice"]').hidden=true;
+  else if(act==='levelup-open')openLevelModal();
+  else if(act==='levelup-cancel')closeLevelModal();
+  else if(act==='levelup-confirm'){closeLevelModal();levelUp()}
+  else if(act==='add-gear')addGear();
+  else if(act==='spellbook-open')openSpellbook();
+  else if(act==='spellbook-close')closeSpellbook();
+  else if(act==='spell-filter'){spellFilter=num(btn.getAttribute('data-spell-filter'));renderSpellbook()}
+  else if(act==='spell-pick'){spellSelected=btn.getAttribute('data-spell-name')||'';spellArmed=false;spellMsg='';renderSpellbook()}
+  else if(act==='spell-add')tryAddSpell(false);
+  else if(act==='spell-add-anyway')tryAddSpell(true);
+  else if(act==='spell-add-cancel'){spellArmed=false;spellMsg='';renderSpellbook()}
+}
+
+rebuildDynamic();restoreDynamic();rebuildDynamic();
+updateFeatures();updateLanguages();updateXpNext();updateDerived();
+vtt.root.addEventListener('click',onAction);
+vtt.onFieldChange(function(name){
+  if(name==='ancestry'||name==='class_id'){rebuildDynamic();updateFeatures();updateLanguages()}
+  if(name==='human_lang'||name==='priest_lang'||name.indexOf('wizard_')===0)updateLanguages();
+  if(name==='fighter_grit'||name==='fighter_mastery_base')updateFeatures();
+  if(name==='level'||name==='class_id'||name==='alignment'){updateXpNext();updateTitle()}
+  updateDerived();
+});
+vtt.onMount(function(){updateDerived()});
+var spellSearchEl=vtt.root.querySelector('[data-spell-search]');
+function onSpellSearch(){renderSpellbook()}
+if(spellSearchEl)spellSearchEl.addEventListener('input',onSpellSearch);
+vtt.onDestroy(function(){vtt.root.removeEventListener('click',onAction);if(spellSearchEl)spellSearchEl.removeEventListener('input',onSpellSearch)});
+})();
+</script>
+</body>
+</html>

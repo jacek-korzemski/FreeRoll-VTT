@@ -363,9 +363,9 @@ Imię przy logowaniu jest wymagane. Z niego wynika profil `data/profiles/<pid>.j
 
 Widget karty wczytuje szablony HTML z mode_1 (`data-field`, `data-roll`, `data-roll-label`, `data-roll-check`, `@pole`, `+@a?@b`). Kopie do testów leżą w `tables/mode_2/files/templates/`. Jako MG dodaj „Karta postaci” i wybierz szablon z listy. Wartości pól trafiają do danych widgetu pod nazwą pola, więc inne widgety mogą je czytać (`@{karta-a.str}`). Nazwy `template` i `fate` są zarezerwowane.
 
-Nieobsługiwane: skrypty w szablonie (`<script>`, `<iframe>`, `<link>` są usuwane). Style szablonu zostają. Atrybut `data-roll-check` rozumie `lte` i `gte`.
+Skrypty w szablonie są domyślnie usuwane. Szablon może je jawnie włączyć przez `<meta name="vtt-template-scripts" content="enabled">`; wtedy widget uruchamia lokalne `<script>` bez `src` z API zgodnym z mode_1: `vtt.root`, `vtt.fields`, `getField`, `setField`, `onFieldChange`, `onMount` i `onDestroy`. `setField` respektuje kłódkę/uprawnienia widgetu. `<iframe>`, `<link>` i zewnętrzne skrypty są nadal usuwane, a style szablonu zostają. Atrybut `data-roll-check` rozumie `lte` i `gte`.
 
-Jeśli gracz nie ma jeszcze danego pola w danych widgetu, niepusty atrybut `value` (oraz `checked` przy checkboxie) jest zapisywany przy pierwszym otwarciu. Opcja listy z atrybutem `data-set` w postaci `pole=wartość|pole2=wartość` wpisuje te pola przy zmianie wyboru — stąd bierze się uzupełnianie broni na karcie, która w dolnym panelu mode_1 liczy to samo skryptem.
+Jeśli gracz nie ma jeszcze danego pola w danych widgetu, niepusty atrybut `value` (oraz `checked` przy checkboxie) jest zapisywany przy pierwszym otwarciu. Opcja listy z atrybutem `data-set` w postaci `pole=wartość|pole2=wartość` wpisuje te pola przy zmianie wyboru.
 
 ## Bezpieczeństwo
 

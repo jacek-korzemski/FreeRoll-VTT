@@ -54,7 +54,7 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 2. Open **Files** (GM), create a folder `widgets` and upload `hello.html` there (`files/widgets/hello.html`).
 3. Click **+ Widget** and pick "Hello". Open the eye to show it to players and the padlock to let them click.
 
-Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`. `dice3d.html` ("Kości 3D") is the 3D roller, see below. `pdf.html` and `pdf-legacy.html` are only a manifest with a `host` field: the table draws them itself, not inside a frame.
+Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `card.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `torch.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`. The Karta frame (`card.html`) lives in `widgets/card/`: the white backdrop is cut out, the upper field takes a picture (`VTT.assets.pick` or a `map-asset` drop), and the lower parchment is text with a scrollbar. `torch.html` ("Pochodnia") is a countdown bar: the GM sets a duration and presses start, and the fire from `widgets/torch/` burns down behind the frame, with no digits. `dice3d.html` ("Kości 3D") is the 3D roller, see below. `pdf.html` and `pdf-legacy.html` are only a manifest with a `host` field: the table draws them itself, not inside a frame.
 
 `assets.html` ("Assety") and `map.html` ("Mapa") are the tactical scene. The tool (select, place, erasers, element edit, ping) is this client's cursor: `VTT.tool`. It lives only in the browser, not in `state.json`, and a reload clears it. Escape, right-click, and closing the widget that set the tool also put it away. The same cursor applies to every open map; tokens and elements stay separate on each map.
 
@@ -114,8 +114,8 @@ An optional JSON block in the page. The server reads it when someone adds the wi
 The **+ Widget** menu groups types by `category`, and alphabetically inside a group. Search also matches the group name. Built-ins:
 
 - `dice`: `dice`, `dice3d`, `fate-die`, `l5r`
-- `handouts`: `text`, `image`, `handout` (the handout viewer: image or letter), `pdf`, `pdf-legacy`
-- `session` (Trackers): `clocks` (progress clock, counter and countdown), `initiative`, `party`, `pool` (Fate token pool)
+- `handouts`: `text`, `image`, `card` (Karta: picture on top, text below), `handout` (the handout viewer: image or letter), `pdf`, `pdf-legacy`
+- `session` (Trackers): `clocks` (progress clock, counter and countdown), `torch` (torch countdown bar), `initiative`, `party`, `pool` (Fate token pool)
 - `comms`: `chat`, `safety`
 - `scene`: `map`, `whiteboard`, `assets`
 - `sheets`: `sheet`

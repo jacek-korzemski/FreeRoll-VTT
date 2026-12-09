@@ -95,6 +95,24 @@
 .sd-spell-detail p{margin:0 0 8px;line-height:1.45}
 .sd-spell-warn{background:#fde4d8;border:2px solid #9b2f22;border-radius:6px;padding:8px 10px;color:#5a1208;margin:0 0 10px}
 .sd-spell-empty{padding:14px;color:#6a5030}
+.sd-wiz-steps{display:flex;flex-wrap:wrap;gap:6px}
+[data-wiz-body]{overflow:auto;max-height:min(56vh,520px);padding-right:2px}
+.sd-wiz-step{border:1px solid #8a6a3f;background:#fff7e0;color:#3a2412;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700}
+.sd-wiz-step.on{background:#5a3816;color:#fffaf0;border-color:#2f1c0d}
+.sd-wiz-form{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.sd-wiz-form .wide{grid-column:1 / -1}
+.sd-wiz-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sd-wiz-stat{border:2px solid #5a3b22;border-radius:8px;background:#efe1c0;text-align:center;padding:8px 4px;cursor:grab;user-select:none}
+.sd-wiz-stat.pick{outline:3px solid #c98a2b;background:#fff7e0}
+.sd-wiz-stat b{display:block;font-size:26px;line-height:1.1}
+.sd-wiz-stat small{display:block;color:#6a5030}
+.sd-shop{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(220px,.8fr);gap:10px;min-height:0}
+.sd-shop-list,.sd-cart{max-height:min(46vh,400px);overflow:auto;border:1px solid #a08564;border-radius:6px;background:#fffdf6}
+.sd-shop-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 8px;border-bottom:1px solid #eadcbb}
+.sd-shop-row .sd-btn{flex:none;padding:4px 8px}
+.sd-muted{color:#6a5030;font-size:12px;line-height:1.35}
+.sd-over{color:#9b2f22;font-weight:700}
+@media(max-width:800px){.sd-wiz-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.sd-shop,.sd-wiz-form{grid-template-columns:1fr}}
 @media(max-width:700px){.sd-spell-layout{grid-template-columns:minmax(0,1fr)}.sd-spell-list,.sd-spell-detail{max-height:240px}}
 @media(max-width:900px){.c2,.c3,.c4,.c5{grid-column:span 6}.c6,.c8{grid-column:span 12}.sd-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.sd-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.c2,.c3,.c4,.c5,.c6{grid-column:span 12}.sd-actions{justify-content:flex-start}.sd-top{align-items:flex-start;flex-direction:column}.sd-vitals{grid-template-columns:minmax(0,1fr)}}
@@ -106,6 +124,7 @@
     <div><h1>Shadowdark</h1></div>
     <div class="sd-actions">
       <label class="sd-hdr">Poziom startowy <select data-field="gen_level" value="1"><option value="0">0</option><option value="1" selected>1</option></select></label>
+      <button type="button" class="sd-btn" data-action="wizard-open">Kreator</button>
       <button type="button" class="sd-btn" data-action="generate">Losowa postać</button>
       <button type="button" class="sd-btn danger" data-action="levelup-open">Level up</button>
     </div>
@@ -232,6 +251,7 @@
 
   <section class="sd-card"><h2>Notatki i dziennik</h2><div class="body sd-grid"><div class="c6"><label>Notatki</label><textarea rows="8" data-field="notes"></textarea></div><div class="c6"><label>Dziennik generowania i awansów</label><textarea rows="8" data-field="gen_log" class="calc" readonly></textarea></div></div></section>
 
+  <div class="sd-modal-backdrop" data-modal="wizard" hidden><div class="sd-modal wide"><h2>Kreator postaci</h2><div class="body"><div class="sd-wiz-steps" data-wiz-steps></div><div data-wiz-body></div><p class="sd-spell-warn" data-wiz-error hidden></p><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="wizard-close">Anuluj</button><button type="button" class="sd-btn ghost" data-action="wiz-back">Wstecz</button><button type="button" class="sd-btn" data-action="wiz-next">Dalej</button></div></div></div></div>
   <div class="sd-modal-backdrop" data-modal="spellbook" hidden><div class="sd-modal wide"><h2>Dodaj czar</h2><div class="body"><p class="sd-spell-intro" data-spell-intro></p><div class="sd-spell-tools"><input type="search" data-spell-search placeholder="Szukaj nazwy albo opisu"><button type="button" class="sd-tier-btn on" data-action="spell-filter" data-spell-filter="0">Wszystkie</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="1">Tier 1</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="2">Tier 2</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="3">Tier 3</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="4">Tier 4</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="5">Tier 5</button></div><div class="sd-spell-layout"><div class="sd-spell-list" data-spell-list></div><div class="sd-spell-detail" data-spell-detail></div></div><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="spellbook-close">Zamknij</button></div></div></div></div>
   <div class="sd-modal-backdrop" data-modal="notice" hidden><div class="sd-modal"><h2>Informacja</h2><div class="body"><p data-notice-text></p><div class="sd-modal-actions"><button type="button" class="sd-btn" data-action="notice-close">OK</button></div></div></div></div>
   <div class="sd-modal-backdrop" data-modal="generate" hidden><div class="sd-modal"><h2>Potwierdź generowanie</h2><div class="body"><p><strong>Wylosowanie nowej postaci nadpisze wartości na karcie.</strong></p><p>Czy chcesz kontynuować?</p><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="generate-cancel">Anuluj</button><button type="button" class="sd-btn danger" data-action="generate-confirm">Kontynuuj</button></div></div></div></div>
@@ -272,7 +292,7 @@ shortbow:{name:'Shortbow',slots:1,type:'R',range:'F',dmg:'1d4',dmg2:'',props:'2H
 shortsword:{name:'Shortsword',slots:1,type:'M',range:'C',dmg:'1d6',dmg2:'',props:''},
 spear:{name:'Spear',slots:1,type:'M/R',range:'C/N',dmg:'1d6',dmg2:'',props:'Th'},
 staff:{name:'Staff',slots:1,type:'M',range:'C',dmg:'1d4',dmg2:'',props:'2H'},
-warhammer:{name:'Warhammer',slots:2,type:'M',range:'C',dmg:'1d10',dmg2:'',props:'2H'}
+warhammer:{name:'Warhammer',slots:1,type:'M',range:'C',dmg:'1d10',dmg2:'',props:'2H'}
 };
 var WEAPON_ORDER=['bastard_sword','club','crossbow','dagger','greataxe','greatsword','javelin','longbow','longsword','mace','shortbow','shortsword','spear','staff','warhammer'];
 var ARMOR_NAMES={none:'brak',leather:'Leather armor',chainmail:'Chainmail',plate:'Plate mail'};
@@ -765,6 +785,280 @@ function tryAddSpell(force){
   appendLog('Dodano czar: '+sp.name+' (tier '+sp.tier+')'+(!tierAllowed(sp)?' — poza tabelą poziomu':''));
   spellArmed=false;spellMsg='Dodano do znanych czarów.';renderSpellbook();
 }
+var ABILITY_PL={str:'Siła',dex:'Zręczność',con:'Kondycja',int:'Inteligencja',wis:'Mądrość',cha:'Charyzma'};
+var WEAPON_COST={bastard_sword:1000,club:5,crossbow:800,dagger:100,greataxe:1000,greatsword:1200,javelin:50,longbow:800,longsword:900,mace:500,shortbow:600,shortsword:700,spear:50,staff:50,warhammer:1000};
+var WEAPON_SHOP_SLOTS={bastard_sword:2,greataxe:2,greatsword:2};
+var SHOP=[];
+var WIZ=null;
+function buildShop(){
+  if(SHOP.length)return;
+  function add(it){SHOP.push(it)}
+  add({id:'arrows',name:'Arrows (20)',cost:100,slots:1,group:'gear'});
+  add({id:'backpack',name:'Backpack',cost:200,slots:0,group:'gear',note:'Pierwszy plecak nie zajmuje miejsca.'});
+  add({id:'caltrops',name:'Caltrops (one bag)',cost:50,slots:1,group:'gear'});
+  add({id:'bolts',name:'Crossbow bolts (20)',cost:100,slots:1,group:'gear'});
+  add({id:'crowbar',name:'Crowbar',cost:50,slots:1,group:'gear'});
+  add({id:'flask',name:'Flask or bottle',cost:30,slots:1,group:'gear'});
+  add({id:'flint',name:'Flint and steel',cost:50,slots:1,group:'gear'});
+  add({id:'hook',name:'Grappling hook',cost:100,slots:1,group:'gear'});
+  add({id:'spikes',name:'Iron spikes (10)',cost:100,slots:1,group:'gear'});
+  add({id:'lantern',name:'Lantern',cost:500,slots:1,group:'gear'});
+  add({id:'mirror',name:'Mirror',cost:1000,slots:1,group:'gear'});
+  add({id:'oil',name:'Oil, flask',cost:50,slots:1,group:'gear'});
+  add({id:'pole',name:'Pole, 10 ft',cost:50,slots:1,group:'gear'});
+  add({id:'rations',name:'Rations (3)',cost:50,slots:1,group:'gear'});
+  add({id:'rope',name:'Rope, 60 ft',cost:100,slots:1,group:'gear'});
+  add({id:'torch',name:'Torch',cost:50,slots:1,group:'gear'});
+  add({id:'crawling',name:'Crawling kit',cost:700,slots:7,group:'gear',note:'Plecak, krzesiwo, 2 pochodnie, 3 racje, 10 kolców, hak i lina. Plecak z zestawu nie zajmuje miejsca.'});
+  add({id:'leather',name:'Leather armor',cost:1000,slots:1,group:'armor',armor:'leather'});
+  add({id:'chainmail',name:'Chainmail',cost:6000,slots:2,group:'armor',armor:'chainmail',metal:true});
+  add({id:'plate',name:'Plate mail',cost:13000,slots:3,group:'armor',armor:'plate',metal:true});
+  add({id:'shield',name:'Shield',cost:1000,slots:1,group:'armor',armor:'shield'});
+  WEAPON_ORDER.forEach(function(id){add({id:'w_'+id,name:WEAPONS[id].name,cost:WEAPON_COST[id],slots:WEAPON_SHOP_SLOTS[id]||1,group:'weapon',weapon:id})});
+}
+function shopById(id){var i;for(i=0;i<SHOP.length;i++)if(SHOP[i].id===id)return SHOP[i];return null}
+function moneyLabel(cp){if(!cp)return '0';var gp=Math.floor(cp/100),sp=Math.floor((cp%100)/10),c=cp%10,parts=[];if(gp)parts.push(gp+' gp');if(sp)parts.push(sp+' sp');if(c)parts.push(c+' cp');return parts.join(' ')}
+function miejsca(n){if(n===1)return '1 miejsce';var a=n%10,b=n%100;if(a>=2&&a<=4&&(b<12||b>14))return n+' miejsca';return n+' miejsc'}
+function freshWiz(){return {step:0,name:'',ancestry:'',class_id:'',alignment:'',deity:'',human_lang:'',elf_farsight:'',fighter_grit:'',fighter_mastery_base:'',priest_lang:'',wizard_common1:'',wizard_common2:'',wizard_rare1:'',wizard_rare2:'',stats:null,hpDie:null,hpText:'',goldCp:null,goldText:'',cart:{},shopFilter:'all',shopQ:'',pickStat:'',error:''}}
+function ancestryLangs(){var a=ANCESTRIES[WIZ.ancestry],langs=a?a.languages.slice():[];if(WIZ.ancestry==='human'&&WIZ.human_lang)langs.push(WIZ.human_lang);return langs}
+function hasDup(arr){var i,j;for(i=0;i<arr.length;i++)for(j=i+1;j<arr.length;j++)if(arr[i]&&arr[i]===arr[j])return true;return false}
+function identityProblems(){
+  if(!WIZ.ancestry)return 'Wybierz przodka.';
+  if(!WIZ.class_id)return 'Wybierz klasę.';
+  if(!WIZ.alignment)return 'Wybierz wyrównanie.';
+  if(WIZ.ancestry==='human'&&!WIZ.human_lang)return 'Wybierz dodatkowy język człowieka.';
+  if(WIZ.ancestry==='elf'&&!WIZ.elf_farsight)return 'Wybierz Farsight elfa.';
+  if(WIZ.class_id==='fighter'&&!WIZ.fighter_grit)return 'Wybierz Grit: Siła albo Zręczność.';
+  if(WIZ.class_id==='fighter'&&!WIZ.fighter_mastery_base)return 'Wybierz broń Weapon Mastery.';
+  if(WIZ.class_id==='priest'&&!WIZ.priest_lang)return 'Wybierz rzadki język kapłana.';
+  if(WIZ.class_id==='priest'){if(!WIZ.deity||WIZ.deity==='none')return 'Kapłan musi wybrać bóstwo zgodne z wyrównaniem.';var al=DEITY_ALIGN[WIZ.deity];if(!al||al!==WIZ.alignment)return 'Bóstwo musi pasować do wyrównania.'}
+  if(WIZ.class_id==='wizard'){
+    var langs=[WIZ.wizard_common1,WIZ.wizard_common2,WIZ.wizard_rare1,WIZ.wizard_rare2],known=ancestryLangs(),i;
+    if(langs.some(function(x){return !x}))return 'Wybierz dwa wspólne i dwa rzadkie języki.';
+    if(hasDup(langs))return 'Języki maga nie mogą się powtarzać.';
+    for(i=0;i<2;i++)if(known.indexOf(langs[i])>=0)return 'Dodatkowy język wspólny nie może być językiem, który postać już zna.';
+  }
+  return '';
+}
+function statProblems(){if(!WIZ.stats)return 'Rzuć cechy.';if(WIZ.hpDie==null)return 'Rzuć punkty wytrzymałości.';return ''}
+function goldProblems(){if(WIZ.goldCp==null)return 'Rzuć złoto startowe.';return ''}
+function wizardHp(){if(WIZ.hpDie==null||!WIZ.stats)return null;return Math.max(1,WIZ.hpDie+mod(WIZ.stats.con))+(WIZ.ancestry==='dwarf'?2:0)}
+function itemCost(it,mith){return it.cost*(mith&&it.metal?4:1)}
+function cartCost(){var n=0;Object.keys(WIZ.cart).forEach(function(id){var line=WIZ.cart[id],it=shopById(id);if(line&&it)n+=itemCost(it,line.mithral)*line.qty});return n}
+function goldLeft(){return WIZ.goldCp==null?0:WIZ.goldCp-cartCost()}
+function wizSlotMax(){var str=WIZ.stats?WIZ.stats.str:10,n=Math.max(10,str);if(WIZ.class_id==='fighter'&&WIZ.stats&&mod(WIZ.stats.con)>0)n+=mod(WIZ.stats.con);return n}
+function cartSlots(){
+  var n=0,backs=0,kit=false,left,pieces;
+  Object.keys(WIZ.cart).forEach(function(id){
+    var line=WIZ.cart[id],it=shopById(id),s;
+    if(!line||!it||!line.qty)return;
+    if(id==='backpack'){backs+=line.qty;return}
+    if(id==='crawling')kit=true;
+    s=it.slots;if(line.mithral&&it.metal)s=Math.max(0,it.slots-1);
+    n+=s*line.qty;
+  });
+  if(backs>(kit?0:1))n+=backs-(kit?0:1);
+  left=goldLeft();pieces=Math.floor(left/100)+Math.floor((left%100)/10)+(left%10);
+  if(pieces>100)n+=Math.ceil((pieces-100)/100);
+  return n;
+}
+function shopBlocked(it,mith){
+  var cls=WIZ.class_id;
+  if(it.weapon&&!weaponAllowedFor(cls,it.weapon))return 'Ta klasa nie używa tej broni.';
+  if(it.armor==='shield'&&(cls==='wizard'||cls==='thief'))return 'Ta klasa nie używa tarczy.';
+  if(it.armor&&it.armor!=='shield'&&!armorAllowedFor(cls,it.armor,!!mith))return 'Ta klasa nie nosi tego pancerza.';
+  return '';
+}
+function purseFor(id){
+  var it=shopById(id),back=goldLeft(),prev=WIZ.cart[id];
+  if(prev)back+=itemCost(it,prev.mithral)*prev.qty;
+  if(it.armor&&it.armor!=='shield')['leather','chainmail','plate'].forEach(function(x){if(x!==id&&WIZ.cart[x]){var o=shopById(x);back+=itemCost(o,WIZ.cart[x].mithral)*WIZ.cart[x].qty}});
+  return back;
+}
+function setCartLine(id,qty,mith){
+  var it=shopById(id);
+  if(qty<=0){delete WIZ.cart[id];return true}
+  if(shopBlocked(it,mith))return false;
+  if(purseFor(id)<itemCost(it,mith)*qty)return false;
+  if(it.armor&&it.armor!=='shield')['leather','chainmail','plate'].forEach(function(x){if(x!==id)delete WIZ.cart[x]});
+  WIZ.cart[id]={qty:qty,mithral:!!mith};
+  return true;
+}
+function pruneCart(){Object.keys(WIZ.cart).forEach(function(id){var line=WIZ.cart[id],it=shopById(id);if(it&&shopBlocked(it,line.mithral))delete WIZ.cart[id]})}
+function rollWizStats(){WIZ.stats={};ABILITIES.forEach(function(ab){var r=rollDice(3,6);WIZ.stats[ab]=r.reduce(function(x,y){return x+y},0)});WIZ.pickStat='';WIZ.error=''}
+function rollWizHp(){var hd=CLASSES[WIZ.class_id].hitDie,hr=hpRoll(hd,WIZ.ancestry);WIZ.hpDie=hr.value;WIZ.hpText='d'+hd+' = '+hr.text;WIZ.error=''}
+function rollWizGold(){if(cartCost()>0){WIZ.error='Opróżnij koszyk, zanim rzucisz złoto ponownie.';return}var a=d(6),b=d(6),sum=a+b;WIZ.goldCp=sum*5*100;WIZ.goldText=a+' + '+b+' = '+sum+' × 5 = '+(sum*5)+' gp';WIZ.error=''}
+function swapStats(a,b){if(!WIZ.stats||!a||!b||a===b||WIZ.stats[a]==null||WIZ.stats[b]==null)return;var t=WIZ.stats[a];WIZ.stats[a]=WIZ.stats[b];WIZ.stats[b]=t;WIZ.pickStat=''}
+function wizNode(tag,cls,text){var n=vtt.root.ownerDocument.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
+function wizSelect(label,field,options){var wrap=wizNode('div'),lab=wizNode('label',null,label),sel=wizNode('select');sel.setAttribute('data-wiz-field',field);options.forEach(function(op){var o=wizNode('option',null,op[1]);o.value=op[0];sel.appendChild(o)});sel.value=WIZ[field]||'';wrap.appendChild(lab);wrap.appendChild(sel);return wrap}
+function renderWizIdentity(body){
+  var form=wizNode('div','sd-wiz-form'),anc=[['','wybierz…']],cls=[['','wybierz…']],al=[['','wybierz…'],['lawful','Lawful'],['neutral','Neutral'],['chaotic','Chaotic']];
+  Object.keys(ANCESTRIES).forEach(function(k){anc.push([k,ANCESTRIES[k].name])});
+  ['fighter','priest','thief','wizard'].forEach(function(k){cls.push([k,CLASSES[k].name])});
+  form.appendChild(wizSelect('Imię','name',[]));
+  var nameWrap=form.lastChild,nameInput=wizNode('input');nameWrap.innerHTML='';var nameLab=wizNode('label',null,'Imię');nameInput.setAttribute('data-wiz-field','name');nameInput.value=WIZ.name||'';nameInput.placeholder='np. Jorbin';nameWrap.appendChild(nameLab);nameWrap.appendChild(nameInput);
+  form.appendChild(wizSelect('Przodek','ancestry',anc));
+  form.appendChild(wizSelect('Klasa','class_id',cls));
+  form.appendChild(wizSelect('Wyrównanie','alignment',al));
+  if(WIZ.ancestry==='human')form.appendChild(wizSelect('Dodatkowy język', 'human_lang', [['','wybierz…']].concat(COMMON_LANGS.map(function(x){return [x,x]}))));
+  if(WIZ.ancestry==='elf')form.appendChild(wizSelect('Farsight','elf_farsight',[['','wybierz…'],['ranged','+1 do ataków dystansowych'],['spellcasting','+1 do rzutów czarów']]));
+  if(WIZ.class_id==='fighter'){form.appendChild(wizSelect('Grit','fighter_grit',[['','wybierz…'],['str','Siła'],['dex','Zręczność']]));form.appendChild(wizSelect('Weapon Mastery','fighter_mastery_base',[['','wybierz broń…']].concat(WEAPON_ORDER.map(function(id){return [id,WEAPONS[id].name]}))))}
+  if(WIZ.class_id==='priest')form.appendChild(wizSelect('Rzadki język','priest_lang',[['','wybierz…']].concat(PRIEST_RARE_LANGS.map(function(x){return [x,x]}))));
+  if(WIZ.class_id==='wizard'){
+    var common=[['','wspólny…']].concat(COMMON_LANGS.map(function(x){return [x,x]})),rare=[['','rzadki…']].concat(WIZARD_RARE_LANGS.map(function(x){return [x,x]}));
+    form.appendChild(wizSelect('Wspólny język 1','wizard_common1',common));
+    form.appendChild(wizSelect('Wspólny język 2','wizard_common2',common));
+    form.appendChild(wizSelect('Rzadki język 1','wizard_rare1',rare));
+    form.appendChild(wizSelect('Rzadki język 2','wizard_rare2',rare));
+  }
+  var gods=[['','wybierz…']];
+  if(WIZ.class_id==='priest'){if(DEITIES[WIZ.alignment])DEITIES[WIZ.alignment].forEach(function(g){gods.push([g,g])})}
+  else {gods.push(['none','brak']);Object.keys(DEITY_ALIGN).forEach(function(g){gods.push([g,g])})}
+  var godWrap=wizSelect(WIZ.class_id==='priest'?'Bóstwo (zgodne z wyrównaniem)':'Bóstwo','deity',gods);form.appendChild(godWrap);
+  var hint=wizNode('p','sd-muted','Zapisanie zastąpi na karcie rasę, klasę, cechy, punkty wytrzymałości, złoto i ekwipunek. Czary i talent dopiszesz potem.');hint.classList.add('wide');form.appendChild(hint);
+  body.appendChild(form);
+}
+function renderWizStats(body){
+  var bar=wizNode('div','sd-spell-bar');
+  var roll=wizNode('button','sd-btn',WIZ.stats?'Rzuć cechy od nowa':'Rzuć 3k6 po kolei');roll.type='button';roll.setAttribute('data-action','wiz-roll-stats');bar.appendChild(roll);
+  var hpBtn=wizNode('button','sd-btn',WIZ.hpDie==null?'Rzuć punkty wytrzymałości':'Rzuć HP od nowa');hpBtn.type='button';hpBtn.setAttribute('data-action','wiz-roll-hp');if(!WIZ.stats)hpBtn.disabled=true;bar.appendChild(hpBtn);
+  body.appendChild(bar);
+  body.appendChild(wizNode('p','sd-muted','Przeciągnij cechę na inną, żeby je zamienić. Możesz to robić dowolnie wiele razy. Kliknięcie dwóch cech też je zamienia.'));
+  var grid=wizNode('div','sd-wiz-stats');
+  ABILITIES.forEach(function(ab){
+    var card=wizNode('div','sd-wiz-stat'+(WIZ.pickStat===ab?' pick':''));
+    card.setAttribute('data-wiz-stat',ab);card.setAttribute('data-action','wiz-stat');
+    if(WIZ.stats)card.setAttribute('draggable','true');
+    card.appendChild(wizNode('div',null,ab.toUpperCase()));
+    card.appendChild(wizNode('small',null,ABILITY_PL[ab]));
+    card.appendChild(wizNode('b',null,WIZ.stats?String(WIZ.stats[ab]):'—'));
+    card.appendChild(wizNode('div',null,WIZ.stats?fmt(mod(WIZ.stats[ab])):''));
+    grid.appendChild(card);
+  });
+  body.appendChild(grid);
+  if(WIZ.stats&&WIZ.class_id&&(WIZ.class_id==='wizard'&&mod(WIZ.stats.int)<0||WIZ.class_id==='priest'&&mod(WIZ.stats.wis)<0))body.appendChild(wizNode('p','sd-spell-warn','Modyfikator rzutu czaru jest ujemny. Możesz przestawić wyższą cechę na '+(WIZ.class_id==='wizard'?'INT':'WIS')+'.'));
+  if(WIZ.hpDie!=null)body.appendChild(wizNode('p',null,'Kość życia: '+WIZ.hpText+' + Kondycja '+fmt(mod(WIZ.stats.con))+(WIZ.ancestry==='dwarf'?' +2 karzeł':'')+' → '+wizardHp()+' PW. Zamiana Kondycji przelicza premię, kość zostaje.'));
+}
+function renderShopList(parent){
+  var list=wizNode('div','sd-shop-list');list.setAttribute('data-wiz-shoplist','');
+  var q=(WIZ.shopQ||'').toLowerCase();
+  SHOP.forEach(function(it){
+    if(WIZ.shopFilter!=='all'&&it.group!==WIZ.shopFilter)return;
+    if(q&&(it.name+' '+(it.note||'')).toLowerCase().indexOf(q)<0)return;
+    var row=wizNode('div','sd-shop-row'),info=wizNode('div'),why=shopBlocked(it,false),meta;
+    info.appendChild(wizNode('div',null,it.name));
+    meta=wizNode('div','sd-muted',moneyLabel(it.cost)+' · '+(it.id==='backpack'?'pierwszy bez miejsca':miejsca(it.slots))+(why?' · '+why:''));
+    info.appendChild(meta);
+    if(it.note)info.appendChild(wizNode('div','sd-muted',it.note));
+    row.appendChild(info);
+    var btn=wizNode('button','sd-btn ghost','Dodaj');btn.type='button';btn.setAttribute('data-action','wiz-buy');btn.setAttribute('data-item',it.id);
+    var held=WIZ.cart[it.id],nextQty=held&&!held.mithral?held.qty+1:1;
+    if(it.armor||it.id==='crawling')nextQty=1;
+    if(why||WIZ.goldCp==null||purseFor(it.id)<it.cost*nextQty||((it.armor||it.id==='crawling')&&held))btn.disabled=true;
+    row.appendChild(btn);
+    if(it.metal){var mb=wizNode('button','sd-btn ghost','Mithral');mb.type='button';mb.setAttribute('data-action','wiz-buy');mb.setAttribute('data-item',it.id);mb.setAttribute('data-mithral','1');var whyM=shopBlocked(it,true);if(whyM||WIZ.goldCp==null||purseFor(it.id)<it.cost*4||(held&&held.mithral))mb.disabled=true;if(whyM)meta.textContent+=' / '+whyM;row.appendChild(mb)}
+    list.appendChild(row);
+  });
+  if(!list.children.length)list.appendChild(wizNode('div','sd-spell-empty','Nic nie pasuje do szukania.'));
+  parent.appendChild(list);
+}
+function renderCart(parent){
+  var box=wizNode('div','sd-cart'),used=cartSlots(),max=wizSlotMax(),head=wizNode('div','sd-shop-row'+(used>max?' sd-over':''),'Zostało '+moneyLabel(Math.max(0,goldLeft()))+' · miejsca '+used+'/'+max);
+  box.appendChild(head);
+  var ids=Object.keys(WIZ.cart);
+  if(!ids.length)box.appendChild(wizNode('div','sd-spell-empty','Koszyk jest pusty. Niewydane złoto zostaje przy postaci.'));
+  ids.forEach(function(id){
+    var it=shopById(id),line=WIZ.cart[id],row=wizNode('div','sd-shop-row'),minus,plus;
+    row.appendChild(wizNode('div',null,it.name+(line.mithral?' (mithral)':'')+' ×'+line.qty+' · '+moneyLabel(itemCost(it,line.mithral)*line.qty)));
+    minus=wizNode('button','sd-btn ghost','−');minus.type='button';minus.setAttribute('data-action','wiz-qty');minus.setAttribute('data-item',id);minus.setAttribute('data-dir','-1');
+    plus=wizNode('button','sd-btn ghost','+');plus.type='button';plus.setAttribute('data-action','wiz-qty');plus.setAttribute('data-item',id);plus.setAttribute('data-dir','1');
+    if(it.armor||it.id==='crawling')plus.disabled=true;
+    else if(purseFor(id)<itemCost(it,line.mithral)*(line.qty+1))plus.disabled=true;
+    row.appendChild(minus);row.appendChild(plus);box.appendChild(row);
+  });
+  parent.appendChild(box);
+}
+function renderWizShop(body){
+  var bar=wizNode('div','sd-spell-bar'),roll=wizNode('button','sd-btn',WIZ.goldCp==null?'Rzuć 2k6 × 5 gp':'Rzuć złoto od nowa');
+  roll.type='button';roll.setAttribute('data-action','wiz-roll-gold');if(cartCost()>0)roll.disabled=true;bar.appendChild(roll);body.appendChild(bar);
+  if(WIZ.goldText)body.appendChild(wizNode('p',null,'Złoto startowe: '+WIZ.goldText+'.'));
+  body.appendChild(wizNode('p','sd-muted','Ceny i miejsca są z podstawowej listy podręcznika. 1 gp = 10 sp = 100 cp.'));
+  var tools=wizNode('div','sd-spell-tools'),search=wizNode('input');
+  search.setAttribute('data-wiz-search','');search.placeholder='Szukaj przedmiotu';search.value=WIZ.shopQ||'';tools.appendChild(search);
+  [['all','Wszystko'],['gear','Ekwipunek'],['weapon','Broń'],['armor','Pancerz']].forEach(function(pair){var b=wizNode('button','sd-tier-btn'+(WIZ.shopFilter===pair[0]?' on':''),pair[1]);b.type='button';b.setAttribute('data-action','wiz-shop-filter');b.setAttribute('data-filter',pair[0]);tools.appendChild(b)});
+  body.appendChild(tools);
+  var layout=wizNode('div','sd-shop');
+  if(WIZ.goldCp==null)layout.appendChild(wizNode('div','sd-spell-empty','Najpierw rzuć złoto. Potem dodasz przedmioty do koszyka.'));
+  else renderShopList(layout);
+  renderCart(layout);
+  body.appendChild(layout);
+}
+function renderWiz(){
+  if(!WIZ)return;
+  buildShop();
+  var steps=vtt.root.querySelector('[data-wiz-steps]'),body=vtt.root.querySelector('[data-wiz-body]'),err=vtt.root.querySelector('[data-wiz-error]'),back=vtt.root.querySelector('[data-action="wiz-back"]'),next=vtt.root.querySelector('[data-action="wiz-next"]'),labels=['Rasa i klasa','Cechy','Złoto i zakupy'],doc=steps.ownerDocument;
+  steps.innerHTML='';
+  labels.forEach(function(lab,i){var s=doc.createElement('span');s.className='sd-wiz-step'+(i===WIZ.step?' on':'');s.textContent=(i+1)+'. '+lab;steps.appendChild(s)});
+  body.innerHTML='';
+  if(WIZ.step===0)renderWizIdentity(body);
+  else if(WIZ.step===1)renderWizStats(body);
+  else renderWizShop(body);
+  if(WIZ.error){err.hidden=false;err.textContent=WIZ.error}else err.hidden=true;
+  back.hidden=WIZ.step===0;
+  next.textContent=WIZ.step===2?'Zapisz na karcie':'Dalej';
+}
+function openWizard(){WIZ=freshWiz();vtt.root.querySelector('[data-modal="wizard"]').hidden=false;renderWiz()}
+function closeWizard(){vtt.root.querySelector('[data-modal="wizard"]').hidden=true;WIZ=null}
+function wizNext(){var msg=WIZ.step===0?identityProblems():WIZ.step===1?statProblems():goldProblems();if(msg){WIZ.error=msg;renderWiz();return}WIZ.error='';if(WIZ.step<2){WIZ.step++;renderWiz()}else applyWizard()}
+function applyWizard(){
+  var gear=[],attacks=[],coins,left;
+  batch(function(){
+    clearGenerated();
+    set('character_name',WIZ.name||'');
+    set('ancestry',WIZ.ancestry);set('class_id',WIZ.class_id);set('alignment',WIZ.alignment);set('level',1);set('xp',0);
+    set('deity',WIZ.deity||'none');
+    set('human_lang',WIZ.ancestry==='human'?WIZ.human_lang:'');
+    set('elf_farsight',WIZ.ancestry==='elf'?WIZ.elf_farsight:'');
+    set('fighter_grit',WIZ.class_id==='fighter'?WIZ.fighter_grit:'');
+    set('fighter_mastery_base',WIZ.class_id==='fighter'?WIZ.fighter_mastery_base:'');
+    set('priest_lang',WIZ.class_id==='priest'?WIZ.priest_lang:'');
+    set('wizard_common1',WIZ.class_id==='wizard'?WIZ.wizard_common1:'');
+    set('wizard_common2',WIZ.class_id==='wizard'?WIZ.wizard_common2:'');
+    set('wizard_rare1',WIZ.class_id==='wizard'?WIZ.wizard_rare1:'');
+    set('wizard_rare2',WIZ.class_id==='wizard'?WIZ.wizard_rare2:'');
+    ABILITIES.forEach(function(ab){set(ab+'_score',WIZ.stats[ab])});
+    var hp=wizardHp();set('hp_max',hp);set('hp_current',hp);
+    left=Math.max(0,goldLeft());coins={gp:Math.floor(left/100),sp:Math.floor((left%100)/10),cp:left%10};
+    set('coin_gp',coins.gp);set('coin_sp',coins.sp);set('coin_cp',coins.cp);
+    var armor='none',shield=false,mith=false;
+    Object.keys(WIZ.cart).forEach(function(id){
+      var it=shopById(id),line=WIZ.cart[id],slots=it.slots,i;
+      if(line.mithral&&it.metal)slots=Math.max(0,it.slots-1);
+      if(id==='backpack')slots=0;
+      gear.push(it.name+(line.mithral?' (mithral)':'')+(line.qty>1?' ×'+line.qty:'')+' — '+miejsca(id==='backpack'?Math.max(0,line.qty-((WIZ.cart.crawling)?0:1)):slots*line.qty)+' ('+moneyLabel(itemCost(it,line.mithral)*line.qty)+')');
+      if(it.armor==='shield')shield=true;
+      else if(it.armor){armor=it.armor;mith=!!line.mithral}
+      if(it.weapon)for(i=0;i<line.qty;i++)attacks.push(it.weapon);
+    });
+    set('armor_id',armor);set('shield',shield);set('mithral',mith);
+    set('gear',gear.join('\n'));set('gear_slots_used',cartSlots());
+    set('free_gear',WIZ.class_id==='priest'?'holy symbol':WIZ.class_id==='thief'?'thieves’ tools':'');
+    var ai;
+    for(ai=0;ai<4;ai++){if(attacks[ai]){set('atk'+(ai+1)+'_weapon',attacks[ai]);set('atk'+(ai+1)+'_mode',WEAPONS[attacks[ai]].type==='R'?'ranged':'melee')}}
+    appendLog('KREATOR: '+(WIZ.name?WIZ.name+', ':'')+ANCESTRIES[WIZ.ancestry].name+' '+CLASSES[WIZ.class_id].name+'.');
+    appendLog('Cechy: '+ABILITIES.map(function(ab){return ab.toUpperCase()+' '+WIZ.stats[ab]}).join(', ')+'.');
+    appendLog('HP: '+WIZ.hpText+' + Kondycja '+fmt(mod(WIZ.stats.con))+(WIZ.ancestry==='dwarf'?' +2':'')+' → '+hp+'.');
+    appendLog('Złoto: '+WIZ.goldText+'. Wydano '+moneyLabel(cartCost())+', zostało '+moneyLabel(left)+'.');
+    appendLog('Czary i talent dopiszesz na karcie. Kapłan i mag wybierają czary przyciskiem „Dodaj czar”.');
+  });
+  closeWizard();
+}
+function onWizDragStart(e){var card=e.target.closest?e.target.closest('[data-wiz-stat]'):null;if(!card||!WIZ||!WIZ.stats||!e.dataTransfer)return;e.dataTransfer.setData('text/plain',card.getAttribute('data-wiz-stat'));e.dataTransfer.effectAllowed='move'}
+function onWizDragOver(e){if(e.target.closest&&e.target.closest('[data-wiz-stat]'))e.preventDefault()}
+function onWizDrop(e){var card=e.target.closest?e.target.closest('[data-wiz-stat]'):null;if(!card||!WIZ||!WIZ.stats)return;e.preventDefault();var from=e.dataTransfer?e.dataTransfer.getData('text/plain'):'';swapStats(from,card.getAttribute('data-wiz-stat'));renderWiz()}
+function onWizInput(e){if(!WIZ||!e.target.getAttribute)return;if(e.target.hasAttribute('data-wiz-field'))WIZ[e.target.getAttribute('data-wiz-field')]=e.target.value;if(e.target.hasAttribute('data-wiz-search')){WIZ.shopQ=e.target.value;var old=vtt.root.querySelector('[data-wiz-shoplist]');if(old){var fresh=wizNode('div');renderShopList(fresh);old.parentNode.replaceChild(fresh.firstChild,old)}}}
+function onWizChange(e){if(!WIZ||!e.target.getAttribute||!e.target.hasAttribute('data-wiz-field'))return;var field=e.target.getAttribute('data-wiz-field');WIZ[field]=e.target.value;if(field==='class_id'||field==='ancestry'){WIZ.hpDie=null;WIZ.hpText='';pruneCart()}if(field==='alignment'&&WIZ.deity&&DEITY_ALIGN[WIZ.deity]&&DEITY_ALIGN[WIZ.deity]!==WIZ.alignment)WIZ.deity='';WIZ.error='';renderWiz()}
+
 function addGear(){var sel=vtt.root.querySelector('#gear-pick');if(!sel||!sel.value)return;var cur=get('gear')||'';set('gear',cur+(cur&&!cur.match(/\n$/)?'\n':'')+sel.value);sel.value=''}
 function onAction(e){
   if(e.target.getAttribute&&e.target.getAttribute('data-modal')==='spellbook'){e.target.hidden=true;return}
@@ -786,6 +1080,17 @@ function onAction(e){
   else if(act==='spell-add')tryAddSpell(false);
   else if(act==='spell-add-anyway')tryAddSpell(true);
   else if(act==='spell-add-cancel'){spellArmed=false;spellMsg='';renderSpellbook()}
+  else if(act==='wizard-open')openWizard();
+  else if(act==='wizard-close')closeWizard();
+  else if(act==='wiz-back'){if(WIZ&&WIZ.step>0){WIZ.step--;WIZ.error='';renderWiz()}}
+  else if(act==='wiz-next')wizNext();
+  else if(act==='wiz-roll-stats'){rollWizStats();renderWiz()}
+  else if(act==='wiz-roll-hp'){if(WIZ&&WIZ.stats){rollWizHp();renderWiz()}}
+  else if(act==='wiz-roll-gold'){rollWizGold();renderWiz()}
+  else if(act==='wiz-stat'){var sid=btn.getAttribute('data-wiz-stat');if(!WIZ||!WIZ.stats)return;if(!WIZ.pickStat||WIZ.pickStat===sid){WIZ.pickStat=WIZ.pickStat===sid?'':sid;renderWiz()}else{swapStats(WIZ.pickStat,sid);renderWiz()}}
+  else if(act==='wiz-buy'){var iid=btn.getAttribute('data-item'),mith=btn.getAttribute('data-mithral')==='1',it=shopById(iid),line=WIZ.cart[iid],qty=1;if(line&&line.mithral===mith&&!(it.armor||iid==='crawling'))qty=line.qty+1;if(!setCartLine(iid,qty,mith))WIZ.error='Nie da się tego kupić za pozostałe złoto albo klasa tego nie używa.';else WIZ.error='';renderWiz()}
+  else if(act==='wiz-qty'){var qid=btn.getAttribute('data-item'),qline=WIZ.cart[qid];if(qline){if(!setCartLine(qid,qline.qty+num(btn.getAttribute('data-dir')),qline.mithral))WIZ.error='Za mało złota.';else WIZ.error='';renderWiz()}}
+  else if(act==='wiz-shop-filter'){WIZ.shopFilter=btn.getAttribute('data-filter');renderWiz()}
 }
 
 rebuildDynamic();restoreDynamic();rebuildDynamic();
@@ -802,7 +1107,9 @@ vtt.onMount(function(){updateDerived()});
 var spellSearchEl=vtt.root.querySelector('[data-spell-search]');
 function onSpellSearch(){renderSpellbook()}
 if(spellSearchEl)spellSearchEl.addEventListener('input',onSpellSearch);
-vtt.onDestroy(function(){vtt.root.removeEventListener('click',onAction);if(spellSearchEl)spellSearchEl.removeEventListener('input',onSpellSearch)});
+var wizModal=vtt.root.querySelector('[data-modal="wizard"]');
+if(wizModal){wizModal.addEventListener('dragstart',onWizDragStart);wizModal.addEventListener('dragover',onWizDragOver);wizModal.addEventListener('drop',onWizDrop);wizModal.addEventListener('input',onWizInput);wizModal.addEventListener('change',onWizChange)}
+vtt.onDestroy(function(){vtt.root.removeEventListener('click',onAction);if(spellSearchEl)spellSearchEl.removeEventListener('input',onSpellSearch);if(wizModal){wizModal.removeEventListener('dragstart',onWizDragStart);wizModal.removeEventListener('dragover',onWizDragOver);wizModal.removeEventListener('drop',onWizDrop);wizModal.removeEventListener('input',onWizInput);wizModal.removeEventListener('change',onWizChange)}});
 })();
 </script>
 </body>

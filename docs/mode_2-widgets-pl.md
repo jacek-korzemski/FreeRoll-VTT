@@ -54,7 +54,7 @@ English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
 2. Otwórz **Files** (MG), utwórz folder `widgets` i wgraj tam `hello.html` (`files/widgets/hello.html`).
 3. Kliknij **+ Widget** i wybierz „Hello”. Otwórz oczko, żeby pokazać go graczom, i kłódkę, żeby mogli klikać.
 
-Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`. `dice3d.html` („Kości 3D”) to rzuty 3D, patrz niżej. `pdf.html` i `pdf-legacy.html` to tylko manifest z polem `host`: stół rysuje je sam, nie w ramce.
+Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `card.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `torch.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`. Ramka widgetu Karta (`card.html`) jest w `widgets/card/`: białe tło wycięte, górne pole przyjmuje grafikę (`VTT.assets.pick` albo upuszczenie `map-asset`), dolny pergamin to tekst ze scrollem. `torch.html` („Pochodnia”) to pasek odliczania: MG ustawia czas i klika start, a ogień z `widgets/torch/` schodzi za ramką, bez cyfr. `dice3d.html` („Kości 3D”) to rzuty 3D, patrz niżej. `pdf.html` i `pdf-legacy.html` to tylko manifest z polem `host`: stół rysuje je sam, nie w ramce.
 
 `assets.html` („Assety”) i `map.html` („Mapa”) składają scenę taktyczną. Narzędzie (zaznaczanie, stawianie, gumki, edycja elementów, ping) to kursor tego klienta: `VTT.tool`. Żyje tylko w pamięci przeglądarki, nie w `state.json`, i znika po odświeżeniu. Escape, prawy przycisk i zamknięcie widgetu, który narzędzie ustawił, też je odkładają. Ten sam kursor działa na każdej otwartej mapie; tokeny i elementy zostają osobne dla każdej mapy.
 
@@ -114,8 +114,8 @@ Opcjonalny blok JSON na stronie. Serwer czyta go, gdy ktoś dodaje widget:
 Menu **+ Widget** układa typy według `category`, a wewnątrz grupy alfabetycznie. Szukajka łapie też nazwę grupy. Wbudowane:
 
 - `dice`: `dice`, `dice3d`, `fate-die`, `l5r`
-- `handouts`: `text`, `image`, `handout` (przeglądarka pomocy: obrazek albo list), `pdf`, `pdf-legacy`
-- `session` (Przebieg): `clocks` (zegar, licznik i minutnik), `initiative`, `party`, `pool` (pula tokenów losu)
+- `handouts`: `text`, `image`, `card` (Karta: grafika na górze, tekst na dole), `handout` (przeglądarka pomocy: obrazek albo list), `pdf`, `pdf-legacy`
+- `session` (Przebieg): `clocks` (zegar, licznik i minutnik), `torch` (pochodnia, pasek odliczania), `initiative`, `party`, `pool` (pula tokenów losu)
 - `comms`: `chat`, `safety`
 - `scene`: `map`, `whiteboard`, `assets`
 - `sheets`: `sheet`

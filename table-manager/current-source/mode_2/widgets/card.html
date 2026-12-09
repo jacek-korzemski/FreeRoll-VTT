@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Karta</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Karta", "category": "handouts", "size": [4, 6], "exports": ["src", "bodyHtml"], "accepts": ["map-asset"] }
+</script>
+<style>
+  html, body { height: 100%; background: transparent; }
+  body {
+    padding: 0;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    container-type: size;
+  }
+  #card {
+    position: relative;
+    aspect-ratio: 442 / 646;
+    width: min(100cqw, calc(100cqh * 442 / 646));
+    max-width: 100%;
+    max-height: 100%;
+    container-type: size;
+    user-select: none;
+  }
+  .plate {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    -webkit-user-drag: none;
+  }
+  #back { z-index: 0; }
+  #frame { z-index: 3; }
+  #win {
+    position: absolute;
+    z-index: 1;
+    left: 11.8%;
+    top: 7.2%;
+    width: 77.2%;
+    height: 46.8%;
+    overflow: hidden;
+  }
+  body.can-edit #win { cursor: pointer; }
+  #photo { width: 100%; height: 100%; object-fit: cover; object-position: center; display: block; -webkit-user-drag: none; }
+  #ed {
+    position: absolute;
+    z-index: 2;
+    left: 12%;
+    top: 65.6%;
+    width: 76.7%;
+    height: 24.8%;
+    box-sizing: border-box;
+    padding: 0.35em 0.2em 0.3em 0.55em;
+    overflow-x: hidden;
+    overflow-y: auto;
+    outline: none;
+    user-select: text;
+    color: #3a2614;
+    caret-color: #5c3a1e;
+    font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    font-size: clamp(13px, 3.5cqh, 22px);
+    line-height: 1.45;
+    overflow-wrap: break-word;
+    scrollbar-width: auto;
+    scrollbar-color: #6a3c14 #c9a36e;
+  }
+  #ed::-webkit-scrollbar { width: 14px; }
+  #ed::-webkit-scrollbar-track {
+    margin: 3px 0;
+    background: linear-gradient(90deg, #a67c4a, #e8d2ae 42%, #c49a62 50%, #e8d2ae 58%, #a67c4a);
+    border-radius: 999px;
+    box-shadow: inset 0 0 3px rgba(48, 26, 8, 0.55);
+  }
+  #ed::-webkit-scrollbar-thumb {
+    background: linear-gradient(90deg, #3f2410 0%, #8d5520 22%, #f2d7a0 48%, #c48a3c 54%, #5a3010 100%);
+    border-radius: 999px;
+    border: 2px solid #2c180c;
+    box-shadow: inset 0 0 0 1px rgba(255, 228, 180, 0.45), 0 0 0 1px rgba(90, 48, 16, 0.35);
+  }
+  #ed::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(90deg, #5a3012 0%, #c4843a 22%, #ffe6b4 48%, #d7a45a 54%, #6e3c12 100%);
+  }
+  #ed:empty::before {
+    content: attr(data-placeholder);
+    color: #8a6844;
+    font-style: italic;
+    pointer-events: none;
+  }
+  #ed ::selection { background: rgba(120, 72, 28, 0.28); }
+  #hint, #hot, #clear { position: absolute; z-index: 4; }
+  #hint {
+    left: 14%;
+    top: 10%;
+    width: 72%;
+    height: 42%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    pointer-events: none;
+    color: rgba(236, 220, 188, 0.82);
+    text-shadow: 0 1px 2px #000, 0 0 10px rgba(0, 0, 0, 0.85);
+    font-family: Georgia, "Palatino Linotype", serif;
+    font-size: clamp(12px, 2.5cqh, 17px);
+    line-height: 1.35;
+    padding: 8px;
+  }
+  #hot {
+    left: 11.8%;
+    top: 7.2%;
+    width: 77.2%;
+    height: 46.8%;
+    display: none;
+    pointer-events: none;
+    box-shadow: inset 0 0 0 2px rgba(232, 196, 120, 0.95), inset 0 0 28px rgba(232, 196, 120, 0.38);
+  }
+  #card.is-hot #hot { display: block; }
+  #clear {
+    left: 80%;
+    top: 11%;
+    width: 1.7em;
+    height: 1.7em;
+    padding: 0;
+    border-radius: 50%;
+    font-size: clamp(12px, 2.4cqh, 16px);
+    line-height: 1;
+    color: #f3e2c4;
+    background: rgba(42, 24, 12, 0.82);
+    border: 1px solid rgba(212, 168, 92, 0.85);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+  }
+  #card:hover #clear, #clear:focus {
+    opacity: 1;
+    pointer-events: auto;
+  }
+</style>
+</head>
+<body>
+<div id="card">
+  <img class="plate" id="back" alt="">
+  <div id="win"><img id="photo" alt="" hidden></div>
+  <div id="ed"></div>
+  <img class="plate" id="frame" alt="">
+  <div id="hot"></div>
+  <div id="hint" hidden></div>
+  <button type="button" id="clear" hidden>&times;</button>
+</div>
+<script>
+(function () {
+  var STR = {
+    pl: { hint: 'Kliknij albo upuść grafikę', clear: 'Usuń grafikę', ph: 'Wpisz tekst…' },
+    en: { hint: 'Click or drop an image', clear: 'Remove image', ph: 'Write here…' }
+  };
+  var card = document.getElementById('card');
+  var photo = document.getElementById('photo');
+  var ed = document.getElementById('ed');
+  var hint = document.getElementById('hint');
+  var clearBtn = document.getElementById('clear');
+  var timer = null;
+
+  function tr(key) {
+    var lang = VTT.lang === 'pl' ? 'pl' : 'en';
+    return STR[lang][key];
+  }
+
+  function art(name) {
+    var base = String(VTT.imageBase || '');
+    var at = base.lastIndexOf('l5r/');
+    return (at >= 0 ? base.slice(0, at) : base) + 'card/' + name + '?v=2';
+  }
+
+  function isImage(path) {
+    return typeof path === 'string' && /\.(png|jpe?g|gif|webp)$/i.test(path);
+  }
+
+  function plainHtml() {
+    if (!ed.textContent.replace(/\u00a0/g, ' ').trim() && !ed.querySelector('img')) return '';
+    return ed.innerHTML;
+  }
+
+  function save() {
+    clearTimeout(timer);
+    timer = null;
+    if (!VTT.canEdit) return;
+    VTT.state.set('bodyHtml', plainHtml());
+  }
+
+  function setHtml(html) {
+    var next = html || '';
+    if (ed.innerHTML === next) return;
+    var top = ed.scrollTop;
+    ed.innerHTML = next;
+    ed.scrollTop = top;
+  }
+
+  function paintImage() {
+    var src = VTT.state.get('src', '') || '';
+    if (src) {
+      photo.src = VTT.assets.url(src);
+      photo.hidden = false;
+    } else {
+      photo.removeAttribute('src');
+      photo.hidden = true;
+    }
+    var showHint = !src && !!VTT.canEdit;
+    hint.hidden = !showHint;
+    hint.textContent = showHint ? tr('hint') : '';
+    clearBtn.hidden = !src || !VTT.canEdit;
+    clearBtn.title = tr('clear');
+  }
+
+  function applyPerm() {
+    document.body.classList.toggle('can-edit', !!VTT.canEdit);
+    ed.setAttribute('contenteditable', VTT.canEdit ? 'true' : 'false');
+    ed.dataset.placeholder = VTT.canEdit ? tr('ph') : '';
+    paintImage();
+  }
+
+  function pick() {
+    if (!VTT.canEdit) return;
+    VTT.assets.pick({ types: ['image'] }).then(function (path) {
+      if (path) VTT.state.set('src', path);
+    });
+  }
+
+  VTT.ready(function () {
+    document.getElementById('back').src = art('back.png');
+    document.getElementById('frame').src = art('frame.png');
+    setHtml(VTT.state.get('bodyHtml', ''));
+    applyPerm();
+
+    VTT.state.onChange(function (changes) {
+      if ('src' in changes) paintImage();
+      if ('bodyHtml' in changes && document.activeElement !== ed) setHtml(changes.bodyHtml || '');
+    });
+    VTT.onPermission(applyPerm);
+
+    document.getElementById('win').addEventListener('click', pick);
+    clearBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (VTT.canEdit) VTT.state.set('src', '');
+    });
+    photo.addEventListener('error', function () { photo.hidden = true; });
+
+    ed.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(save, 600);
+    });
+    ed.addEventListener('blur', function () { if (timer) save(); });
+    ed.addEventListener('paste', function (e) {
+      e.preventDefault();
+      var text = (e.clipboardData || window.clipboardData).getData('text/plain');
+      document.execCommand('insertText', false, text);
+    });
+
+    VTT.drop.on('map-asset', function (payload) {
+      card.classList.remove('is-hot');
+      if (!VTT.canEdit || !payload || !isImage(payload.src)) return false;
+      VTT.state.set('src', payload.src);
+    });
+    VTT.drop.hover('map-asset', function (payload, info) {
+      var hot = !!(info && info.active && payload && isImage(payload.src) && VTT.canEdit);
+      card.classList.toggle('is-hot', hot);
+    });
+  });
+})();
+</script>
+</body>
+</html>

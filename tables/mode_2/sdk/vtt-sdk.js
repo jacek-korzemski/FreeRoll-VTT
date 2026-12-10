@@ -420,8 +420,11 @@
       url: function (path) { return cfg.assetBase + encodeURIComponent(path).replace(/%2F/g, '/'); },
       read: function (path, as) { return request('assets.read', { path: path, as: as || 'text' }); },
       pick: function (opts) { return request('assets.pick', { types: (opts && opts.types) || [] }); },
-      list: function () { return request('assets.list', {}); }
+      list: function () { return request('assets.list', {}); },
+      upload: function (path, data, type) { return request('assets.upload', { path: path, data: data, type: type || 'application/octet-stream' }); },
+      remove: function (path) { return request('assets.remove', { path: path }); }
     },
+    download: function (name, data, type) { return request('download', { name: name, data: data, type: type || 'application/octet-stream' }); },
     read: function (alias, key) { return request('read', { alias: alias, key: key }); },
     watch: function (alias, key, fn) {
       var id = 'k' + (++seq);

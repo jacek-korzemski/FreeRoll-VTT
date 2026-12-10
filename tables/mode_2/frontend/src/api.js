@@ -61,11 +61,12 @@ export async function apiPost(action, body = {}, params = {}, { keepalive = fals
   }))
 }
 
-export async function apiUpload(file, dir) {
+export async function apiUpload(file, dir, filename = '') {
   const url = new URL(API, location.href)
   url.searchParams.set('action', 'asset-upload')
   const form = new FormData()
-  form.append('file', file)
+  if (filename) form.append('file', file, filename)
+  else form.append('file', file)
   form.append('dir', dir || '')
   return handle(await fetch(url, { method: 'POST', credentials: 'include', headers: headers(), body: form }))
 }
@@ -101,6 +102,12 @@ export async function fetchAssetText(path) {
   const res = await fetch(assetUrl(path), { credentials: 'include', headers: headers() })
   if (!res.ok) throw new Error('HTTP ' + res.status)
   return res.text()
+}
+
+export async function fetchAssetBinary(path) {
+  const res = await fetch(assetUrl(path), { credentials: 'include', headers: headers() })
+  if (!res.ok) throw new Error('HTTP ' + res.status)
+  return res.arrayBuffer()
 }
 
 export async function fetchWidgetHtml(id) {

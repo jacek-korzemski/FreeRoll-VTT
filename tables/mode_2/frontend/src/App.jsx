@@ -269,11 +269,10 @@ export default function App() {
     if (window.confirm(t('presetDeleteConfirm'))) run([{ op: 'preset-delete', id }])
   }
 
-  const onGrid = () => {
-    const v = window.prompt(t('gridSize'), `${state.layout.cols}x${state.layout.rows}`)
-    const m = v && v.match(/^\s*(\d+)\s*[xX*,\s]\s*(\d+)\s*$/)
-    if (m) run([{ op: 'layout', cols: Number(m[1]), rows: Number(m[2]) }])
-  }
+  const onGrid = (cols, rows) => mutate([{ op: 'layout', cols, rows }]).catch((e) => {
+    toast(e.message)
+    throw e
+  })
   const onName = () => {
     const v = window.prompt(t('setName'), me.name)
     if (v !== null) setName(v.trim().slice(0, 40))

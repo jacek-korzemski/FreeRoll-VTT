@@ -54,7 +54,7 @@ English version: [mode_2-widgets-en.md](mode_2-widgets-en.md)
 2. Otwórz **Files** (MG), utwórz folder `widgets` i wgraj tam `hello.html` (`files/widgets/hello.html`).
 3. Kliknij **+ Widget** i wybierz „Hello”. Otwórz oczko, żeby pokazać go graczom, i kłódkę, żeby mogli klikać.
 
-Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `card.html`, `cards.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `torch.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`. Ramka widgetu Karta (`card.html`) jest w `widgets/card/`: białe tło wycięte, górne pole przyjmuje grafikę (`VTT.assets.pick` albo upuszczenie `map-asset`), dolny pergamin to tekst ze scrollem. Przycisk „Graczom” zapisuje kopię w widgecie Karty (`cards.html`). `cards.html` („Karty”, singleton, `gm_only`) to talia: MG buduje karty, przełącza je na pasku i puszcza pojedyncze graczom. Gracze widzą karuzelę samych udostępnionych kart. Kopia zostaje w talii, więc zamknięcie widgetu Karta jej nie zabiera. Karty może dołączyć później, dopóki źródłowa Karta jeszcze jest na stole: wtedy zabiera oczekującą kopię. `torch.html` („Pochodnia”) to pasek odliczania: MG ustawia czas i klika start, a ogień z `widgets/torch/` schodzi za ramką, bez cyfr. `dice3d.html` („Kości 3D”) to rzuty 3D, patrz niżej. `pdf.html` i `pdf-legacy.html` to tylko manifest z polem `host`: stół rysuje je sam, nie w ramce.
+Widgety wbudowane leżą w `tables/mode_2/widgets/` i są napisane dokładnie tak samo. To najlepsze przykłady: `text.html`, `image.html`, `card.html`, `cards.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `torch.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `adventure.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` ma zwykłe kości, kości Losu i L5R. `fate-die.html` to same kości Losu, `l5r.html` to same kości L5R. Obrazki ścianek L5R są w `widgets/l5r/`. Ramka widgetu Karta (`card.html`) jest w `widgets/card/`: białe tło wycięte, górne pole przyjmuje grafikę (`VTT.assets.pick` albo upuszczenie `map-asset`), dolny pergamin to tekst ze scrollem. Przycisk „Graczom” zapisuje kopię w widgecie Karty (`cards.html`). `cards.html` („Karty”, singleton, `gm_only`) to talia: MG buduje karty, przełącza je na pasku i puszcza pojedyncze graczom. Gracze widzą karuzelę samych udostępnionych kart. Kopia zostaje w talii, więc zamknięcie widgetu Karta jej nie zabiera. Karty może dołączyć później, dopóki źródłowa Karta jeszcze jest na stole: wtedy zabiera oczekującą kopię. `torch.html` („Pochodnia”) to pasek odliczania: MG ustawia czas i klika start, a ogień z `widgets/torch/` schodzi za ramką, bez cyfr. `adventure.html` („Przygoda”, singleton, `gm_only`) to notes MG z listą wpisów, zakładkami, edytorem WYSIWYG, linkami między wpisami, klikalnymi formułami kości, obrazkami z assetów oraz eksportem/importem ZIP. Dane trzyma w kluczach `gm:adv.*`, więc gracze ich nie dostają nawet wtedy, gdy widget zostanie pokazany. `dice3d.html` („Kości 3D”) to rzuty 3D, patrz niżej. `pdf.html` i `pdf-legacy.html` to tylko manifest z polem `host`: stół rysuje je sam, nie w ramce.
 
 `assets.html` („Assety”) i `map.html` („Mapa”) składają scenę taktyczną. Narzędzie (zaznaczanie, stawianie, gumki, edycja elementów, ping) to kursor tego klienta: `VTT.tool`. Żyje tylko w pamięci przeglądarki, nie w `state.json`, i znika po odświeżeniu. Escape, prawy przycisk i zamknięcie widgetu, który narzędzie ustawił, też je odkładają. Ten sam kursor działa na każdej otwartej mapie; tokeny i elementy zostają osobne dla każdej mapy.
 
@@ -89,7 +89,7 @@ Opcjonalny blok JSON na stronie. Serwer czyta go, gdy ktoś dodaje widget:
 {
   "name": "Karta postaci",
   "category": "sheets",
-  "size": [5, 6],
+  "size": [5, 5],
   "singleton": false,
   "exports": ["name", "fate"],
   "accepts": ["fate-token"],
@@ -102,7 +102,7 @@ Opcjonalny blok JSON na stronie. Serwer czyta go, gdy ktoś dodaje widget:
 |---|---|
 | `name` | Domyślny tytuł (MG może go zmienić). |
 | `category` | Grupa w menu **+ Widget**. Dozwolone: `dice` (Kości), `handouts` (Handouty), `session` (Przebieg), `comms` (Komunikacja), `scene` (Scena), `sheets` (Postacie), `draw` (Losowanie). Puste albo inne trafia do grupy Własne. |
-| `size` | Domyślna szerokość i wysokość w komórkach siatki. Wysokość startowa jest obcinana do 6. Później widget można rozciągnąć, także powyżej 6 (do 24). |
+| `size` | Domyślna szerokość i wysokość w komórkach siatki. Wysokość startowa jest obcinana do 5. Później widget można rozciągnąć, także powyżej 5 (do 24). |
 | `singleton` | `true` = może istnieć tylko jedna instancja (np. okno kości). Serwer odrzuci drugą. |
 | `exports` | Klucze, które inne widgety mogą czytać. `["*"]` eksportuje wszystko. Brak na liście = prywatne. |
 | `accepts` | Rodzaje przeciąganych obiektów, które widget przyjmuje jako cel (`"*"` = każdy). |
@@ -149,7 +149,7 @@ Manifest zapisuje się w momencie dodania widgetu. Żeby go zmienić, usuń widg
 | `VTT.state.commit({ set, unset, expect, push })` | Atomowy zapis z opcjonalnym `expect` (compare-and-set, zwraca obietnicę). |
 | `VTT.state.onChange(fn)` | `fn(zmiany, wszystko)` dla zmian lokalnych i zdalnych. `zmiany` mapuje klucz na nową wartość. |
 
-Zasady: klucze `[A-Za-z0-9_.:*-]`, maks. 64 znaki. Wartość to dowolny JSON. Dane jednego widgetu to maks. ok. 400 KB. Klucze **kończące się na `Html`** trzymają tekst, który serwer sanityzuje (dozwolone tagi `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, style `color`, `background-color`, `font-size`, `text-align`). Często wpisywany tekst zapisuj z opóźnieniem (debounce, patrz `text.html`); polling działa co 2 sekundy.
+Zasady: klucze `[A-Za-z0-9_.:*-]`, maks. 64 znaki. Wartość to dowolny JSON. Dane jednego widgetu to maks. ok. 400 KB. Klucze **kończące się na `Html`** trzymają tekst, który serwer sanityzuje (dozwolone tagi `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, style `color`, `background-color`, `font-size`, `text-align`; sanitizer zachowuje też zweryfikowane znaczniki przygody: `adv-entry-link`, `adv-roll`, `adv-ref` z `data-entry-id`/`data-roll`/`data-src`). Często wpisywany tekst zapisuj z opóźnieniem (debounce, patrz `text.html`); polling działa co 2 sekundy.
 
 Prywatne prefiksy kluczy (wymuszane przez serwer):
 - `gm:<nazwa>` — widoczne i zapisywalne tylko dla MG (nie trafia w odpowiedziach JSON do graczy). Wyjątek: we własnym widgecie gracza ma je gracz-właściciel, bo nikt inny tego widgetu nie widzi (tak samo `inbox:` i wzorzec `priv:*`).
@@ -186,9 +186,12 @@ Stary czat trzymał wiadomości w `messages` i `priv:*:whispers` widgetu. Tego z
 | Wywołanie | Znaczenie |
 |---|---|
 | `VTT.assets.url(ścieżka)` | URL do `<img src>` itp. Ścieżka względem `files/`. `global/map`, `global/tokens` i `global/backgrounds` to wspólna biblioteka (tylko odczyt), gdy stół ma włączone globalne assety. |
-| `VTT.assets.read(ścieżka, 'text' \| 'json')` | Obietnica z zawartością pliku. |
+| `VTT.assets.read(ścieżka, 'text' \| 'json' \| 'binary')` | Obietnica z zawartością pliku; `binary` zwraca `ArrayBuffer`. |
 | `VTT.assets.pick({ types: ['image'] })` | Otwiera przeglądarkę plików, zwraca ścieżkę albo `null`. Gracz tylko wybiera istniejący plik (bez wgrywania). Typy: `image`, `html`, `json`, `pdf`. |
 | `VTT.assets.list()` | Obietnica z listą plików. Odczyt dla każdego, wgrywanie i kasowanie tylko MG. |
+| `VTT.assets.upload(ścieżka, dane, typ?)` | Wgrywa `ArrayBuffer`/typed array jako plik (serwer sprawdza typ jak przy panelu Files). Host przyjmuje to tylko z widgetu stołu, gdy MG jest na własnym widoku: nie z widgetu gracza i nie z zakładki, w której MG ogląda stół gracza. Zwraca zapisaną ścieżkę. |
+| `VTT.assets.remove(ścieżka)` | Kasuje plik w `files/`. To samo ograniczenie wywołującego co przy `upload`. Ścieżki `global/` są odrzucane. |
+| `VTT.download(nazwa, dane, typ?)` | Zapisuje binaria jako pobierany plik po stronie okna stołu. To samo ograniczenie wywołującego co przy `upload`. Limit mostka: 64 MB. |
 
 ### Kursor (`VTT.tool`)
 
@@ -335,7 +338,7 @@ Dwuklik na tytule zmienia nazwę (MG, a gracz we własnym widgecie).
 
 ## Układ, gotowe układy i półka
 
-Nowy stół ma 12 kolumn i 6 wierszy. Widget przy dodaniu bierze wysokość z `size`, ale nie wyższą niż 6 kratek. Rozciągnięcie w dół nadal dokłada wiersze, do 24.
+Nowy stół ma 12 kolumn i 6 wierszy. Widget przy dodaniu bierze wysokość z `size`, ale nie wyższą niż 5 kratek. Rozciągnięcie w dół nadal dokłada wiersze, do 24.
 
 Nie ma trybu edycji układu: **przeciągasz widget za nagłówek** i **zmieniasz rozmiar prawą krawędzią, dolną krawędzią albo prawym dolnym rogiem**, zawsze. W trakcie przeciągania pojawia się siatka i podgląd docelowego miejsca. Jeśli upuścisz widget na inny, tamten ustępuje (jest spychany w dół) i oba dojeżdżają na miejsce animacją. Na szerokim ekranie komórka ma 112 px i może się zmienić tylko o 15 px, żeby siatka doszła do krawędzi. Na wąskim ekranie komórka zostaje duża (168 px), więc dwie kratki nadal mieszczą czytelny moduł, a plansza scrolluje się w bok. Plansza wyższa niż okno scrolluje się w dół. Widgetu nie da się zwęzić poniżej dwóch kratek.
 
@@ -351,7 +354,7 @@ Nowy widget staje najpierw **w prawo**, także w kolumnach, które już widać n
 
 Panel **Files** (MG) to mała przeglądarka plików dla `files/`. Przyjmowane typy: `.pdf`, `.html`, `.json`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` (maks. 20 MB). Bez SVG i skryptów. Pliki można przeciągnąć na panel, żeby je wgrać.
 
-- Panel **Files** i wgrywanie są tylko dla MG. Gracz może wybrać istniejący plik dla swojego widgetu (przeglądarka w trybie odczytu), a widgety pokazują każdy plik przez `VTT.assets.url`.
+- Panel **Files** i wgrywanie są tylko dla MG. Gracz może wybrać istniejący plik dla swojego widgetu (przeglądarka w trybie odczytu), a widgety pokazują każdy plik przez `VTT.assets.url`. `VTT.assets.upload` i `VTT.assets.remove` działają z widgetu stołu na własnym widoku MG. `remove` nie kasuje wspólnej biblioteki.
 - Widgety do menu **+ Widget** wrzucasz do `files/widgets/*.html`.
 - Szablony kart postaci mogą leżeć gdziekolwiek, np. w `files/templates/`.
 

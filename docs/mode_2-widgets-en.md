@@ -54,7 +54,7 @@ Polish version: [mode_2-widgets-pl.md](mode_2-widgets-pl.md)
 2. Open **Files** (GM), create a folder `widgets` and upload `hello.html` there (`files/widgets/hello.html`).
 3. Click **+ Widget** and pick "Hello". Open the eye to show it to players and the padlock to let them click.
 
-Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `card.html`, `cards.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `torch.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`. The Karta frame (`card.html`) lives in `widgets/card/`: the white backdrop is cut out, the upper field takes a picture (`VTT.assets.pick` or a `map-asset` drop), and the lower parchment is text with a scrollbar. The "To players" button stores a copy in the Karty widget (`cards.html`). `cards.html` ("Karty", singleton, `gm_only`) is the deck: the GM builds cards, moves along the strip and shares individual cards with the players. Players get a carousel of only the shared cards. The copy stays in the deck, so closing the Karta widget does not take it away. Karty can be added later, as long as the source Karta is still on the table: it then picks up the waiting copy. `torch.html` ("Pochodnia") is a countdown bar: the GM sets a duration and presses start, and the fire from `widgets/torch/` burns down behind the frame, with no digits. `dice3d.html` ("Kości 3D") is the 3D roller, see below. `pdf.html` and `pdf-legacy.html` are only a manifest with a `host` field: the table draws them itself, not inside a frame.
+Built-in widgets live in `tables/mode_2/widgets/` and are written exactly this way. They are the best examples: `text.html`, `image.html`, `card.html`, `cards.html`, `dice.html`, `dice3d.html`, `fate-die.html`, `l5r.html`, `sheet.html`, `map.html`, `whiteboard.html`, `assets.html`, `pool.html`, `initiative.html`, `clocks.html`, `torch.html`, `deck.html`, `tables.html`, `handout.html`, `safety.html`, `party.html`, `chat.html`, `adventure.html`, `pdf.html`, `pdf-legacy.html`. `dice.html` rolls standard dice, Fate dice and L5R. `fate-die.html` is Fate dice only, `l5r.html` is L5R only. L5R face images live in `widgets/l5r/`. The Karta frame (`card.html`) lives in `widgets/card/`: the white backdrop is cut out, the upper field takes a picture (`VTT.assets.pick` or a `map-asset` drop), and the lower parchment is text with a scrollbar. The "To players" button stores a copy in the Karty widget (`cards.html`). `cards.html` ("Karty", singleton, `gm_only`) is the deck: the GM builds cards, moves along the strip and shares individual cards with the players. Players get a carousel of only the shared cards. The copy stays in the deck, so closing the Karta widget does not take it away. Karty can be added later, as long as the source Karta is still on the table: it then picks up the waiting copy. `torch.html` ("Pochodnia") is a countdown bar: the GM sets a duration and presses start, and the fire from `widgets/torch/` burns down behind the frame, with no digits. `adventure.html` ("Przygoda", singleton, `gm_only`) is the GM adventure notebook: an entry list, tabs, a WYSIWYG editor, links between entries, clickable dice formulas, asset images, and ZIP export/import. It stores data in `gm:adv.*` keys, so players do not receive it even if the widget is shown. `dice3d.html` ("Kości 3D") is the 3D roller, see below. `pdf.html` and `pdf-legacy.html` are only a manifest with a `host` field: the table draws them itself, not inside a frame.
 
 `assets.html` ("Assety") and `map.html` ("Mapa") are the tactical scene. The tool (select, place, erasers, element edit, ping) is this client's cursor: `VTT.tool`. It lives only in the browser, not in `state.json`, and a reload clears it. Escape, right-click, and closing the widget that set the tool also put it away. The same cursor applies to every open map; tokens and elements stay separate on each map.
 
@@ -89,7 +89,7 @@ An optional JSON block in the page. The server reads it when someone adds the wi
 {
   "name": "Character sheet",
   "category": "sheets",
-  "size": [5, 6],
+  "size": [5, 5],
   "singleton": false,
   "exports": ["name", "fate"],
   "accepts": ["fate-token"],
@@ -102,7 +102,7 @@ An optional JSON block in the page. The server reads it when someone adds the wi
 |---|---|
 | `name` | Default title (the GM can rename it). |
 | `category` | Group in the **+ Widget** menu. Allowed: `dice`, `handouts`, `session` (Trackers), `comms`, `scene`, `sheets`, `draw` (Random). Empty or anything else lands in Custom. |
-| `size` | Default width and height in grid cells. The starting height is capped at 6. A widget can be resized afterwards, including past 6 (up to 24). |
+| `size` | Default width and height in grid cells. The starting height is capped at 5. A widget can be resized afterwards, including past 5 (up to 24). |
 | `singleton` | `true` = only one instance may exist (for example the dice window). The server rejects a second one. |
 | `exports` | Keys other widgets may read from this widget. `["*"]` exports everything. Not listed = private. |
 | `accepts` | Drag kinds this widget accepts as a drop target (`"*"` = any). |
@@ -149,7 +149,7 @@ The manifest is stored when the widget is added. Change it later by removing and
 | `VTT.state.commit({ set, unset, expect, push })` | Atomic commit with optional `expect` (compare-and-set, returns a promise). |
 | `VTT.state.onChange(fn)` | `fn(changes, all)` for local and remote changes. `changes` maps key to new value. |
 
-Rules: keys match `[A-Za-z0-9_.:*-]`, max 64 chars. Values are anything JSON. One widget's data is limited to about 400 KB. Keys that **end with `Html`** hold a string that the server sanitizes (allowed tags `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, styles `color`, `background-color`, `font-size`, `text-align`). Write often-typed text with a debounce (see `text.html`); polling runs every 2 seconds.
+Rules: keys match `[A-Za-z0-9_.:*-]`, max 64 chars. Values are anything JSON. One widget's data is limited to about 400 KB. Keys that **end with `Html`** hold a string that the server sanitizes (allowed tags `p br div span b strong i em u s h1-h3 ul ol li blockquote hr a img font table`, styles `color`, `background-color`, `font-size`, `text-align`; the sanitizer also keeps validated adventure markers: `adv-entry-link`, `adv-roll`, `adv-ref` with `data-entry-id`/`data-roll`/`data-src`). Write often-typed text with a debounce (see `text.html`); polling runs every 2 seconds.
 
 Server-enforced private key prefixes:
 - `gm:<name>` — readable and writable only by the GM (stripped from player JSON responses). Exception: in a player's own widget the owning player has them, because nobody else sees that widget (same for `inbox:` and the `priv:*` pattern).
@@ -186,9 +186,12 @@ The old chat stored messages in the widget's `messages` and `priv:*:whispers`. T
 | Call | Meaning |
 |---|---|
 | `VTT.assets.url(path)` | URL for `<img src>` etc. `path` is relative to `files/`. `global/map`, `global/tokens` and `global/backgrounds` are the shared library (read-only) when the table has global assets on. |
-| `VTT.assets.read(path, 'text' \| 'json')` | Promise with the file content. |
+| `VTT.assets.read(path, 'text' \| 'json' \| 'binary')` | Promise with the file content; `binary` returns an `ArrayBuffer`. |
 | `VTT.assets.pick({ types: ['image'] })` | Opens the file browser, resolves with a path or `null`. A player can only pick an existing file (no upload). Types: `image`, `html`, `json`, `pdf`. |
 | `VTT.assets.list()` | Promise with the list of files. Readable by everyone; upload and delete are GM only. |
+| `VTT.assets.upload(path, data, type?)` | Uploads an `ArrayBuffer`/typed array as a file (the server validates the type like the Files panel). The host accepts it only from a table widget while the GM is on their own view: not from a player-owned widget, and not while the GM is looking at a player's desk. Resolves with the saved path. |
+| `VTT.assets.remove(path)` | Deletes a file under `files/`. Same caller restriction as `upload`. Paths in `global/` are rejected. |
+| `VTT.download(name, data, type?)` | Downloads binary data through the table window. Same caller restriction as `upload`. Bridge limit: 64 MB. |
 
 ### Cursor (`VTT.tool`)
 
@@ -335,7 +338,7 @@ Double-click the title to rename (GM, and the player on their own widget).
 
 ## Layout, ready-made layouts and the shelf
 
-A new table starts at 12 columns by 6 rows. A widget is added at the height from `size`, and never taller than 6 cells. Stretching it downward still grows the grid, up to 24 rows.
+A new table starts at 12 columns by 6 rows. A widget is added at the height from `size`, and never taller than 5 cells. Stretching it downward still grows the grid, up to 24 rows.
 
 There is no layout edit mode: **drag a widget by its header** and **resize it with the right edge, bottom edge or bottom-right corner**, at any time. A grid and a preview of the target place appear while you drag. If you drop a widget on another one, the other widget makes room (it is pushed down) and both animate into place. On a wide screen a cell is 112 px and may change by only 15 px so the grid meets the window edge. On a narrow screen the cell stays large (168 px), so two cells still hold a readable module and the board scrolls sideways. A board taller than the window scrolls down. A widget cannot be resized below two cells wide.
 
@@ -351,7 +354,7 @@ A new widget is placed **to the right** first, including columns that are alread
 
 The **Files** panel (GM) is a small file browser for `files/`. Accepted types: `.pdf`, `.html`, `.json`, `.jpg`, `.jpeg`, `.png`, `.gif`, `.webp` (max 20 MB). No SVG, no scripts. Drag files onto the panel to upload.
 
-- The **Files** panel and uploads are GM only. A player can pick an existing file for their own widget (a read-only browser), and widgets show any file through `VTT.assets.url`.
+- The **Files** panel and uploads are GM only. A player can pick an existing file for their own widget (a read-only browser), and widgets show any file through `VTT.assets.url`. `VTT.assets.upload` and `VTT.assets.remove` work from a table widget on the GM's own view. `remove` does not delete the shared library.
 - Widgets you want in the **+ Widget** menu go to `files/widgets/*.html`.
 - Character sheet templates go anywhere, for example `files/templates/`.
 

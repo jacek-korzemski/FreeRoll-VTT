@@ -886,8 +886,8 @@ function vtt2NormalizeManifest($raw, $fallbackName, $builtin = false)
 {
     $size = [4, 3];
     if (isset($raw['size']) && is_array($raw['size']) && count($raw['size']) === 2) {
-        // wysokosc startowa max 6 kratek; pozniejszy resize moze urosnac do 24
-        $size = [max(1, min(24, (int)$raw['size'][0])), max(1, min(6, (int)$raw['size'][1]))];
+        // wysokosc startowa max 5 kratek; pozniejszy resize moze urosnac do 24
+        $size = [max(1, min(24, (int)$raw['size'][0])), max(1, min(5, (int)$raw['size'][1]))];
     }
     $list = function ($v) {
         $out = [];
@@ -970,6 +970,57 @@ function vtt2SanitizeStyle($style)
     return implode(';', $out);
 }
 
+function vtt2SanitizeImagePath($src)
+{
+    $src = str_replace('\\', '/', trim((string)$src));
+    if ($src === '' || strlen($src) > 240 || preg_match('#[\x00-\x1f<>"\']#', $src)) {
+        return null;
+    }
+    if (preg_match('#(?:^|/)api\.php\?#i', $src)) {
+        $query = (string)parse_url($src, PHP_URL_QUERY);
+        $args = [];
+        parse_str($query, $args);
+        if (($args['action'] ?? '') !== 'asset-file' || !isset($args['path'])) {
+            return null;
+        }
+        $src = (string)$args['path'];
+    }
+    if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $src) || strpos($src, '//') !== false || strpos($src, '?') !== false || strpos($src, '#') !== false) {
+        return null;
+    }
+    $backendAt = strpos($src, 'backend/assets/');
+    if ($backendAt !== false) {
+        $src = substr($src, $backendAt + strlen('backend/assets/'));
+    } elseif (strpos($src, '/vtt/global/') === 0) {
+        $src = 'global/' . substr($src, strlen('/vtt/global/'));
+    }
+    $src = trim($src, '/');
+    try {
+        $src = vtt2SafeRel($src);
+    } catch (Exception $e) {
+        return null;
+    }
+    if (strpos($src, 'global/') === 0 && !preg_match('#^global/(map|tokens|backgrounds)/#', $src)) {
+        return null;
+    }
+    if (!preg_match('#\.(png|jpe?g|gif|webp)$#i', $src)) {
+        return null;
+    }
+    return $src;
+}
+
+function vtt2SanitizeDiceExpr($expr)
+{
+    $expr = trim((string)$expr);
+    if ($expr === '' || strlen($expr) > 120) {
+        return null;
+    }
+    if (!preg_match('/^(?:\d*d\d+)(?:\s*[+-]\s*(?:\d*d\d+|\d+))*$/i', $expr)) {
+        return null;
+    }
+    return preg_replace('/\s+/', '', $expr);
+}
+
 function vtt2SanitizeNode(DOMNode $node)
 {
     static $allowed = [
@@ -1003,6 +1054,24 @@ function vtt2SanitizeNode(DOMNode $node)
             $node->removeChild($child);
             continue;
         }
+
+        $entryId = null;
+        $rollExpr = null;
+        $imagePath = null;
+        if ($tag === 'a' && $child->hasAttribute('data-entry-id')) {
+            $candidate = (string)$child->getAttribute('data-entry-id');
+            if ($candidate !== '0' && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/', $candidate)) {
+                $entryId = $candidate;
+            }
+        } elseif ($tag === 'span' && $child->hasAttribute('data-roll')) {
+            $rollExpr = vtt2SanitizeDiceExpr((string)$child->getAttribute('data-roll'));
+        } elseif ($tag === 'img') {
+            $imagePath = vtt2SanitizeImagePath((string)$child->getAttribute('data-src'));
+            if ($imagePath === null) {
+                $imagePath = vtt2SanitizeImagePath((string)$child->getAttribute('src'));
+            }
+        }
+
         $attrs = [];
         foreach ($child->attributes as $attr) {
             $attrs[] = $attr->nodeName;
@@ -1017,10 +1086,24 @@ function vtt2SanitizeNode(DOMNode $node)
                     $child->setAttribute('style', $clean);
                     $keep = true;
                 }
+            } elseif ($lname === 'class' && in_array($value, ['adv-entry-link', 'adv-roll', 'adv-ref', 'swysiwyg-table'], true)) {
+                $keep = true;
             } elseif ($tag === 'a' && $lname === 'href' && preg_match('#^(https?:|mailto:|\#)#i', $value)) {
                 $keep = true;
-            } elseif ($tag === 'img' && $lname === 'src' && preg_match('#^(https?://|api\.php\?action=asset-file|data:image/(png|jpeg|gif|webp);base64,)#i', $value)) {
+            } elseif ($tag === 'a' && $lname === 'data-entry-id' && $entryId !== null && $value === $entryId) {
                 $keep = true;
+            } elseif ($tag === 'span' && $lname === 'data-roll' && $rollExpr !== null) {
+                $keep = true;
+            } elseif ($tag === 'img' && $lname === 'data-src' && $imagePath !== null && vtt2SanitizeImagePath($value) !== null) {
+                $keep = true;
+            } elseif ($tag === 'img' && $lname === 'data-asset-type' && in_array(strtolower($value), ['map', 'token', 'background'], true)) {
+                $keep = true;
+            } elseif ($lname === 'contenteditable' && strtolower($value) === 'false' && in_array($tag, ['a', 'span', 'img'], true)) {
+                $keep = true;
+            } elseif ($tag === 'img' && $lname === 'src') {
+                if (preg_match('#^(https?://|api\.php\?action=asset-file|data:image/(png|jpeg|gif|webp);base64,)#i', $value) || vtt2SanitizeImagePath($value) !== null) {
+                    $keep = true;
+                }
             } elseif ($tag === 'img' && in_array($lname, ['alt', 'width', 'height'], true)) {
                 $keep = true;
             } elseif ($tag === 'font' && in_array($lname, ['color', 'size'], true)) {
@@ -1032,9 +1115,53 @@ function vtt2SanitizeNode(DOMNode $node)
                 $child->removeAttribute($name);
             }
         }
+
         if ($tag === 'a') {
-            $child->setAttribute('rel', 'noopener noreferrer');
-            $child->setAttribute('target', '_blank');
+            if ($entryId !== null) {
+                $child->setAttribute('data-entry-id', $entryId);
+                $child->setAttribute('class', 'adv-entry-link');
+                $child->setAttribute('href', '#');
+                $child->setAttribute('contenteditable', 'false');
+                $child->removeAttribute('rel');
+                $child->removeAttribute('target');
+            } else {
+                if ($child->getAttribute('class') === 'adv-entry-link') {
+                    $child->removeAttribute('class');
+                }
+                $child->setAttribute('rel', 'noopener noreferrer');
+                $child->setAttribute('target', '_blank');
+            }
+        }
+
+        if ($tag === 'span') {
+            if ($rollExpr !== null) {
+                while ($child->firstChild) {
+                    $child->removeChild($child->firstChild);
+                }
+                $child->appendChild($child->ownerDocument->createTextNode($rollExpr));
+                $child->setAttribute('class', 'adv-roll');
+                $child->setAttribute('data-roll', $rollExpr);
+                $child->setAttribute('contenteditable', 'false');
+                $child->removeAttribute('style');
+            } elseif ($child->getAttribute('class') === 'adv-roll') {
+                $child->removeAttribute('class');
+            }
+        }
+
+        if ($tag === 'img' && $imagePath !== null) {
+            $type = strtolower((string)$child->getAttribute('data-asset-type'));
+            if (!in_array($type, ['map', 'token', 'background'], true)) {
+                $type = strpos($imagePath, 'tokens/') !== false ? 'token' : (strpos($imagePath, 'backgrounds/') !== false ? 'background' : 'map');
+            }
+            $child->setAttribute('class', 'adv-ref');
+            $child->setAttribute('src', $imagePath);
+            $child->setAttribute('data-src', $imagePath);
+            $child->setAttribute('data-asset-type', $type);
+            $child->setAttribute('contenteditable', 'false');
+            $child->removeAttribute('width');
+            $child->removeAttribute('height');
+        } elseif ($tag === 'img' && $child->getAttribute('class') === 'adv-ref') {
+            $child->removeAttribute('class');
         }
     }
 }
@@ -1365,8 +1492,8 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
                     ? vtt2ValidateGrid($op['grid'], $state['layout'])
                     : vtt2FindFreeSpot($state, $manifest['size'][0], $manifest['size'][1], $maxCols);
             }
-            if ($grid['h'] > 6) {
-                $grid['h'] = 6;
+            if ($grid['h'] > 5) {
+                $grid['h'] = 5;
             }
             $title = isset($op['title']) && is_string($op['title']) && trim($op['title']) !== ''
                 ? mb_substr(trim($op['title']), 0, 60) : $manifest['name'];

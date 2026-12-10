@@ -233,6 +233,159 @@ function StatusDot({ status, flash }) {
   )
 }
 
+function GridNumber({ label, resetValue, increaseLabel, decreaseLabel, value, min, max, onEdit, onDraft, onCommit, onStep }) {
+  return (
+    <span className="grid-number">
+      <input
+        type="number"
+        min={min}
+        max={max}
+        value={value}
+        aria-label={label}
+        onFocus={() => onEdit(true)}
+        onChange={(event) => onDraft(event.target.value)}
+        onBlur={(event) => {
+          onEdit(false)
+          onCommit(event.target.value)
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+          if (event.key === 'Escape') {
+            event.currentTarget.value = String(resetValue)
+            event.currentTarget.blur()
+          }
+        }}
+      />
+      <span className="grid-steppers">
+        <button type="button" tabIndex="-1" aria-label={increaseLabel} onMouseDown={(event) => event.preventDefault()} onClick={() => onStep(1)}>▲</button>
+        <button type="button" tabIndex="-1" aria-label={decreaseLabel} onMouseDown={(event) => event.preventDefault()} onClick={() => onStep(-1)}>▼</button>
+      </span>
+    </span>
+  )
+}
+
+function GridSizeControl({ cols, rows, onCommit }) {
+  const [draft, setDraft] = useState({ cols: String(cols), rows: String(rows) })
+  const draftRef = useRef(draft)
+  const propsRef = useRef({ cols, rows })
+  const sentRef = useRef({ cols, rows })
+  const followProps = useRef(false)
+  const editingKey = useRef('')
+  propsRef.current = { cols, rows }
+
+  useEffect(() => {
+    if (followProps.current) {
+      followProps.current = false
+      sentRef.current = { cols, rows }
+      const next = { cols: String(cols), rows: String(rows) }
+      draftRef.current = next
+      setDraft(next)
+      return
+    }
+    const key = editingKey.current
+    if (key === 'cols' || key === 'rows') {
+      const other = key === 'cols' ? 'rows' : 'cols'
+      const serverOther = other === 'cols' ? cols : rows
+      const sent = sentRef.current
+      if (draftRef.current[other] === String(sent[other]) && sent[other] !== serverOther) {
+        const next = { ...draftRef.current, [other]: String(serverOther) }
+        draftRef.current = next
+        sent[other] = serverOther
+        setDraft(next)
+      }
+      return
+    }
+    if (sentRef.current.cols === cols && sentRef.current.rows === rows) {
+      const next = { cols: String(cols), rows: String(rows) }
+      if (draftRef.current.cols !== next.cols || draftRef.current.rows !== next.rows) {
+        draftRef.current = next
+        setDraft(next)
+      }
+    }
+  }, [cols, rows])
+
+  const limits = { cols: [4, 24], rows: [2, 24] }
+  const clamp = (key, value) => Math.max(limits[key][0], Math.min(limits[key][1], value))
+  const parseDraft = (key, raw) => {
+    const value = String(raw).trim()
+    if (!value) return NaN
+    const number = Number(value)
+    return Number.isFinite(number) ? clamp(key, Math.round(number)) : NaN
+  }
+  const rememberDraft = (next) => {
+    draftRef.current = next
+    setDraft(next)
+  }
+  const fieldValue = (key) => {
+    const parsed = parseDraft(key, draftRef.current[key])
+    return Number.isFinite(parsed) ? parsed : sentRef.current[key]
+  }
+  const publish = (next) => {
+    rememberDraft({ cols: String(next.cols), rows: String(next.rows) })
+    if (sentRef.current.cols === next.cols && sentRef.current.rows === next.rows) return
+    const token = { cols: next.cols, rows: next.rows }
+    sentRef.current = token
+    Promise.resolve().then(() => onCommit(next.cols, next.rows)).catch(() => {
+      if (sentRef.current !== token) return
+      followProps.current = true
+      const back = propsRef.current
+      sentRef.current = { cols: back.cols, rows: back.rows }
+      rememberDraft({ cols: String(back.cols), rows: String(back.rows) })
+    })
+  }
+  const commit = (key, raw) => {
+    const parsed = parseDraft(key, raw)
+    if (!Number.isFinite(parsed)) {
+      rememberDraft({ ...draftRef.current, [key]: String(sentRef.current[key]) })
+      return
+    }
+    publish({
+      cols: key === 'cols' ? parsed : fieldValue('cols'),
+      rows: key === 'rows' ? parsed : fieldValue('rows'),
+    })
+  }
+  const step = (key, delta) => {
+    const next = { cols: fieldValue('cols'), rows: fieldValue('rows') }
+    next[key] = clamp(key, fieldValue(key) + delta)
+    publish(next)
+  }
+  const draftField = (key, value) => {
+    rememberDraft({ ...draftRef.current, [key]: value })
+  }
+
+  return (
+    <span className="grid-size" title={t('gridSize')}>
+      <GridNumber
+        label={t('gridCols')}
+        resetValue={cols}
+        increaseLabel={`${t('gridCols')} ${t('gridIncrease')}`}
+        decreaseLabel={`${t('gridCols')} ${t('gridDecrease')}`}
+        value={draft.cols}
+        min={4}
+        max={24}
+        onEdit={(active) => { editingKey.current = active ? 'cols' : '' }}
+        onDraft={(value) => draftField('cols', value)}
+        onCommit={(value) => commit('cols', value)}
+        onStep={(delta) => step('cols', delta)}
+      />
+      <span className="grid-x">×</span>
+      <GridNumber
+        label={t('gridRows')}
+        resetValue={rows}
+        increaseLabel={`${t('gridRows')} ${t('gridIncrease')}`}
+        decreaseLabel={`${t('gridRows')} ${t('gridDecrease')}`}
+        value={draft.rows}
+        min={2}
+        max={24}
+        onEdit={(active) => { editingKey.current = active ? 'rows' : '' }}
+        onDraft={(value) => draftField('rows', value)}
+        onCommit={(value) => commit('rows', value)}
+        onStep={(delta) => step('rows', delta)}
+      />
+    </span>
+  )
+}
+
 export default function Toolbar({
   me, account, state, apiStatus, apiFlash, hasLocal, onResetLocal,
   autoLayout, onToggleAuto, showHorizontal, horizontal, onToggleHorizontal,
@@ -282,9 +435,7 @@ export default function Toolbar({
       )}
       <span className="spacer" />
       {me.isGm && (
-        <button type="button" className="ghost" title={t('gridSize')} onClick={onGrid}>
-          {state.layout.cols} x {state.layout.rows}
-        </button>
+        <GridSizeControl cols={state.layout.cols} rows={state.layout.rows} onCommit={onGrid} />
       )}
       {IS_DEV ? (
         <button type="button" className="ghost" title={t('setName')} onClick={onName}>

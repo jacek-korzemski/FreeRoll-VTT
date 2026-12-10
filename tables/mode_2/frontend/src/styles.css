@@ -78,6 +78,86 @@ button.ghost:hover:not(:disabled) {
 }
 
 .spacer { flex: 1; }
+.grid-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 5px;
+  border: 1px solid rgba(var(--color-text-strong-rgb), 0.1);
+  border-radius: 8px;
+  background: rgba(var(--color-bg-deep-rgb), 0.42);
+  color: var(--color-text-muted);
+}
+.grid-number {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.grid-number input {
+  width: 42px;
+  height: 26px;
+  padding: 2px 18px 2px 4px;
+  border: 1px solid rgba(var(--color-text-strong-rgb), 0.14);
+  border-radius: 6px;
+  outline: none;
+  background: rgba(var(--color-panel-elevated-rgb), 0.72);
+  color: var(--color-text-strong);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.grid-number input::-webkit-outer-spin-button,
+.grid-number input::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.grid-number input:focus {
+  border-color: rgba(var(--color-accent-rgb), 0.66);
+  box-shadow: 0 0 0 2px rgba(var(--color-accent-rgb), 0.14);
+  background: rgba(var(--color-panel-elevated-rgb), 0.96);
+}
+.grid-steppers {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  bottom: 2px;
+  width: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.grid-steppers button {
+  flex: 1;
+  min-height: 0;
+  width: 15px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  box-shadow: none;
+  color: var(--color-text-muted);
+  font-size: 7px;
+  line-height: 1;
+}
+.grid-steppers button:hover:not(:disabled) {
+  border: 0;
+  background: rgba(var(--color-accent-rgb), 0.2);
+  box-shadow: none;
+  color: var(--color-text-strong);
+}
+.grid-x {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1;
+}
 .who {
   color: var(--color-text-muted);
   font-size: 13px;

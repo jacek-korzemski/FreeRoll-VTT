@@ -1,4 +1,4 @@
-import { assetBase, apiGet, fetchAssetText, LANG } from './api.js'
+import { assetBase, apiGet, apiPost, apiUpload, fetchAssetBinary, fetchAssetText, LANG } from './api.js'
 
 const MARK = 'vtt2'
 
@@ -62,6 +62,37 @@ function sanitizeTool(raw, owner) {
     tool.asset = { src, name }
   }
   return tool
+}
+
+function binaryPayload(raw) {
+  if (raw instanceof ArrayBuffer) return raw
+  if (ArrayBuffer.isView(raw)) {
+    return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)
+  }
+  return null
+}
+
+function splitAssetPath(raw) {
+  const path = String(raw || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '')
+  const parts = path.split('/').filter(Boolean)
+  const name = parts.pop() || ''
+  if (!name || name.length > 120 || parts.length > 12) throw new Error('Nieprawidłowa ścieżka pliku')
+  if (parts.some((part) => part === '.' || part === '..' || part.startsWith('.')) || name.startsWith('.')) {
+    throw new Error('Nieprawidłowa ścieżka pliku')
+  }
+  return { dir: parts.join('/'), name }
+}
+
+function cleanDownloadName(raw) {
+  const name = String(raw || 'download.bin').replace(/[\\/]+/g, '_').replace(/[\u0000-\u001f]/g, '').trim()
+  return (name || 'download.bin').slice(0, 120)
+}
+
+/** Zapis, kasowanie i pobranie pliku idą sesją MG. Widget gracza (także oglądany przez MG) tego nie dostaje. */
+function canTransferFiles(widget, me) {
+  if (!widget || !me || me.spectator) return false
+  if (!(me.isGm || me.realGm)) return false
+  return !widget.owner
 }
 
 /**
@@ -450,8 +481,12 @@ export class Hub {
           break
         case 'assets.read':
           try {
-            const text = await fetchAssetText(String(m.path))
-            this.reply(id, m.id, m.as === 'json' ? JSON.parse(text) : text)
+            if (m.as === 'binary') {
+              this.reply(id, m.id, await fetchAssetBinary(String(m.path)))
+            } else {
+              const text = await fetchAssetText(String(m.path))
+              this.reply(id, m.id, m.as === 'json' ? JSON.parse(text) : text)
+            }
           } catch (err) {
             this.reply(id, m.id, null, err.message)
           }
@@ -463,6 +498,56 @@ export class Hub {
           try {
             const res = await apiGet('assets-list')
             this.reply(id, m.id, res.entries)
+          } catch (err) {
+            this.reply(id, m.id, null, err.message)
+          }
+          break
+        case 'assets.upload':
+          try {
+            if (!canTransferFiles(w, me)) throw new Error('Tylko MG')
+            const bytes = binaryPayload(m.data)
+            if (!bytes || bytes.byteLength < 1) throw new Error('Brak danych pliku')
+            if (bytes.byteLength > 20 * 1024 * 1024) throw new Error('Plik jest za duży (max 20 MB)')
+            const target = splitAssetPath(m.path)
+            const type = typeof m.type === 'string' && m.type.length < 120 ? m.type : 'application/octet-stream'
+            const res = await apiUpload(new Blob([bytes], { type }), target.dir, target.name)
+            this.reply(id, m.id, res.path)
+          } catch (err) {
+            this.reply(id, m.id, null, err.message)
+          }
+          break
+        case 'assets.remove':
+          try {
+            if (!canTransferFiles(w, me)) throw new Error('Tylko MG')
+            const target = splitAssetPath(m.path)
+            const path = target.dir ? target.dir + '/' + target.name : target.name
+            if (path === 'global' || path.startsWith('global/')) throw new Error('Biblioteka globalna jest tylko do odczytu')
+            await apiPost('asset-delete', { path })
+            this.reply(id, m.id, true)
+          } catch (err) {
+            this.reply(id, m.id, null, err.message)
+          }
+          break
+        case 'download':
+          try {
+            if (!canTransferFiles(w, me)) throw new Error('Tylko MG')
+            const bytes = binaryPayload(m.data)
+            if (!bytes || bytes.byteLength < 1) throw new Error('Brak danych pliku')
+            if (bytes.byteLength > 64 * 1024 * 1024) throw new Error('Plik jest za duży')
+            const frame = this.frames.get(id)
+            const now = Date.now()
+            if (frame && frame.nextDownloadAt && now < frame.nextDownloadAt) throw new Error('Poczekaj chwilę przed kolejnym pobraniem')
+            if (frame) frame.nextDownloadAt = now + 500
+            const type = typeof m.type === 'string' && m.type.length < 120 ? m.type : 'application/octet-stream'
+            const url = URL.createObjectURL(new Blob([bytes], { type }))
+            const link = document.createElement('a')
+            link.href = url
+            link.download = cleanDownloadName(m.name)
+            document.body.appendChild(link)
+            link.click()
+            link.remove()
+            setTimeout(() => URL.revokeObjectURL(url), 5000)
+            this.reply(id, m.id, true)
           } catch (err) {
             this.reply(id, m.id, null, err.message)
           }

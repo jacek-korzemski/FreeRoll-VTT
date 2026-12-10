@@ -300,6 +300,8 @@
         else if (b.hasAttribute('data-sec')) setDuration(Number(b.getAttribute('data-sec')));
       });
       syncControls();
+    } else {
+      gm.remove();
     }
     paint();
     kick();

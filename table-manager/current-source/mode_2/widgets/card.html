@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Karta</title>
 <script type="application/json" id="vtt-manifest">
-{ "name": "Karta", "category": "handouts", "size": [4, 6], "exports": ["src", "bodyHtml"], "accepts": ["map-asset"] }
+{ "name": "Karta", "category": "handouts", "size": [4, 6], "exports": ["src", "bodyHtml", "shareSeq"], "accepts": ["map-asset"] }
 </script>
 <style>
   html, body { height: 100%; background: transparent; }
@@ -138,6 +138,30 @@
     opacity: 1;
     pointer-events: auto;
   }
+  #share {
+    position: absolute;
+    z-index: 5;
+    left: 50%;
+    top: 9.5%;
+    transform: translateX(-50%);
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: clamp(11px, 2.1cqh, 14px);
+    letter-spacing: .02em;
+    color: #f3e2c4;
+    background: rgba(42, 24, 12, 0.88);
+    border: 1px solid rgba(212, 168, 92, 0.85);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+    opacity: 0;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  body.is-gm #card:hover #share,
+  body.is-gm #share:focus,
+  body.is-gm #share.is-on {
+    opacity: 1;
+    pointer-events: auto;
+  }
 </style>
 </head>
 <body>
@@ -149,19 +173,22 @@
   <div id="hot"></div>
   <div id="hint" hidden></div>
   <button type="button" id="clear" hidden>&times;</button>
+  <button type="button" id="share" hidden>Graczom</button>
 </div>
 <script>
 (function () {
   var STR = {
-    pl: { hint: 'Kliknij albo upuść grafikę', clear: 'Usuń grafikę', ph: 'Wpisz tekst…' },
-    en: { hint: 'Click or drop an image', clear: 'Remove image', ph: 'Write here…' }
+    pl: { hint: 'Kliknij albo upuść grafikę', clear: 'Usuń grafikę', ph: 'Wpisz tekst…', share: 'Graczom', shared: 'W talii', shareTitle: 'Udostępnij kopię w widgecie Karty. Zostanie u graczy, nawet gdy tę kartę zamkniesz.' },
+    en: { hint: 'Click or drop an image', clear: 'Remove image', ph: 'Write here…', share: 'To players', shared: 'In the deck', shareTitle: 'Copy this card into the Karty widget. Players keep it after this card is closed.' }
   };
   var card = document.getElementById('card');
   var photo = document.getElementById('photo');
   var ed = document.getElementById('ed');
   var hint = document.getElementById('hint');
   var clearBtn = document.getElementById('clear');
+  var shareBtn = document.getElementById('share');
   var timer = null;
+  var shareTimer = null;
 
   function tr(key) {
     var lang = VTT.lang === 'pl' ? 'pl' : 'en';
@@ -214,11 +241,35 @@
     clearBtn.title = tr('clear');
   }
 
+  function isHost() {
+    return VTT.me.role === 'gm' && !VTT.widget.own;
+  }
+
   function applyPerm() {
     document.body.classList.toggle('can-edit', !!VTT.canEdit);
+    document.body.classList.toggle('is-gm', isHost());
     ed.setAttribute('contenteditable', VTT.canEdit ? 'true' : 'false');
     ed.dataset.placeholder = VTT.canEdit ? tr('ph') : '';
+    shareBtn.hidden = !isHost();
+    shareBtn.textContent = tr('share');
+    shareBtn.title = tr('shareTitle');
     paintImage();
+  }
+
+  function shareNow() {
+    if (!isHost()) return;
+    clearTimeout(timer);
+    timer = null;
+    var patch = { shareSeq: Date.now() };
+    patch.bodyHtml = plainHtml();
+    VTT.state.set(patch);
+    shareBtn.textContent = tr('shared');
+    shareBtn.classList.add('is-on');
+    clearTimeout(shareTimer);
+    shareTimer = setTimeout(function () {
+      shareBtn.textContent = tr('share');
+      shareBtn.classList.remove('is-on');
+    }, 1600);
   }
 
   function pick() {
@@ -245,6 +296,11 @@
       e.preventDefault();
       e.stopPropagation();
       if (VTT.canEdit) VTT.state.set('src', '');
+    });
+    shareBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      shareNow();
     });
     photo.addEventListener('error', function () { photo.hidden = true; });
 

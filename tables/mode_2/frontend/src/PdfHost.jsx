@@ -15,12 +15,25 @@ function fileName(path) {
   return parts[parts.length - 1] || path
 }
 
+function sideStorageKey(widgetId) {
+  return 'vtt2pdfSide:' + widgetId
+}
+
+function readSideOpen(widgetId) {
+  try {
+    return localStorage.getItem(sideStorageKey(widgetId)) !== '0'
+  } catch (err) {
+    return true
+  }
+}
+
 export default function PdfHost({ widget, me, mutate, pickAsset, children }) {
   const [meta, setMeta] = useState([])
   const [choice, setChoice] = useState(null)
   const [missing, setMissing] = useState({})
   const [url, setUrl] = useState('')
   const [loading, setLoading] = useState(false)
+  const [sideOpen, setSideOpen] = useState(() => readSideOpen(widget.id))
   const blobRef = useRef(null)
   // zarządza MG oraz właściciel; cudzy udostępniony widget jest tylko do odczytu
   const own = !!(widget.owner && widget.owner === (me && me.id))
@@ -149,9 +162,26 @@ export default function PdfHost({ widget, me, mutate, pickAsset, children }) {
     ? ((meta.find((item) => item.id === active.id) || {}).name || '')
     : fileName(path)
 
+  const toggleSide = () => {
+    setSideOpen((open) => {
+      const next = !open
+      try { localStorage.setItem(sideStorageKey(widget.id), next ? '1' : '0') } catch (err) { /* prywatny tryb przeglądarki */ }
+      return next
+    })
+  }
+
   return (
-    <div className="pdf-host">
+    <div className={'pdf-host' + (sideOpen ? '' : ' is-side-closed')}>
       <aside className="pdf-side">
+        <button
+          type="button"
+          className="pdf-side-toggle"
+          onClick={toggleSide}
+          title={sideOpen ? t('pdfHideList') : t('pdfShowList')}
+          aria-expanded={sideOpen}
+        >
+          {sideOpen ? '‹' : '›'}
+        </button>
         <div className="pdf-side-label">{t('pdfShared')}</div>
         {path ? (
           <button

@@ -24,7 +24,11 @@
   .adv-list-scroll li.active { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.45); }
   .adv-list-scroll li.drop-before { box-shadow: 0 -2px 0 var(--accent); }
   .adv-list-scroll li.drop-after { box-shadow: 0 2px 0 var(--accent); }
+  .adv-list-scroll li.drop-into { box-shadow: inset 0 0 0 2px var(--accent); }
   .adv-list-scroll li.dragging { opacity: 0.45; }
+  .adv-list-scroll li.is-group .entry-name { font-weight: 700; }
+  .entry-twist { width: 16px; height: 22px; flex: none; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--dim); font-size: 11px; line-height: 1; }
+  .entry-twist:hover:not(:disabled) { color: var(--text); background: transparent; box-shadow: none; }
   .entry-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding: 4px 5px; border: 0; background: transparent; box-shadow: none; }
   .entry-name:hover:not(:disabled) { background: rgba(var(--text-strong-rgb), 0.06); box-shadow: none; }
   .entry-tool { width: 22px; height: 22px; flex: none; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
@@ -125,6 +129,7 @@
     <div class="adv-list-head">
       <div class="adv-title-row">
         <h2 id="ui-title"></h2>
+        <button type="button" id="add-group"></button>
         <button type="button" id="add-entry"></button>
       </div>
       <div class="adv-io">
@@ -219,7 +224,9 @@
 
   var STR = {
     pl: {
-      title: 'Przygoda', newEntry: 'Nowy wpis', export: 'Eksport', import: 'Import', clear: 'Wyczyść przygodę',
+      title: 'Przygoda', newEntry: 'Nowy wpis', newGroup: 'Nowa grupa', groupName: 'Grupa',
+      addInside: 'Nowy wpis w tej grupie', collapse: 'Zwiń', expand: 'Rozwiń',
+      export: 'Eksport', import: 'Import', clear: 'Wyczyść przygodę',
       empty: 'Brak wpisów.', untitled: 'Wpis', placeholder: 'Pisz tutaj. [[Nazwa tabeli]] staje się rzutem. Zaznacz tekst, żeby podlinkować inny wpis.',
       rollTable: 'Tabela losowa', rollSearching: 'Szukam tabel…', rollRolling: 'Losowanie…',
       rollEmptyMenu: 'Brak tabel. Dodaj na stół widget Tabele losowe.',
@@ -239,13 +246,16 @@
       importBad: 'To nie jest poprawny pakiet przygody', importQuota: 'Pakiet nie mieści się w limicie danych stołu',
       zipUnsupported: 'Ta przeglądarka nie rozpakowuje tego archiwum ZIP', imported: 'Przygoda zaimportowana',
       deleteTitle: 'Usuń wpis', deleteConfirm: 'Usunąć wybrany wpis? Linki do niego przestaną działać.',
+      deleteGroupTitle: 'Usuń grupę', deleteGroupConfirm: 'Usunąć tę grupę? Wpisy i grupy w środku zostaną na jej miejscu. Ich treść i linki zostają.',
       clearTitle: 'Wyczyść przygodę', clearConfirm: 'Usunąć wszystkie wpisy przygody? Tej operacji nie da się cofnąć.',
       importTitle: 'Importuj przygodę', importConfirm: 'Import zastąpi wszystkie obecne wpisy przygody. Kontynuować?',
       cancel: 'Anuluj', remove: 'Usuń', clearAction: 'Wyczyść', importAction: 'Importuj', insertTable: 'Wstaw tabelę',
       rows: 'Wiersze', cols: 'Kolumny', insert: 'Wstaw', close: 'Zamknij', choose: 'Wybierz wpis', colorReset: 'Reset koloru'
     },
     en: {
-      title: 'Adventure', newEntry: 'New entry', export: 'Export', import: 'Import', clear: 'Clear adventure',
+      title: 'Adventure', newEntry: 'New entry', newGroup: 'New group', groupName: 'Group',
+      addInside: 'New entry in this group', collapse: 'Collapse', expand: 'Expand',
+      export: 'Export', import: 'Import', clear: 'Clear adventure',
       empty: 'No entries.', untitled: 'Entry', placeholder: 'Write here. [[Table name]] becomes a roll. Select text to link another entry.',
       rollTable: 'Random table', rollSearching: 'Looking up tables…', rollRolling: 'Rolling…',
       rollEmptyMenu: 'No tables yet. Add the Tabele losowe widget to the desk.',
@@ -265,6 +275,7 @@
       importBad: 'This is not a valid adventure package', importQuota: 'The package does not fit the table data limit',
       zipUnsupported: 'This browser cannot unpack this ZIP archive', imported: 'Adventure imported',
       deleteTitle: 'Delete entry', deleteConfirm: 'Delete the selected entry? Links to it will stop working.',
+      deleteGroupTitle: 'Delete group', deleteGroupConfirm: 'Delete this group? Entries and groups inside stay in its place. Their text and links remain.',
       clearTitle: 'Clear adventure', clearConfirm: 'Delete every adventure entry? This cannot be undone.',
       importTitle: 'Import adventure', importConfirm: 'Importing will replace all current adventure entries. Continue?',
       cancel: 'Cancel', remove: 'Delete', clearAction: 'Clear', importAction: 'Import', insertTable: 'Insert table',
@@ -335,6 +346,7 @@
   var confirmCb = null;
   var listSig = '';
   var tabsSig = '';
+  var collapsedIds = {};
   var emojiGroup = 0;
 
   function tr(key) {
@@ -371,6 +383,35 @@
     return typeof id === 'string' && id !== '0' && id.length <= maxLen && /^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(id);
   }
 
+  function sanitizeTree(list) {
+    var map = {};
+    list.forEach(function (entry) { map[entry.id] = entry; });
+    list.forEach(function (entry) {
+      if (!entry.parent || entry.parent === entry.id || !map[entry.parent] || !map[entry.parent].group) entry.parent = '';
+    });
+    list.forEach(function (entry) {
+      var seen = {};
+      var id = entry.id;
+      var guard = 0;
+      while (id && guard++ < 32) {
+        if (seen[id]) {
+          entry.parent = '';
+          return;
+        }
+        seen[id] = true;
+        var node = map[id];
+        id = node && node.parent ? node.parent : '';
+      }
+    });
+  }
+
+  function packEntry(entry) {
+    var row = { id: entry.id, title: cleanTitle(entry.title), updatedAt: entry.updatedAt || Math.floor(Date.now() / 1000) };
+    if (entry.group) row.group = true;
+    if (entry.parent) row.parent = entry.parent;
+    return row;
+  }
+
   function readEntries() {
     var raw = VTT.state.get(K_ENTRIES, []);
     if (!Array.isArray(raw)) return [];
@@ -379,9 +420,16 @@
     raw.forEach(function (item) {
       if (!item || !validId(item.id) || seen[item.id]) return;
       seen[item.id] = true;
-      out.push({ id: item.id, title: cleanTitle(item.title), updatedAt: Number(item.updatedAt) || 0 });
+      out.push({
+        id: item.id,
+        title: cleanTitle(item.title),
+        updatedAt: Number(item.updatedAt) || 0,
+        group: item.group === true,
+        parent: typeof item.parent === 'string' ? item.parent : ''
+      });
       if (out.length >= MAX_ENTRIES) out.length = MAX_ENTRIES;
     });
+    sanitizeTree(out);
     return out;
   }
 
@@ -394,6 +442,109 @@
   function entryById(id) {
     for (var i = 0; i < currentEntries.length; i++) if (currentEntries[i].id === id) return currentEntries[i];
     return null;
+  }
+
+  function isPage(id) {
+    var entry = entryById(id);
+    return !!(entry && !entry.group);
+  }
+
+  function firstPageId() {
+    for (var i = 0; i < currentEntries.length; i++) if (!currentEntries[i].group) return currentEntries[i].id;
+    return '';
+  }
+
+  function collapsedList() {
+    return Object.keys(collapsedIds).filter(function (id) { return collapsedIds[id]; }).sort();
+  }
+
+  function applyCollapsed(ui) {
+    var next = {};
+    var groups = {};
+    currentEntries.forEach(function (entry) { if (entry.group) groups[entry.id] = true; });
+    var raw = ui && Array.isArray(ui.collapsed) ? ui.collapsed : [];
+    raw.forEach(function (id) { if (groups[id]) next[id] = true; });
+    collapsedIds = next;
+  }
+
+  function byIdMap(list) {
+    var map = {};
+    list.forEach(function (entry) { map[entry.id] = entry; });
+    return map;
+  }
+
+  function parentChainHas(entry, ancestorId, map) {
+    var id = entry && entry.parent ? entry.parent : '';
+    var guard = 0;
+    while (id && guard++ < 32) {
+      if (id === ancestorId) return true;
+      var node = map[id];
+      if (!node) return false;
+      id = node.parent || '';
+    }
+    return false;
+  }
+
+  function nestDepth(entry, map) {
+    var depth = 0;
+    var id = entry && entry.parent ? entry.parent : '';
+    var guard = 0;
+    while (id && guard++ < 32) {
+      depth++;
+      var node = map[id];
+      if (!node) break;
+      id = node.parent || '';
+    }
+    return depth;
+  }
+
+  function subtreeExtra(id, map) {
+    var max = 0;
+    Object.keys(map).forEach(function (key) {
+      var node = map[key];
+      if (!node || node.id === id || !parentChainHas(node, id, map)) return;
+      var extra = 0;
+      var cur = node;
+      var guard = 0;
+      while (cur && cur.id !== id && guard++ < 32) {
+        extra++;
+        cur = map[cur.parent];
+      }
+      if (extra > max) max = extra;
+    });
+    return max;
+  }
+
+  function tooDeep(item, list) {
+    var map = byIdMap(list);
+    map[item.id] = item;
+    return nestDepth(item, map) + subtreeExtra(item.id, map) > 8;
+  }
+
+  function insertNear(list, item, anchorId) {
+    var map = byIdMap(list);
+    var last = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].id === anchorId) last = i;
+    if (last < 0) return list.concat([item]);
+    for (var n = last + 1; n < list.length; n++) {
+      if (parentChainHas(list[n], anchorId, map)) last = n;
+    }
+    var next = list.slice();
+    next.splice(last + 1, 0, item);
+    return next;
+  }
+
+  function visibleRows() {
+    var rows = [];
+    function walk(parent, depth) {
+      currentEntries.forEach(function (entry) {
+        if ((entry.parent || '') !== parent) return;
+        rows.push({ entry: entry, depth: depth });
+        if (entry.group && !collapsedIds[entry.id]) walk(entry.id, depth + 1);
+      });
+    }
+    walk('', 0);
+    return rows;
   }
 
   function htmlOf(id) {
@@ -1341,7 +1492,12 @@
   }
 
   function uiPayload(nextTabs, nextActive) {
-    return { tabs: (nextTabs || tabs).filter(validId), active: validId(nextActive || activeId) ? (nextActive || activeId) : '' };
+    var active = nextActive || activeId;
+    return {
+      tabs: (nextTabs || tabs).filter(validId),
+      active: validId(active) ? active : '',
+      collapsed: collapsedList()
+    };
   }
 
   function writeUi(nextTabs, nextActive, immediate) {
@@ -1372,9 +1528,7 @@
 
   function updateEntries(list, extraSet, unset) {
     var set = extraSet || {};
-    set[K_ENTRIES] = list.map(function (entry) {
-      return { id: entry.id, title: cleanTitle(entry.title), updatedAt: entry.updatedAt || Math.floor(Date.now() / 1000) };
-    });
+    set[K_ENTRIES] = list.map(packEntry);
     return structuralCommit(set, unset || []);
   }
 
@@ -1417,22 +1571,23 @@
       if (!valid[id]) delete htmlCache[id];
     });
     var ui = VTT.state.get(K_UI, {}) || {};
-    var storedTabs = Array.isArray(ui.tabs) ? ui.tabs.filter(function (id) { return valid[id]; }) : [];
-    var nextActive = valid[ui.active] ? ui.active : '';
+    applyCollapsed(ui);
+    var storedTabs = Array.isArray(ui.tabs) ? ui.tabs.filter(isPage) : [];
+    var nextActive = isPage(ui.active) ? ui.active : '';
     var unique = [];
     storedTabs.forEach(function (id) { if (unique.indexOf(id) < 0) unique.push(id); });
-    if (!unique.length && currentEntries[0]) unique.push(currentEntries[0].id);
+    if (!unique.length && firstPageId()) unique.push(firstPageId());
     if (!nextActive || unique.indexOf(nextActive) < 0) nextActive = unique[0] || '';
     if (nextActive && unique.indexOf(nextActive) < 0) unique.push(nextActive);
-    if (lockTab && valid[pinned]) {
+    if (lockTab && isPage(pinned)) {
       if (unique.indexOf(pinned) < 0) unique.push(pinned);
       nextActive = pinned;
     }
     tabs = unique;
     activeId = nextActive;
-    if (!activeId && currentEntries[0] && editable()) {
-      tabs = [currentEntries[0].id];
-      activeId = currentEntries[0].id;
+    if (!activeId && firstPageId() && editable()) {
+      tabs = [firstPageId()];
+      activeId = firstPageId();
     }
     if (activeId && renderedId !== activeId && !(lockTab && activeId === pinned)) loadActiveEntry();
     if (force) render();
@@ -1450,7 +1605,7 @@
   }
 
   function openTab(id) {
-    if (!entryById(id)) return;
+    if (!isPage(id)) return;
     if (activeId && activeId !== id) flushSave();
     if (tabs.indexOf(id) < 0) tabs = tabs.concat([id]);
     activeId = id;
@@ -1473,17 +1628,22 @@
     render();
   }
 
-  function createEntry() {
+  function createPage(parentId) {
     if (!editable() || ioBusy) return;
+    var parent = parentId ? entryById(parentId) : null;
+    if (parentId && (!parent || !parent.group)) return;
     flushSave().then(function () {
+      if (parentId && collapsedIds[parentId]) delete collapsedIds[parentId];
       var id = newId();
       var now = Math.floor(Date.now() / 1000);
-      var item = { id: id, title: tr('untitled'), updatedAt: now };
-      var list = currentEntries.concat([item]);
+      var item = { id: id, title: tr('untitled'), updatedAt: now, parent: parentId || '' };
+      var base = currentEntries.slice();
+      if (tooDeep(item, base)) return;
+      var list = parentId ? insertNear(base, item, parentId) : base.concat([item]);
       var nextTabs = tabs.concat([id]);
       var set = {};
       set[K_SEEDED] = 1;
-      set[K_UI] = { tabs: nextTabs, active: id };
+      set[K_UI] = uiPayload(nextTabs, id);
       updateEntries(list, set).then(function (ok) {
         if (!ok) return;
         htmlCache[id] = '';
@@ -1497,13 +1657,33 @@
     });
   }
 
+  function createEntry() {
+    createPage('');
+  }
+
+  function createGroup() {
+    if (!editable() || ioBusy) return;
+    flushSave().then(function () {
+      var id = newId();
+      var now = Math.floor(Date.now() / 1000);
+      var item = { id: id, title: tr('groupName'), group: true, parent: '', updatedAt: now };
+      if (tooDeep(item, currentEntries)) return;
+      updateEntries(currentEntries.concat([item])).then(function (ok) {
+        if (!ok) return;
+        renamingId = id;
+        listSig = '';
+        render();
+      });
+    });
+  }
+
   function commitRename(id) {
     if (!renamingId) return;
     var input = entriesEl.querySelector('input[data-rename="' + id + '"]');
     var title = cleanTitle(input ? input.value : (entryById(id) || {}).title);
     renamingId = '';
     var list = currentEntries.map(function (entry) {
-      return entry.id === id ? { id: entry.id, title: title, updatedAt: Math.floor(Date.now() / 1000) } : entry;
+      return entry.id === id ? Object.assign({}, entry, { title: title, updatedAt: Math.floor(Date.now() / 1000) }) : entry;
     });
     updateEntries(list);
     render();
@@ -1511,13 +1691,21 @@
 
   function removeEntry(entry) {
     if (!editable() || !entry) return;
-    askConfirm(tr('deleteTitle'), tr('deleteConfirm'), tr('remove'), function () {
+    var grouped = !!entry.group;
+    askConfirm(tr(grouped ? 'deleteGroupTitle' : 'deleteTitle'), tr(grouped ? 'deleteGroupConfirm' : 'deleteConfirm'), tr('remove'), function () {
       flushSave().then(function () {
         var list = currentEntries.filter(function (item) { return item.id !== entry.id; });
+        if (grouped) {
+          delete collapsedIds[entry.id];
+          list = list.map(function (item) {
+            if ((item.parent || '') !== entry.id) return item;
+            return Object.assign({}, item, { parent: entry.parent || '' });
+          });
+        }
         var nextTabs = tabs.filter(function (id) { return id !== entry.id; });
         var nextActive = activeId === entry.id ? (nextTabs[nextTabs.length - 1] || '') : activeId;
         var set = {};
-        set[K_UI] = { tabs: nextTabs, active: nextActive };
+        set[K_UI] = uiPayload(nextTabs, nextActive);
         updateEntries(list, set, [bodyKey(entry.id)]).then(function (ok) {
           if (!ok) return;
           delete htmlCache[entry.id];
@@ -1543,10 +1731,11 @@
       render();
       flushSave().then(function () {
         var unset = Object.keys(VTT.state.all()).filter(isBodyKey);
+        collapsedIds = {};
         var set = {};
         set[K_ENTRIES] = [];
         set[K_SEEDED] = 1;
-        set[K_UI] = { tabs: [], active: '' };
+        set[K_UI] = uiPayload([], '');
         return structuralCommit(set, unset).then(function (ok) {
           ioBusy = false;
           if (!ok) {
@@ -1565,17 +1754,53 @@
     });
   }
 
-  function reorderEntry(fromId, toId, place) {
-    if (!editable() || fromId === toId) return;
-    var from = currentEntries.findIndex(function (entry) { return entry.id === fromId; });
-    if (from < 0) return;
-    var next = currentEntries.slice();
-    var item = next.splice(from, 1)[0];
-    var at = next.findIndex(function (entry) { return entry.id === toId; });
-    if (at < 0) return;
-    if (place === 'after') at += 1;
-    next.splice(at, 0, item);
-    updateEntries(next);
+  function placeEntry(fromId, toId, place) {
+    if (!editable() || !fromId || fromId === toId) return;
+    var from = entryById(fromId);
+    if (!from) return;
+    var to = toId ? entryById(toId) : null;
+    var parent = '';
+    if (!to) {
+      place = 'end';
+    } else if (place === 'into') {
+      if (!to.group) return;
+      parent = to.id;
+    } else {
+      parent = to.parent || '';
+    }
+    if (parent === fromId) return;
+    var draft = Object.assign({}, from, { parent: parent });
+    var rest = currentEntries.filter(function (entry) { return entry.id !== fromId; });
+    var map = byIdMap(rest);
+    if (parent && parentChainHas(draft, fromId, map)) return;
+    if (tooDeep(draft, rest)) return;
+    var next;
+    if (!to) {
+      next = rest.concat([draft]);
+    } else if (place === 'into') {
+      var last = -1;
+      for (var i = 0; i < rest.length; i++) if (rest[i].id === to.id) last = i;
+      if (last < 0) return;
+      map[draft.id] = draft;
+      for (var n = last + 1; n < rest.length; n++) {
+        if (parentChainHas(rest[n], to.id, map)) last = n;
+      }
+      next = rest.slice();
+      next.splice(last + 1, 0, draft);
+    } else {
+      var at = rest.findIndex(function (entry) { return entry.id === to.id; });
+      if (at < 0) return;
+      if (place === 'after') at += 1;
+      next = rest.slice();
+      next.splice(at, 0, draft);
+    }
+    var extra = null;
+    if (to && place === 'into' && collapsedIds[to.id]) {
+      delete collapsedIds[to.id];
+      extra = {};
+      extra[K_UI] = uiPayload(tabs, activeId);
+    }
+    updateEntries(next, extra);
   }
 
   function placeBox(entryId, event) {
@@ -1707,6 +1932,7 @@
       menu.appendChild(p);
     } else {
       currentEntries.forEach(function (entry) {
+        if (entry.group) return;
         var button = document.createElement('button');
         button.type = 'button';
         button.textContent = entry.title;
@@ -1852,7 +2078,10 @@
       var refs = {};
       currentEntries.forEach(function (entry, index) {
         var body = exportableHtml(htmlOf(entry.id));
-        packedEntries.push({ key: entry.id, title: entry.title, sortOrder: index, bodyHtml: body });
+        var packed = { key: entry.id, title: entry.title, sortOrder: index, bodyHtml: body };
+        if (entry.group) packed.group = true;
+        if (entry.parent) packed.parent = entry.parent;
+        packedEntries.push(packed);
         assetRefsInHtml(body).forEach(function (ref) { refs[ref.path] = ref; });
       });
       var paths = Object.keys(refs);
@@ -1924,7 +2153,9 @@
           key: key,
           title: cleanTitle(entry.title),
           bodyHtml: body,
-          sortOrder: Number.isFinite(Number(entry.sortOrder)) ? Number(entry.sortOrder) : index
+          sortOrder: Number.isFinite(Number(entry.sortOrder)) ? Number(entry.sortOrder) : index,
+          group: entry.group === true,
+          parent: validId(entry.parent || '') ? String(entry.parent) : ''
         }
       };
     });
@@ -1932,7 +2163,27 @@
       if (a.entry.sortOrder === b.entry.sortOrder) return a.index - b.index;
       return a.entry.sortOrder - b.entry.sortOrder;
     });
-    return rows.map(function (row) { return row.entry; });
+    var entries = rows.map(function (row) { return row.entry; });
+    var map = {};
+    entries.forEach(function (entry) { map[entry.key] = entry; });
+    entries.forEach(function (entry) {
+      if (!entry.parent || entry.parent === entry.key || !map[entry.parent] || !map[entry.parent].group) entry.parent = '';
+    });
+    entries.forEach(function (entry) {
+      var seen = {};
+      var id = entry.key;
+      var guard = 0;
+      while (id && guard++ < 32) {
+        if (seen[id]) {
+          entry.parent = '';
+          return;
+        }
+        seen[id] = true;
+        var node = map[id];
+        id = node && node.parent ? node.parent : '';
+      }
+    });
+    return entries;
   }
 
   function sameBytes(a, b) {
@@ -2027,8 +2278,13 @@
     var nextEntries = [];
     var set = {};
     packageEntries.forEach(function (entry) {
-      nextEntries.push({ id: entry.key, title: entry.title, updatedAt: now });
-      set[bodyKey(entry.key)] = rewriteImportHtml(entry.bodyHtml, assetMap, ids);
+      var row = { id: entry.key, title: entry.title, updatedAt: now };
+      if (entry.group) row.group = true;
+      if (entry.parent) row.parent = entry.parent;
+      nextEntries.push(row);
+      if (!entry.group || String(entry.bodyHtml || '').replace(/\s|&nbsp;/g, '')) {
+        set[bodyKey(entry.key)] = rewriteImportHtml(entry.bodyHtml, assetMap, ids);
+      }
     });
     var tabKeys = manifest.tabs && Array.isArray(manifest.tabs.tabKeys) ? manifest.tabs.tabKeys : [];
     var nextTabs = [];
@@ -2041,7 +2297,7 @@
     if (!nextActive) nextActive = nextTabs[0] || '';
     set[K_ENTRIES] = nextEntries;
     set[K_SEEDED] = 1;
-    set[K_UI] = { tabs: nextTabs, active: nextActive };
+    set[K_UI] = { tabs: nextTabs, active: nextActive, collapsed: [] };
     return { set: set, nextEntries: nextEntries, nextTabs: nextTabs, nextActive: nextActive };
   }
 
@@ -2151,6 +2407,7 @@
               clearTimeout(saveTimer);
               return VTT.state.commit({ set: built.set, unset: unset }).then(function () {
                 htmlCache = {};
+                collapsedIds = {};
                 boxesByTab = {};
                 boxNodes = {};
                 renderedId = '';
@@ -2204,14 +2461,25 @@
   }
 
   function renderList() {
-    var sig = JSON.stringify([currentEntries, activeId, renamingId, editable()]);
+    var sig = JSON.stringify([currentEntries, activeId, renamingId, editable(), collapsedList()]);
     if (sig === listSig) return;
     listSig = sig;
     entriesEl.innerHTML = '';
-    currentEntries.forEach(function (entry) {
+    visibleRows().forEach(function (row) {
+      var entry = row.entry;
       var li = document.createElement('li');
-      if (entry.id === activeId) li.className = 'active';
+      li.className = (entry.id === activeId ? 'active' : '') + (entry.group ? ' is-group' : '');
       li.dataset.id = entry.id;
+      li.style.paddingLeft = (2 + row.depth * 14) + 'px';
+      if (entry.group) {
+        var twist = document.createElement('button');
+        twist.type = 'button';
+        twist.className = 'entry-twist';
+        twist.dataset.twist = entry.id;
+        twist.textContent = collapsedIds[entry.id] ? '▸' : '▾';
+        twist.title = collapsedIds[entry.id] ? tr('expand') : tr('collapse');
+        li.appendChild(twist);
+      }
       if (renamingId === entry.id) {
         var input = document.createElement('input');
         input.className = 'entry-rename';
@@ -2226,11 +2494,20 @@
         var name = document.createElement('button');
         name.type = 'button';
         name.className = 'entry-name';
-        name.draggable = true;
+        name.draggable = editable();
         name.title = entry.title;
         name.textContent = entry.title;
         name.dataset.id = entry.id;
         li.appendChild(name);
+      }
+      if (entry.group) {
+        var add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'entry-tool add-child';
+        add.title = tr('addInside');
+        add.textContent = '+';
+        add.dataset.id = entry.id;
+        li.appendChild(add);
       }
       var rename = document.createElement('button');
       rename.type = 'button';
@@ -2349,6 +2626,8 @@
     document.getElementById('ui-title').textContent = tr('title');
     document.getElementById('add-entry').textContent = '+';
     document.getElementById('add-entry').title = tr('newEntry');
+    document.getElementById('add-group').textContent = '▣';
+    document.getElementById('add-group').title = tr('newGroup');
     document.getElementById('export-btn').textContent = tr('export');
     document.getElementById('export-btn').title = tr('export');
     document.getElementById('import-btn').textContent = tr('import');
@@ -2366,6 +2645,7 @@
     document.getElementById('table-insert').textContent = tr('insert');
     document.getElementById('confirm-cancel').textContent = tr('cancel');
     document.getElementById('add-entry').disabled = !editable() || ioBusy;
+    document.getElementById('add-group').disabled = !editable() || ioBusy;
     document.getElementById('export-btn').disabled = !isGm() || ioBusy || !currentEntries.length;
     document.getElementById('import-btn').disabled = !editable() || ioBusy;
     document.getElementById('clear-btn').disabled = !editable() || ioBusy || !currentEntries.length;
@@ -2387,15 +2667,28 @@
   }
 
   function clearDropMarks() {
-    if (dropHint && dropHint.li) dropHint.li.classList.remove('drop-before', 'drop-after');
+    if (dropHint && dropHint.li) dropHint.li.classList.remove('drop-before', 'drop-after', 'drop-into');
     dropHint = null;
     entryScroll.querySelectorAll('.dragging').forEach(function (item) { item.classList.remove('dragging'); });
+  }
+
+  function dropPlace(li, event) {
+    var rect = li.getBoundingClientRect();
+    var y = event.clientY - rect.top;
+    var entry = entryById(li.dataset.id);
+    if (entry && entry.group) {
+      if (y < rect.height * 0.28) return 'before';
+      if (y > rect.height * 0.72) return 'after';
+      return 'into';
+    }
+    return y < rect.height / 2 ? 'before' : 'after';
   }
 
   function bind() {
     document.addEventListener('selectionchange', saveSelection);
 
     document.getElementById('add-entry').addEventListener('click', createEntry);
+    document.getElementById('add-group').addEventListener('click', createGroup);
     document.getElementById('export-btn').addEventListener('click', exportAdventure);
     document.getElementById('import-btn').addEventListener('click', function () { importFile.click(); });
     document.getElementById('clear-btn').addEventListener('click', clearAdventure);
@@ -2406,6 +2699,21 @@
     });
 
     entriesEl.addEventListener('click', function (event) {
+      var twist = event.target.closest('.entry-twist');
+      if (twist) {
+        var gid = twist.dataset.twist;
+        if (collapsedIds[gid]) delete collapsedIds[gid];
+        else collapsedIds[gid] = true;
+        writeUi(tabs, activeId, true);
+        listSig = '';
+        renderList();
+        return;
+      }
+      var addChild = event.target.closest('.add-child');
+      if (addChild) {
+        createPage(addChild.dataset.id);
+        return;
+      }
       var rename = event.target.closest('.rename-entry');
       if (rename) {
         renamingId = rename.dataset.id;
@@ -2419,7 +2727,17 @@
         return;
       }
       var name = event.target.closest('.entry-name');
-      if (name && !suppressClick) openTab(name.dataset.id);
+      if (!name || suppressClick) return;
+      var picked = entryById(name.dataset.id);
+      if (picked && picked.group) {
+        if (collapsedIds[picked.id]) delete collapsedIds[picked.id];
+        else collapsedIds[picked.id] = true;
+        writeUi(tabs, activeId, true);
+        listSig = '';
+        renderList();
+        return;
+      }
+      openTab(name.dataset.id);
     });
     entriesEl.addEventListener('dblclick', function (event) {
       var name = event.target.closest('.entry-name');
@@ -2461,23 +2779,22 @@
       event.preventDefault();
       var li = event.target.closest('li');
       if (!li || !li.dataset.id) return;
-      var rect = li.getBoundingClientRect();
-      var place = event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
-      if (dropHint && dropHint.li) dropHint.li.classList.remove('drop-before', 'drop-after');
-      li.classList.remove('drop-before', 'drop-after');
-      li.classList.add(place === 'before' ? 'drop-before' : 'drop-after');
+      var place = dropPlace(li, event);
+      if (dropHint && dropHint.li) dropHint.li.classList.remove('drop-before', 'drop-after', 'drop-into');
+      li.classList.remove('drop-before', 'drop-after', 'drop-into');
+      li.classList.add(place === 'into' ? 'drop-into' : (place === 'before' ? 'drop-before' : 'drop-after'));
       dropHint = { li: li, place: place };
     });
     entryScroll.addEventListener('drop', function (event) {
       if (!dragId) return;
       event.preventDefault();
       var li = event.target.closest('li');
-      var place = dropHint ? dropHint.place : 'before';
+      var place = dropHint && dropHint.li === li ? dropHint.place : (li ? dropPlace(li, event) : 'end');
       var toId = li ? li.dataset.id : '';
       var fromId = dragId;
       dragId = '';
       clearDropMarks();
-      if (toId) reorderEntry(fromId, toId, place);
+      placeEntry(fromId, toId, place);
     });
 
     tabsEl.addEventListener('click', function (event) {

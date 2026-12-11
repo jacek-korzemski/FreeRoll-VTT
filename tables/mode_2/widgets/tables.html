@@ -35,12 +35,14 @@
     box-shadow: 0 2px 12px rgba(var(--ok-rgb), 0.25);
   }
   .main { flex: 1; min-height: 0; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .main > * { flex-shrink: 0; }
   .oracle-card {
     background: radial-gradient(ellipse at 50% 0%, rgba(var(--accent-rgb), 0.16), transparent 65%),
       linear-gradient(180deg, rgba(var(--panel-alt-rgb), 0.65) 0%, rgba(var(--bg-deep-rgb), 0.85) 100%);
     border: 1px solid rgba(var(--accent-rgb), 0.34); border-radius: 12px; padding: 16px;
     display: flex; flex-direction: column; gap: 8px; text-align: center;
     position: relative; overflow: hidden;
+    flex-shrink: 0; min-height: min-content;
     box-shadow: 0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06);
   }
   .oracle-card.is-public {
@@ -55,10 +57,16 @@
     100% { transform: scale(1); }
   }
   .oracle-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); font-weight: 700; }
+  .oracle-card:has(.oracle-x) .oracle-tag { padding: 0 28px; }
   .oracle-card.is-public .oracle-tag { color: var(--ok); }
-  .oracle-text { font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--text); word-break: break-word; }
-  .oracle-sub { font-size: 12px; color: var(--dim); }
-  .oracle-acts { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  .oracle-text { flex-shrink: 0; font-size: 17px; font-weight: 700; line-height: 1.4; color: var(--text); word-break: break-word; }
+  .oracle-sub { flex-shrink: 0; font-size: 12px; color: var(--dim); }
+  .oracle-acts { flex-shrink: 0; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+  .oracle-x {
+    position: absolute; z-index: 2; top: 8px; right: 8px;
+    width: 26px; height: 26px; padding: 0; border-radius: 50%;
+    font-size: 18px; line-height: 1;
+  }
   .section { background: rgba(var(--bg-deep-rgb), 0.45); border: 1px solid rgba(var(--text-strong-rgb), 0.08); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
   .sec-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; flex-wrap: wrap; }
   .sec-head .spacer { flex: 1; }
@@ -89,6 +97,7 @@
       roll: 'Losuj',
       reroll: 'Losuj ponownie',
       reveal: 'Pokaż graczom',
+      dismiss: 'Zamknij',
       hidePublic: 'Ukryj wynik',
       gmDraft: 'Podgląd MG (ukryty przed graczami)',
       publicCard: 'Wynik dla wszystkich',
@@ -119,6 +128,7 @@
       roll: 'Roll',
       reroll: 'Roll again',
       reveal: 'Reveal to players',
+      dismiss: 'Close',
       hidePublic: 'Hide result',
       gmDraft: 'GM preview (hidden from players)',
       publicCard: 'Shown to all players',
@@ -531,6 +541,17 @@
     suppressNameFocus = false;
   }
 
+  function dismissBtn() {
+    var t = L();
+    return '<button type="button" class="oracle-x" id="btn-dismiss" title="' + esc(t.dismiss) + '" aria-label="' + esc(t.dismiss) + '">&times;</button>';
+  }
+  function dismissDraft() {
+    clearInterval(spinInterval);
+    spinInterval = null;
+    spinPreviewText = '';
+    if (gmDraft()) VTT.state.unset('gm:draft');
+    else render();
+  }
   function revealDraft() {
     var d = gmDraft();
     if (!d || !VTT.canEdit) return;
@@ -582,13 +603,14 @@
     if (rev && rev.seq && rev.seq !== lastRevealSeq) { lastRevealSeq = rev.seq; animReveal = true; }
 
     var draftHtml = draft ? '<div class="oracle-card' + (animDraft ? ' anim-spin' : '') + '">' +
+      dismissBtn() +
       '<div class="oracle-tag">🔒 ' + esc(t.gmDraft) + ' — ' + esc(draft.tableName) + '</div>' +
       '<div class="oracle-text" id="draft-text">' + esc(spinPreviewText || draft.text) + '</div>' +
       '<div class="oracle-sub">#' + esc(draft.rollLabel) + '</div>' +
       '<div class="oracle-acts">' +
         '<button type="button" id="btn-reroll" class="btn-accent">🎲 ' + esc(t.reroll) + '</button>' +
         '<button type="button" id="btn-reveal" class="btn-ok">👁 ' + esc(t.reveal) + '</button>' +
-      '</div></div>' : (spinPreviewText ? '<div class="oracle-card"><div class="oracle-text" id="draft-text">' + esc(spinPreviewText) + '</div></div>' : '');
+      '</div></div>' : (spinPreviewText ? '<div class="oracle-card">' + dismissBtn() + '<div class="oracle-text" id="draft-text">' + esc(spinPreviewText) + '</div></div>' : '');
 
     var revHtml = rev ? '<div class="oracle-card is-public' + (animReveal ? ' anim-spin' : '') + '">' +
       '<div class="oracle-tag">✨ ' + esc(t.publicCard) + ' — ' + esc(rev.tableName) + '</div>' +
@@ -684,6 +706,8 @@
     if (rerollBtn) rerollBtn.addEventListener('click', rollCurrentTable);
     var revBtn = document.getElementById('btn-reveal');
     if (revBtn) revBtn.addEventListener('click', revealDraft);
+    var dismiss = document.getElementById('btn-dismiss');
+    if (dismiss) dismiss.addEventListener('click', dismissDraft);
     var hideBtn = document.getElementById('btn-hide-pub');
     if (hideBtn) hideBtn.addEventListener('click', function () { VTT.state.unset('revealed'); });
     var newBtn = document.getElementById('btn-new');

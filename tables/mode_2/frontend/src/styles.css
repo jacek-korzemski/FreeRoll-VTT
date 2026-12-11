@@ -197,6 +197,21 @@ button.ghost:hover:not(:disabled) {
   flex-direction: column;
   gap: 4px;
 }
+.pdf-side-toggle {
+  align-self: flex-end;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  flex: none;
+  line-height: 1;
+}
+.pdf-host.is-side-closed .pdf-side {
+  width: 28px;
+  flex-basis: 28px;
+  padding: 4px;
+  overflow: hidden;
+}
+.pdf-host.is-side-closed .pdf-side > :not(.pdf-side-toggle) { display: none; }
 .pdf-side-label {
   font-size: 11px;
   text-transform: uppercase;

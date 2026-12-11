@@ -401,7 +401,7 @@
       hintFogGrid: 'LPM: maluj kratki · Spacja: przesuń mapę · Esc: koniec edycji',
       hintFogShape: 'LPM: narysuj kształt · PPM: anuluj · Spacja: przesuń · Esc: koniec',
       hintFogPoly: 'LPM: punkt · blisko pierwszego lub Enter: zamknij · Esc: anuluj',
-      hintFogPick: 'LPM: zaznacz kształt · Delete: usuń · Esc: koniec edycji',
+      hintFogPick: 'LPM: zaznacz kształt · Pokaż/Schowaj: jego stan · Delete: usuń',
       fogFull: 'Mgła nie mieści się w danych mapy.'
     },
     en: {
@@ -427,7 +427,7 @@
       hintFogGrid: 'Left drag: paint cells · Space: pan · Esc: stop editing',
       hintFogShape: 'Left drag: draw a shape · right click: cancel · Space: pan · Esc: stop',
       hintFogPoly: 'Left click: add a point · near the first point or Enter: close · Esc: cancel',
-      hintFogPick: 'Left click: select a shape · Delete: remove · Esc: stop editing',
+      hintFogPick: 'Left click: select a shape · Show/Hide: its state · Delete: remove',
       fogFull: 'Fog does not fit in this map’s data.'
     }
   };
@@ -1057,10 +1057,12 @@
       node.setAttribute('points', shape.points.map(function (p) { return (p[0] * c) + ',' + (p[1] * c); }).join(' '));
     }
     if (!node) return;
+    var hidden = shape.op === 'hide';
+    var dash = hidden ? ((3 / zoom) + ' ' + (2.5 / zoom)) : (selected ? '' : ((5 / zoom) + ' ' + (4 / zoom)));
     node.setAttribute('fill', 'none');
-    node.setAttribute('stroke', selected ? accent : 'rgba(255,255,255,0.92)');
+    node.setAttribute('stroke', selected ? accent : (hidden ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.92)'));
     node.setAttribute('stroke-width', (selected ? 2.25 : 1.25) / zoom);
-    node.setAttribute('stroke-dasharray', (selected ? '' : (5 / zoom) + ' ' + (4 / zoom)));
+    if (dash) node.setAttribute('stroke-dasharray', dash);
     fogSvg.appendChild(node);
   }
   function paintFogSvg(shapes) {
@@ -1168,6 +1170,7 @@
   function beginBoxPaint(e) {
     var p = shapePoint(e.clientX, e.clientY);
     if (!p) return false;
+    if (fogSel) { fogSel = ''; renderFogUi(); }
     fogDrag = { type: 'box', kind: fogKind === 'ellipse' ? 'ellipse' : 'rect', a: p, b: p };
     paintFog();
     return true;
@@ -1175,6 +1178,7 @@
   function beginFreePaint(e) {
     var p = shapePoint(e.clientX, e.clientY);
     if (!p) return false;
+    if (fogSel) { fogSel = ''; renderFogUi(); }
     fogDrag = { type: 'free', points: [[p.x, p.y]] };
     paintFog();
     return true;
@@ -1224,7 +1228,10 @@
   function addPolyPoint(e) {
     var p = shapePoint(e.clientX, e.clientY);
     if (!p) return;
-    if (!fogPoly) fogPoly = { points: [] };
+    if (!fogPoly) {
+      fogPoly = { points: [] };
+      if (fogSel) { fogSel = ''; renderFogUi(); }
+    }
     var pts = fogPoly.points;
     if (pts.length >= 3) {
       var c = cell();
@@ -1246,6 +1253,31 @@
     }
     pts.push([p.x, p.y]);
     paintFog();
+  }
+  function selectedFogShape() {
+    if (!fogSel || fogNow().mode !== 'shapes') return null;
+    var shapes = cleanShapes(fogNow().shapes);
+    for (var i = 0; i < shapes.length; i++) {
+      if (shapes[i].id === fogSel) return shapes[i];
+    }
+    return null;
+  }
+  function setFogAction(op) {
+    if (op !== 'reveal' && op !== 'hide') return;
+    var sel = selectedFogShape();
+    if (sel) {
+      if (sel.op === op) return;
+      var shapes = cleanShapes(fogNow().shapes);
+      for (var i = 0; i < shapes.length; i++) {
+        if (shapes[i].id === sel.id) shapes[i].op = op;
+      }
+      saveFog(fogDoc({ shapes: shapes }), false);
+      render();
+      return;
+    }
+    if (fogOp === op) return;
+    fogOp = op;
+    render();
   }
   function pickFogShape(e) {
     var p = shapePoint(e.clientX, e.clientY);
@@ -1352,10 +1384,15 @@
     document.getElementById('fogModeGrid').classList.toggle('on', fog.mode !== 'shapes');
     document.getElementById('fogModeShapes').classList.toggle('on', shapesMode);
     document.getElementById('fogEditBtn').classList.toggle('on', !!fogEdit);
+    var selShape = selectedFogShape();
+    if (fogSel && fog.mode === 'shapes' && !selShape) fogSel = '';
+    var act = selShape ? selShape.op : fogOp;
     document.getElementById('fogReveal').textContent = tr('fogReveal');
     document.getElementById('fogHide').textContent = tr('fogHide');
-    document.getElementById('fogReveal').classList.toggle('on', fogOp === 'reveal');
-    document.getElementById('fogHide').classList.toggle('on', fogOp === 'hide');
+    document.getElementById('fogReveal').classList.toggle('on', act === 'reveal');
+    document.getElementById('fogHide').classList.toggle('on', act === 'hide');
+    document.getElementById('fogReveal').setAttribute('aria-pressed', act === 'reveal' ? 'true' : 'false');
+    document.getElementById('fogHide').setAttribute('aria-pressed', act === 'hide' ? 'true' : 'false');
     document.getElementById('fogBrushLabel').textContent = tr('fogBrush');
     if (document.activeElement !== document.getElementById('fogBrush')) document.getElementById('fogBrush').value = String(fogBrush);
     var kindBtn = { rect: 'fogRect', ellipse: 'fogEllipse', poly: 'fogPoly', free: 'fogFree', pick: 'fogPick' };
@@ -2237,8 +2274,8 @@
       if (rawTool() && rawTool().id) VTT.tool.clear();
       else render();
     });
-    document.getElementById('fogReveal').addEventListener('click', function () { fogOp = 'reveal'; render(); });
-    document.getElementById('fogHide').addEventListener('click', function () { fogOp = 'hide'; render(); });
+    document.getElementById('fogReveal').addEventListener('click', function () { setFogAction('reveal'); });
+    document.getElementById('fogHide').addEventListener('click', function () { setFogAction('hide'); });
     document.getElementById('fogBrush').addEventListener('input', function (e) {
       fogBrush = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 1));
     });
@@ -2261,6 +2298,7 @@
   }
   function setFogKind(kind) {
     if (kind !== 'poly') fogPoly = null;
+    if (kind !== 'pick') fogSel = '';
     fogKind = kind;
     render();
   }

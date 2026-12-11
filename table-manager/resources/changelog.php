@@ -7,6 +7,71 @@
 
 return [
     [
+        'version' => 32,
+        'items' => [
+            'Na mapie pulpitu zaznaczony kształt mgły przejmuje akcję Pokaż albo Schowaj. Schowanie zostawia kształt na planszy, więc komnatę da się przygotować przed sesją i odsłonić później. Schowany kształt ma przerywany obrys.',
+        ],
+    ],
+    [
+        'version' => 31,
+        'items' => [
+            'W Przygodzie wpisy układają się w grupy, także grupa w grupie. Usunięcie grupy zostawia to, co było w środku, razem z treścią i linkami.',
+            'Podgląd PDF ma strzałkę, która chowa listę plików. Wybór zostaje w tej przeglądarce.',
+            'Wynik tabeli losowej da się zamknąć krzyżykiem, zanim MG pokaże go graczom.',
+            'Tekst udostępnionej karty jest większy i stoi na jaśniejszym polu pergaminu.',
+        ],
+    ],
+    [
+        'version' => 30,
+        'items' => [
+            'Ramka i rewers widgetu Karta mają nową grafikę.',
+        ],
+    ],
+    [
+        'version' => 29,
+        'items' => [
+            'Przygoda losuje z widgetu Tabele losowe. Zapis [[nazwa tabeli]] albo przycisk kości wstawia rzut, a wynik można pokazać graczom. Widget tabel musi zostać otwarty na stole.',
+        ],
+    ],
+    [
+        'version' => 28,
+        'items' => [
+            'Na pulpicie doszedł widget Przygoda, tylko dla MG. To notes z wpisami, zakładkami i edytorem: linki między wpisami, klikalne rzuty kości, obrazki oraz eksport i import ZIP. Gracze tych notatek nie dostają.',
+            'Rozmiar siatki pulpitu ustawia się strzałkami przy liczbie kolumn i wierszy.',
+            'Nowy widget przy dodaniu nie jest wyższy niż pięć kratek. Później nadal da się go rozciągnąć.',
+        ],
+    ],
+    [
+        'version' => 27,
+        'items' => [
+            'Doszedł widget Karty, tylko dla MG. MG zbiera talię, przełącza karty na pasku i puszcza pojedyncze graczom. Gracze widzą karuzelę samych udostępnionych kart. Kopia zostaje w talii po zamknięciu widgetu Karta.',
+            'Na widgecie Karta przycisk „Graczom” zapisuje kopię w tej talii.',
+        ],
+    ],
+    [
+        'version' => 26,
+        'items' => [
+            'Doszedł widget Karta: grafika na górze, tekst na dolnym pergaminie. Obrazek wybiera się z biblioteki albo upuszcza na kartę.',
+            'Doszedł widget Pochodnia. MG ustawia czas i klika start, a ogień schodzi wzdłuż paska, bez cyfr.',
+            'Karta Shadowdark ma kreator postaci.',
+        ],
+    ],
+    [
+        'version' => 25,
+        'items' => [
+            'Doszedł szablon karty Shadowdark, na klasycznym stole i na pulpicie. Ma cechy, ataki, czary i rzuty prosto z karty.',
+            'Karta postaci na pulpicie liczy pola skryptem szablonu, tak jak na klasycznym stole.',
+        ],
+    ],
+    [
+        'version' => 24,
+        'items' => [
+            'Na mapie pulpitu doszła mgła wojny. MG maluje kratki albo kształty: prostokąt, elipsę, wielokąt i odręczny obrys. Pokaż wycina dziurę, Schowaj nakłada mgłę z powrotem. U MG mgła jest półprzezroczysta, u graczy pełna.',
+            'Doszedł widget Tablica: wspólny rysunek ołówkiem, figurami, tekstem i obrazkami. Cofanie zostaje w tej przeglądarce.',
+            'Token na mapie ma menu po najechaniu: rozmiar i nazwa, notatka MG, duplikat i usunięcie. Mapa ma przycisk powiększenia.',
+        ],
+    ],
+    [
         'version' => 23,
         'items' => [
             'Na pulpicie widgetów doszedł widget „Kości 3D”. Animuje rzut d4, d6, d8, d10, d12, d20 i d100 tak, że kości lądują na ściankach wylosowanych przez stół, więc wynik jest ten sam co przy zwykłych kościach. Rzuty Losu i L5R widać tylko jako tekst. Przycisk „Cienie” wyłącza cienie na słabszym sprzęcie. Gdy przeglądarka nie rysuje trójwymiaru, zostaje sam wynik. Gracz może dodać ten widget u siebie, a MG na stole.',

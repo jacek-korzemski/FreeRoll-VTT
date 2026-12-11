@@ -11,28 +11,47 @@
   body { padding: 0; overflow: hidden; }
   button, input, select { font-size: 12px; }
   .adv-shell { height: 100%; display: flex; overflow: hidden; background: rgba(var(--bg-deep-rgb), 0.22); }
-  .adv-list { width: 176px; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid rgba(var(--text-strong-rgb), 0.1); background: rgba(var(--panel-rgb), 0.58); }
+  .adv-list { --tree-line: rgba(var(--text-strong-rgb), 0.5); position: relative; width: 176px; flex: none; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid rgba(var(--text-strong-rgb), 0.1); background: rgba(var(--panel-rgb), 0.58); }
+  .adv-resize { flex: none; width: 6px; margin: 0 -3px; z-index: 5; position: relative; cursor: col-resize; touch-action: none; }
+  .adv-resize::after { content: ''; position: absolute; top: 50%; left: 1px; width: 4px; height: 28px; margin-top: -14px; border-radius: 4px; background: rgba(var(--text-strong-rgb), 0.28); transition: background .15s ease, height .15s ease, margin-top .15s ease; }
+  .adv-resize:hover::after, .adv-resize:focus-visible::after, body.is-resizing .adv-resize::after { background: var(--accent); height: 46px; margin-top: -23px; }
+  .adv-resize:focus-visible { outline: none; }
+  body.is-resizing, body.is-resizing * { cursor: col-resize; user-select: none; }
   .adv-list-head { padding: 8px; border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.08); }
   .adv-title-row { display: flex; align-items: center; gap: 6px; }
   .adv-title-row h2 { flex: 1; margin: 0; font-size: 15px; line-height: 1.2; font-weight: 700; }
   .adv-title-row > button { width: 25px; height: 25px; padding: 0; font-size: 16px; line-height: 1; }
   .adv-io { display: flex; gap: 4px; margin-top: 7px; }
   .adv-io button { flex: 1; padding: 3px 5px; font-size: 11px; }
-  .adv-list-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; }
-  .adv-list-scroll ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
-  .adv-list-scroll li { display: flex; align-items: center; gap: 2px; border-radius: 7px; padding: 2px; border: 1px solid transparent; }
-  .adv-list-scroll li.active { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.45); }
-  .adv-list-scroll li.drop-before { box-shadow: 0 -2px 0 var(--accent); }
-  .adv-list-scroll li.drop-after { box-shadow: 0 2px 0 var(--accent); }
-  .adv-list-scroll li.drop-into { box-shadow: inset 0 0 0 2px var(--accent); }
+  .adv-list-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 4px 6px 6px; display: flex; flex-direction: column; }
+  .adv-list-scroll ul { list-style: none; margin: 0; padding: 2px 0; display: flex; flex-direction: column; gap: 0; }
+  .adv-list-scroll li { display: flex; align-items: stretch; min-width: 0; }
   .adv-list-scroll li.dragging { opacity: 0.45; }
+  .tree-gutter { position: relative; flex: none; align-self: stretch; }
+  .tree-bar, .tree-stem { position: absolute; width: 1px; background: var(--tree-line); pointer-events: none; }
+  .tree-bar { top: -1px; bottom: -1px; }
+  .tree-stem { top: calc(50% + 7px); bottom: -1px; }
+  .tree-elbow { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+  .tree-elbow::before { content: ''; position: absolute; left: 0; top: -1px; bottom: -1px; width: 1px; background: var(--tree-line); }
+  .tree-elbow.is-last::before { bottom: 50%; }
+  .tree-elbow::after { content: ''; position: absolute; left: 0; top: 50%; width: 100%; height: 1px; background: var(--tree-line); }
+  .entry-body { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; margin: 1px 2px 1px 0; padding: 1px 2px 1px 1px; border-radius: 7px; border: 1px solid transparent; }
+  .adv-list-scroll li.active .entry-body { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.45); }
+  .adv-list-scroll li:hover .entry-body { background: rgba(var(--text-strong-rgb), 0.05); }
+  .adv-list-scroll li.active:hover .entry-body { background: rgba(var(--accent-rgb), 0.22); }
+  .adv-list-scroll li.drop-before .entry-body { box-shadow: 0 -2px 0 var(--accent); }
+  .adv-list-scroll li.drop-after .entry-body { box-shadow: 0 2px 0 var(--accent); }
+  .adv-list-scroll li.drop-into .entry-body { box-shadow: inset 0 0 0 2px var(--accent); }
   .adv-list-scroll li.is-group .entry-name { font-weight: 700; }
-  .entry-twist { width: 16px; height: 22px; flex: none; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--dim); font-size: 11px; line-height: 1; }
-  .entry-twist:hover:not(:disabled) { color: var(--text); background: transparent; box-shadow: none; }
+  .entry-twist { position: absolute; top: 0; z-index: 1; height: 100%; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--dim); font-size: 12px; line-height: 1; display: flex; align-items: center; justify-content: center; }
+  .entry-twist:hover:not(:disabled) { color: var(--text); background: transparent; box-shadow: none; border-color: transparent; }
   .entry-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; padding: 4px 5px; border: 0; background: transparent; box-shadow: none; }
-  .entry-name:hover:not(:disabled) { background: rgba(var(--text-strong-rgb), 0.06); box-shadow: none; }
+  .entry-name:hover:not(:disabled) { background: transparent; box-shadow: none; border-color: transparent; }
+  .entry-tools { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 1px; min-width: 0; max-width: 0; opacity: 0; overflow: hidden; pointer-events: none; transform: translateX(6px); transition: max-width .2s ease, opacity .16s ease, transform .2s ease; }
+  .adv-list-scroll li:hover .entry-tools, .adv-list-scroll li:focus-within .entry-tools { max-width: 50px; opacity: 1; transform: translateX(0); pointer-events: auto; }
+  .adv-list-scroll li.is-renaming .entry-tools, .adv-list-scroll li.is-renaming:hover .entry-tools, .adv-list-scroll li.is-renaming:focus-within .entry-tools { max-width: 0; opacity: 0; transform: translateX(6px); pointer-events: none; }
   .entry-tool { width: 22px; height: 22px; flex: none; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--dim); }
-  .entry-tool:hover:not(:disabled) { color: var(--text); background: rgba(var(--text-strong-rgb), 0.07); box-shadow: none; }
+  .entry-tool:hover:not(:disabled) { color: var(--text); background: rgba(var(--text-strong-rgb), 0.07); box-shadow: none; border-color: transparent; }
   .entry-rename { flex: 1; min-width: 0; padding: 3px 5px; font-size: 12px; }
   .adv-empty { color: var(--dim); font-size: 12px; margin: 8px 4px; }
   .adv-clear { margin-top: auto; padding-top: 6px; }
@@ -111,9 +130,13 @@
   #lightbox { position: fixed; inset: 0; z-index: 260; display: flex; align-items: center; justify-content: center; padding: 12px; background: rgba(0, 0, 0, 0.82); cursor: zoom-out; }
   #lightbox img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; box-shadow: 0 12px 48px rgba(0, 0, 0, 0.7); }
   .drop-hot #ed { box-shadow: inset 0 0 0 2px rgba(var(--accent-rgb), 0.65); }
-  body:not(.is-gm) .adv-list, body:not(.is-gm) .adv-toolbar { display: none; }
+  body:not(.is-gm) .adv-list, body:not(.is-gm) .adv-resize, body:not(.is-gm) .adv-toolbar { display: none; }
   body:not(.can-edit) .adv-toolbar, body:not(.can-edit) #add-entry, body:not(.can-edit) #import-btn,
   body:not(.can-edit) .adv-clear, body:not(.can-edit) .entry-tool { display: none; }
+  @media (hover: none) {
+    .entry-tools { max-width: 50px; opacity: 1; transform: none; pointer-events: auto; }
+    .adv-list-scroll li.is-renaming .entry-tools { max-width: 0; opacity: 0; pointer-events: none; }
+  }
   @media (max-width: 680px) {
     .adv-list { width: 126px; }
     .adv-io button { font-size: 10px; padding: 3px 2px; }
@@ -125,7 +148,7 @@
 </head>
 <body>
 <div class="adv-shell">
-  <aside class="adv-list">
+  <aside class="adv-list" id="adv-list">
     <div class="adv-list-head">
       <div class="adv-title-row">
         <h2 id="ui-title"></h2>
@@ -144,6 +167,7 @@
       <div class="adv-clear"><hr><button type="button" id="clear-btn"></button></div>
     </div>
   </aside>
+  <div class="adv-resize" id="adv-resize" role="separator" aria-orientation="vertical" aria-valuemin="120" aria-valuemax="560" aria-valuenow="176" tabindex="0"></div>
   <main class="adv-stage" id="stage">
     <div class="adv-tabs" id="tabs"></div>
     <p class="adv-error" id="error" hidden></p>
@@ -225,7 +249,7 @@
   var STR = {
     pl: {
       title: 'Przygoda', newEntry: 'Nowy wpis', newGroup: 'Nowa grupa', groupName: 'Grupa',
-      addInside: 'Nowy wpis w tej grupie', collapse: 'Zwiń', expand: 'Rozwiń',
+      addInside: 'Nowy wpis w tej grupie', collapse: 'Zwiń', expand: 'Rozwiń', resizeList: 'Przeciągnij, żeby zmienić szerokość',
       export: 'Eksport', import: 'Import', clear: 'Wyczyść przygodę',
       empty: 'Brak wpisów.', untitled: 'Wpis', placeholder: 'Pisz tutaj. [[Nazwa tabeli]] staje się rzutem. Zaznacz tekst, żeby podlinkować inny wpis.',
       rollTable: 'Tabela losowa', rollSearching: 'Szukam tabel…', rollRolling: 'Losowanie…',
@@ -254,7 +278,7 @@
     },
     en: {
       title: 'Adventure', newEntry: 'New entry', newGroup: 'New group', groupName: 'Group',
-      addInside: 'New entry in this group', collapse: 'Collapse', expand: 'Expand',
+      addInside: 'New entry in this group', collapse: 'Collapse', expand: 'Expand', resizeList: 'Drag to resize',
       export: 'Export', import: 'Import', clear: 'Clear adventure',
       empty: 'No entries.', untitled: 'Entry', placeholder: 'Write here. [[Table name]] becomes a roll. Select text to link another entry.',
       rollTable: 'Random table', rollSearching: 'Looking up tables…', rollRolling: 'Rolling…',
@@ -347,6 +371,11 @@
   var listSig = '';
   var tabsSig = '';
   var collapsedIds = {};
+  var listWidth = 0;
+  var listResizing = false;
+  var TREE_COL = 16;
+  var LIST_MIN = 120;
+  var LIST_MAX = 560;
   var emojiGroup = 0;
 
   function tr(key) {
@@ -467,6 +496,49 @@
     collapsedIds = next;
   }
 
+  function clampListWidth(value) {
+    var n = Math.round(Number(value));
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    if (n < LIST_MIN) return LIST_MIN;
+    if (n > LIST_MAX) return LIST_MAX;
+    return n;
+  }
+
+  function listWidthMax() {
+    var shell = document.querySelector('.adv-shell');
+    var shellW = shell ? shell.getBoundingClientRect().width : 0;
+    if (shellW < 200) return LIST_MAX;
+    return Math.max(LIST_MIN, Math.min(LIST_MAX, Math.round(shellW - 160)));
+  }
+
+  function shownListWidth() {
+    if (!listWidth) return 0;
+    return Math.min(listWidth, listWidthMax());
+  }
+
+  function paintListWidth() {
+    var list = document.getElementById('adv-list');
+    var handle = document.getElementById('adv-resize');
+    var shown = shownListWidth();
+    if (list) list.style.width = shown ? shown + 'px' : '';
+    if (handle) handle.setAttribute('aria-valuenow', String(shown || Math.round(list ? list.getBoundingClientRect().width : 176) || 176));
+  }
+
+  function applyListWidth(ui) {
+    if (listResizing) return;
+    if (ui && ui.listW != null && ui.listW !== '') {
+      var next = clampListWidth(ui.listW);
+      if (next !== listWidth) listWidth = next;
+    }
+    paintListWidth();
+  }
+
+  function setListWidth(next, persist) {
+    listWidth = Math.max(LIST_MIN, Math.min(listWidthMax(), Math.round(next)));
+    paintListWidth();
+    if (persist) writeUi(tabs, activeId, true);
+  }
+
   function byIdMap(list) {
     var map = {};
     list.forEach(function (entry) { map[entry.id] = entry; });
@@ -536,14 +608,29 @@
 
   function visibleRows() {
     var rows = [];
-    function walk(parent, depth) {
-      currentEntries.forEach(function (entry) {
-        if ((entry.parent || '') !== parent) return;
-        rows.push({ entry: entry, depth: depth });
-        if (entry.group && !collapsedIds[entry.id]) walk(entry.id, depth + 1);
+    var kids = {};
+    currentEntries.forEach(function (entry) {
+      var parent = entry.parent || '';
+      if (!kids[parent]) kids[parent] = [];
+      kids[parent].push(entry);
+    });
+    function walk(parent, depth, through) {
+      var list = kids[parent] || [];
+      list.forEach(function (entry, index) {
+        var last = index === list.length - 1;
+        var nested = kids[entry.id] || [];
+        var open = !!(entry.group && nested.length && !collapsedIds[entry.id]);
+        rows.push({ entry: entry, depth: depth, bars: through.slice(), last: last, open: open });
+        if (!open) return;
+        var next = [];
+        if (depth > 0) {
+          for (var i = 0; i < depth - 1; i++) next.push(!!through[i]);
+          next.push(!last);
+        }
+        walk(entry.id, depth + 1, next);
       });
     }
-    walk('', 0);
+    walk('', 0, []);
     return rows;
   }
 
@@ -1493,11 +1580,13 @@
 
   function uiPayload(nextTabs, nextActive) {
     var active = nextActive || activeId;
-    return {
+    var payload = {
       tabs: (nextTabs || tabs).filter(validId),
       active: validId(active) ? active : '',
       collapsed: collapsedList()
     };
+    if (listWidth) payload.listW = listWidth;
+    return payload;
   }
 
   function writeUi(nextTabs, nextActive, immediate) {
@@ -1572,6 +1661,7 @@
     });
     var ui = VTT.state.get(K_UI, {}) || {};
     applyCollapsed(ui);
+    applyListWidth(ui);
     var storedTabs = Array.isArray(ui.tabs) ? ui.tabs.filter(isPage) : [];
     var nextActive = isPage(ui.active) ? ui.active : '';
     var unique = [];
@@ -2298,6 +2388,7 @@
     set[K_ENTRIES] = nextEntries;
     set[K_SEEDED] = 1;
     set[K_UI] = { tabs: nextTabs, active: nextActive, collapsed: [] };
+    if (listWidth) set[K_UI].listW = listWidth;
     return { set: set, nextEntries: nextEntries, nextTabs: nextTabs, nextActive: nextActive };
   }
 
@@ -2460,6 +2551,52 @@
     return VTT.state.commit({ set: set, expect: expect }).then(function () { return true; }).catch(function () { return false; });
   }
 
+  function treeGutter(row) {
+    var depth = row.depth;
+    var gutter = document.createElement('span');
+    gutter.className = 'tree-gutter';
+    gutter.style.width = ((depth + 1) * TREE_COL) + 'px';
+    if (depth > 0) {
+      var level;
+      for (level = 0; level < depth - 1; level++) {
+        if (!row.bars[level]) continue;
+        var bar = document.createElement('span');
+        bar.className = 'tree-bar';
+        bar.setAttribute('aria-hidden', 'true');
+        bar.style.left = (level * TREE_COL + TREE_COL / 2) + 'px';
+        gutter.appendChild(bar);
+      }
+      var elbow = document.createElement('span');
+      elbow.className = 'tree-elbow' + (row.last ? ' is-last' : '');
+      elbow.setAttribute('aria-hidden', 'true');
+      var trunk = (depth - 1) * TREE_COL + TREE_COL / 2;
+      elbow.style.left = trunk + 'px';
+      var branchEnd = row.entry.group ? depth * TREE_COL : ((depth + 1) * TREE_COL - 2);
+      elbow.style.width = Math.max(8, branchEnd - trunk) + 'px';
+      gutter.appendChild(elbow);
+    }
+    if (row.entry.group) {
+      var twist = document.createElement('button');
+      twist.type = 'button';
+      twist.className = 'entry-twist';
+      twist.dataset.twist = row.entry.id;
+      twist.setAttribute('aria-expanded', collapsedIds[row.entry.id] ? 'false' : 'true');
+      twist.textContent = collapsedIds[row.entry.id] ? '▸' : '▾';
+      twist.title = collapsedIds[row.entry.id] ? tr('expand') : tr('collapse');
+      twist.style.left = (depth * TREE_COL) + 'px';
+      twist.style.width = TREE_COL + 'px';
+      gutter.appendChild(twist);
+      if (row.open) {
+        var stem = document.createElement('span');
+        stem.className = 'tree-stem';
+        stem.setAttribute('aria-hidden', 'true');
+        stem.style.left = (depth * TREE_COL + TREE_COL / 2) + 'px';
+        gutter.appendChild(stem);
+      }
+    }
+    return gutter;
+  }
+
   function renderList() {
     var sig = JSON.stringify([currentEntries, activeId, renamingId, editable(), collapsedList()]);
     if (sig === listSig) return;
@@ -2468,24 +2605,17 @@
     visibleRows().forEach(function (row) {
       var entry = row.entry;
       var li = document.createElement('li');
-      li.className = (entry.id === activeId ? 'active' : '') + (entry.group ? ' is-group' : '');
+      li.className = (entry.id === activeId ? 'active' : '') + (entry.group ? ' is-group' : '') + (renamingId === entry.id ? ' is-renaming' : '');
       li.dataset.id = entry.id;
-      li.style.paddingLeft = (2 + row.depth * 14) + 'px';
-      if (entry.group) {
-        var twist = document.createElement('button');
-        twist.type = 'button';
-        twist.className = 'entry-twist';
-        twist.dataset.twist = entry.id;
-        twist.textContent = collapsedIds[entry.id] ? '▸' : '▾';
-        twist.title = collapsedIds[entry.id] ? tr('expand') : tr('collapse');
-        li.appendChild(twist);
-      }
+      li.appendChild(treeGutter(row));
+      var body = document.createElement('div');
+      body.className = 'entry-body';
       if (renamingId === entry.id) {
         var input = document.createElement('input');
         input.className = 'entry-rename';
         input.value = entry.title;
         input.dataset.rename = entry.id;
-        li.appendChild(input);
+        body.appendChild(input);
         setTimeout(function () {
           input.focus();
           input.select();
@@ -2498,17 +2628,10 @@
         name.title = entry.title;
         name.textContent = entry.title;
         name.dataset.id = entry.id;
-        li.appendChild(name);
+        body.appendChild(name);
       }
-      if (entry.group) {
-        var add = document.createElement('button');
-        add.type = 'button';
-        add.className = 'entry-tool add-child';
-        add.title = tr('addInside');
-        add.textContent = '+';
-        add.dataset.id = entry.id;
-        li.appendChild(add);
-      }
+      var tools = document.createElement('span');
+      tools.className = 'entry-tools';
       var rename = document.createElement('button');
       rename.type = 'button';
       rename.className = 'entry-tool rename-entry';
@@ -2521,8 +2644,19 @@
       del.title = tr('del');
       del.textContent = '×';
       del.dataset.id = entry.id;
-      li.appendChild(rename);
-      li.appendChild(del);
+      tools.appendChild(rename);
+      tools.appendChild(del);
+      body.appendChild(tools);
+      if (entry.group) {
+        var add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'entry-tool add-child';
+        add.title = tr('addInside');
+        add.textContent = '+';
+        add.dataset.id = entry.id;
+        body.appendChild(add);
+      }
+      li.appendChild(body);
       entriesEl.appendChild(li);
     });
     emptyList.hidden = currentEntries.length !== 0;
@@ -2624,6 +2758,8 @@
     document.body.classList.toggle('can-edit', editable());
     document.body.classList.toggle('is-gm', isGm());
     document.getElementById('ui-title').textContent = tr('title');
+    document.getElementById('adv-resize').title = tr('resizeList');
+    document.getElementById('adv-resize').setAttribute('aria-label', tr('resizeList'));
     document.getElementById('add-entry').textContent = '+';
     document.getElementById('add-entry').title = tr('newEntry');
     document.getElementById('add-group').textContent = '▣';
@@ -2684,7 +2820,49 @@
     return y < rect.height / 2 ? 'before' : 'after';
   }
 
+  function bindListResize() {
+    var handle = document.getElementById('adv-resize');
+    if (!handle) return;
+    handle.addEventListener('pointerdown', function (event) {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      var list = document.getElementById('adv-list');
+      var startX = event.clientX;
+      var startW = list.getBoundingClientRect().width;
+      listResizing = true;
+      document.body.classList.add('is-resizing');
+      handle.setPointerCapture(event.pointerId);
+      function move(ev) {
+        setListWidth(startW + ev.clientX - startX, false);
+      }
+      function up() {
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', up);
+        handle.removeEventListener('pointercancel', up);
+        listResizing = false;
+        document.body.classList.remove('is-resizing');
+        writeUi(tabs, activeId, true);
+      }
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', up);
+      handle.addEventListener('pointercancel', up);
+    });
+    handle.addEventListener('keydown', function (event) {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      var list = document.getElementById('adv-list');
+      var current = shownListWidth() || list.getBoundingClientRect().width;
+      var step = event.shiftKey ? 32 : 16;
+      setListWidth(current + (event.key === 'ArrowRight' ? step : -step), true);
+    });
+    window.addEventListener('resize', function () {
+      if (listResizing) return;
+      paintListWidth();
+    });
+  }
+
   function bind() {
+    bindListResize();
     document.addEventListener('selectionchange', saveSelection);
 
     document.getElementById('add-entry').addEventListener('click', createEntry);

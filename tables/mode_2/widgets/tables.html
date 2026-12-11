@@ -75,6 +75,9 @@
   .player-wait { margin: auto; text-align: center; color: var(--dim); padding: 24px 12px; font-size: 14px; }
   .err { color: var(--danger); font-size: 12px; }
   .hint { font-size: 11px; color: var(--dim); line-height: 1.35; }
+  .name-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; }
+  .name-bar span { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+  .name-bar input { flex: 1; min-width: 0; font-weight: 700; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -109,7 +112,8 @@
       newTablePrompt: 'Nazwa nowej tabeli:',
       defTableName: 'Nowa tabela',
       confirmDel: 'Usunąć wybraną tabelę?',
-      noTables: 'Brak tabel. Utwórz nową albo zaimportuj CSV/JSON.'
+      noTables: 'Brak tabel. Utwórz nową albo zaimportuj CSV/JSON.',
+      renamePh: 'Nazwa tabeli'
     },
     en: {
       roll: 'Roll',
@@ -138,7 +142,8 @@
       newTablePrompt: 'New table name:',
       defTableName: 'New table',
       confirmDel: 'Delete selected table?',
-      noTables: 'No tables yet. Create one or import CSV/JSON.'
+      noTables: 'No tables yet. Create one or import CSV/JSON.',
+      renamePh: 'Table name'
     }
   };
 
@@ -219,6 +224,8 @@
   var animReveal = false;
   var spinInterval = null;
   var spinPreviewText = '';
+  var lastCatalogSig = '';
+  var suppressNameFocus = false;
 
   function L() { return VTT.lang === 'pl' ? STR.pl : STR.en; }
   function isGm() { return VTT.me && VTT.me.role === 'gm'; }
@@ -405,13 +412,79 @@
     return { entry: entries[0], roll: 1, total: total };
   }
 
-  function rollCurrentTable() {
-    var tbl = currentTable();
-    if (!tbl || !tbl.entries || !tbl.entries.length || !VTT.canEdit) return;
+  function clipName(name) {
+    name = String(name || '').replace(/\s+/g, ' ').trim();
+    var chars = Array.from(name);
+    if (chars.length > 80) name = chars.slice(0, 80).join('').trim();
+    return name;
+  }
+  function clipText(text, max) {
+    var chars = Array.from(String(text || ''));
+    if (chars.length <= max) return chars.join('');
+    return chars.slice(0, max).join('');
+  }
+  function myId() { return (VTT.widget && VTT.widget.id) || ''; }
+  function normName(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase(); }
+  function findTable(id, name) {
+    var list = gmTables() || [];
+    var i;
+    if (id) {
+      for (i = 0; i < list.length; i++) if (list[i] && list[i].id === id) return list[i];
+    }
+    var key = normName(name);
+    if (!key) return null;
+    for (i = 0; i < list.length; i++) {
+      if (list[i] && normName(list[i].name) === key) return list[i];
+    }
+    return null;
+  }
+  function eventForMe(data) {
+    if (!data || !data.widget) return true;
+    var alias = (VTT.widget && VTT.widget.alias) || '';
+    return data.widget === myId() || (alias && data.widget === alias);
+  }
+  function replyRoll(req, body) {
+    if (!req) return;
+    body.req = req;
+    body.widget = myId();
+    if (body.text) body.text = clipText(body.text, 700);
+    if (JSON.stringify(body).length > 3400 && body.text) body.text = clipText(body.text, 280);
+    VTT.emit('table-rolled', body, { to: '@gm' });
+  }
+  function publishCatalog(force) {
+    if (!isGm() || !myId()) return;
+    var fallback = VTT.lang === 'pl' ? 'Nowa tabela' : 'New table';
+    var tables = [];
+    (gmTables() || []).forEach(function (tbl) {
+      if (!tbl || !tbl.id) return;
+      tables.push({
+        id: String(tbl.id).slice(0, 64),
+        name: clipName(tbl.name) || fallback,
+        n: tbl.entries ? tbl.entries.length : 0
+      });
+    });
+    var payload = { widget: myId(), title: (VTT.widget && VTT.widget.title) || '', tables: tables };
+    while (tables.length && JSON.stringify(payload).length > 3500) tables.pop();
+    var sig = JSON.stringify(payload);
+    if (!force && sig === lastCatalogSig) return;
+    lastCatalogSig = sig;
+    VTT.emit('table-catalog', payload, { to: '@gm' });
+  }
+  function beginRoll(tbl, req) {
+    if (!tbl || !VTT.canEdit) {
+      replyRoll(req, { ok: false, error: VTT.canEdit ? 'missing' : 'locked', id: tbl && tbl.id, name: tbl && tbl.name });
+      return;
+    }
+    if (!tbl.entries || !tbl.entries.length) {
+      replyRoll(req, { ok: false, error: 'empty', id: tbl.id, name: tbl.name });
+      return;
+    }
+    selectedId = tbl.id;
     clearInterval(spinInterval);
     var res = pickWeighted(tbl.entries);
     var seq = ((gmDraft() && gmDraft().seq) || 0) + 1;
     var ticks = 0;
+    var token = req || '';
     spinInterval = setInterval(function () {
       ticks++;
       var sample = tbl.entries[Math.floor(Math.random() * tbl.entries.length)];
@@ -422,15 +495,40 @@
         clearInterval(spinInterval);
         spinInterval = null;
         spinPreviewText = '';
+        var text = res.entry.text;
         VTT.state.set('gm:draft', {
           tableName: tbl.name,
-          text: res.entry.text,
+          text: text,
           rollLabel: res.roll + '/' + res.total,
           seq: seq,
           ts: Date.now()
         });
+        replyRoll(token, {
+          ok: true,
+          id: tbl.id,
+          name: tbl.name,
+          text: text,
+          rollLabel: res.roll + '/' + res.total
+        });
       }
     }, 55);
+  }
+  function rollCurrentTable() {
+    var tbl = currentTable();
+    if (!tbl) return;
+    beginRoll(tbl, '');
+  }
+  function renameCurrent(raw) {
+    var cur = currentTable();
+    if (!cur || !VTT.canEdit) return;
+    var name = clipName(raw);
+    if (!name || name === cur.name) return;
+    suppressNameFocus = true;
+    updateTable(cur.id, function (tbl) {
+      tbl.name = name;
+      return tbl;
+    });
+    suppressNameFocus = false;
   }
 
   function revealDraft() {
@@ -475,6 +573,10 @@
     var cur = currentTable();
     var draft = gmDraft();
     var rev = revealed();
+    var nameEl = document.getElementById('tbl-name');
+    var keepName = !!(nameEl && document.activeElement === nameEl && !suppressNameFocus);
+    var nameDraft = keepName ? nameEl.value : '';
+    var nameCaret = keepName ? nameEl.selectionStart : 0;
 
     if (draft && draft.seq && draft.seq !== lastDraftSeq) { lastDraftSeq = draft.seq; animDraft = true; }
     if (rev && rev.seq && rev.seq !== lastRevealSeq) { lastRevealSeq = rev.seq; animReveal = true; }
@@ -530,6 +632,10 @@
       tableBody = '<div class="player-wait">' + esc(t.noTables) + '</div>';
     }
 
+    var nameBar = cur
+      ? '<div class="name-bar"><span>' + esc(t.renamePh) + '</span><input id="tbl-name" maxlength="80" autocomplete="off" placeholder="' + esc(t.renamePh) + '" title="' + esc(t.renamePh) + '" value="' + esc(cur.name) + '"' + (ed ? '' : ' disabled') + '></div>'
+      : '';
+
     document.getElementById('app').innerHTML =
       '<div class="top">' +
         '<select id="sel-table">' + list.map(function (tbl) {
@@ -539,15 +645,39 @@
         '<button type="button" id="btn-new">' + esc(t.newTable) + '</button>' +
         '<button type="button" id="btn-imp">' + esc(t.importBtn) + '</button>' +
       '</div>' +
+      nameBar +
       '<div class="main">' + importHtml + draftHtml + revHtml + tableBody + '</div>';
 
     bindGm();
+    publishCatalog(false);
+    if (keepName) {
+      var again = document.getElementById('tbl-name');
+      if (again) {
+        again.value = nameDraft;
+        again.focus();
+        try { again.setSelectionRange(nameCaret, nameCaret); } catch (err) {}
+      }
+    }
   }
 
   function bindGm() {
     var t = L();
     var sel = document.getElementById('sel-table');
     if (sel) sel.addEventListener('change', function () { selectedId = sel.value; render(); });
+    var nameInp = document.getElementById('tbl-name');
+    if (nameInp) {
+      nameInp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); nameInp.blur(); }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          var cur = currentTable();
+          nameInp.value = cur ? cur.name : '';
+          nameInp.blur();
+        }
+      });
+      nameInp.addEventListener('change', function () { renameCurrent(nameInp.value); });
+    }
     var rollBtn = document.getElementById('btn-roll');
     if (rollBtn) rollBtn.addEventListener('click', rollCurrentTable);
     var rerollBtn = document.getElementById('btn-reroll');
@@ -558,9 +688,9 @@
     if (hideBtn) hideBtn.addEventListener('click', function () { VTT.state.unset('revealed'); });
     var newBtn = document.getElementById('btn-new');
     if (newBtn) newBtn.addEventListener('click', function () {
-      var name = prompt(t.newTablePrompt, t.defTableName);
-      if (!name || !name.trim()) return;
-      var tbl = { id: uid(), name: name.trim(), entries: [] };
+      var name = clipName(prompt(t.newTablePrompt, t.defTableName));
+      if (!name) return;
+      var tbl = { id: uid(), name: name, entries: [] };
       selectedId = tbl.id;
       showEntries = true;
       VTT.state.set('gm:tables', (gmTables() || []).concat([tbl]));
@@ -673,6 +803,31 @@
 
   VTT.ready(function () {
     ensureStarter();
+    VTT.on('table-catalog-request', function () {
+      if (!isGm()) return;
+      publishCatalog(true);
+    });
+    VTT.on('table-roll', function (data) {
+      if (!isGm() || !data || !eventForMe(data)) return;
+      var tbl = findTable(data.id, data.name);
+      if (!tbl) {
+        if (data.widget) replyRoll(data.req, { ok: false, error: 'missing', id: data.id, name: data.name });
+        return;
+      }
+      beginRoll(tbl, data.req || '');
+    });
+    VTT.on('table-reveal', function (data) {
+      if (!isGm() || !data || !eventForMe(data)) return;
+      var d = gmDraft();
+      var sameText = !data.text || d && (d.text === data.text || String(d.text || '').indexOf(data.text) === 0);
+      var sameRoll = !data.rollLabel || d && d.rollLabel === data.rollLabel;
+      if (!d || !VTT.canEdit || !sameText || !sameRoll) {
+        VTT.emit('table-revealed', { req: data.req || '', ok: false }, { to: '@gm' });
+        return;
+      }
+      revealDraft();
+      VTT.emit('table-revealed', { req: data.req || '', ok: true }, { to: '@gm' });
+    });
     render();
     VTT.state.onChange(render);
     VTT.onPermission(render);

@@ -1009,6 +1009,26 @@ function vtt2SanitizeImagePath($src)
     return $src;
 }
 
+function vtt2ClipPlain($text, $max)
+{
+    $clean = preg_replace('/\s+/u', ' ', (string)$text);
+    $text = trim(is_string($clean) ? $clean : (string)$text);
+    $max = (int)$max;
+    if ($max < 1) {
+        return '';
+    }
+    if (function_exists('mb_strlen') && function_exists('mb_substr')) {
+        if (mb_strlen($text) > $max) {
+            $text = trim(mb_substr($text, 0, $max));
+        }
+        return $text;
+    }
+    if (strlen($text) > $max) {
+        $text = trim(substr($text, 0, $max));
+    }
+    return $text;
+}
+
 function vtt2SanitizeDiceExpr($expr)
 {
     $expr = trim((string)$expr);
@@ -1058,6 +1078,9 @@ function vtt2SanitizeNode(DOMNode $node)
         $entryId = null;
         $rollExpr = null;
         $imagePath = null;
+        $tableLabel = null;
+        $tableId = '';
+        $tableWidget = '';
         if ($tag === 'a' && $child->hasAttribute('data-entry-id')) {
             $candidate = (string)$child->getAttribute('data-entry-id');
             if ($candidate !== '0' && preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/', $candidate)) {
@@ -1069,6 +1092,26 @@ function vtt2SanitizeNode(DOMNode $node)
             $imagePath = vtt2SanitizeImagePath((string)$child->getAttribute('data-src'));
             if ($imagePath === null) {
                 $imagePath = vtt2SanitizeImagePath((string)$child->getAttribute('src'));
+            }
+        }
+        if ($tag === 'span' && $rollExpr === null) {
+            $spanClass = (string)$child->getAttribute('class');
+            $spanIsTable = preg_match('/(?:^|\s)adv-table(?:\s|$)/', $spanClass)
+                || $child->hasAttribute('data-table-id')
+                || $child->hasAttribute('data-widget');
+            if ($spanIsTable) {
+                $label = vtt2ClipPlain($child->textContent, 80);
+                if ($label !== '') {
+                    $tableLabel = $label;
+                    $candidate = (string)$child->getAttribute('data-table-id');
+                    if (preg_match('/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/', $candidate)) {
+                        $tableId = $candidate;
+                    }
+                    $widget = (string)$child->getAttribute('data-widget');
+                    if (preg_match('/^[A-Za-z0-9_-]{1,32}$/', $widget)) {
+                        $tableWidget = $widget;
+                    }
+                }
             }
         }
 
@@ -1086,13 +1129,17 @@ function vtt2SanitizeNode(DOMNode $node)
                     $child->setAttribute('style', $clean);
                     $keep = true;
                 }
-            } elseif ($lname === 'class' && in_array($value, ['adv-entry-link', 'adv-roll', 'adv-ref', 'swysiwyg-table'], true)) {
+            } elseif ($lname === 'class' && in_array($value, ['adv-entry-link', 'adv-roll', 'adv-table', 'adv-ref', 'swysiwyg-table'], true)) {
                 $keep = true;
             } elseif ($tag === 'a' && $lname === 'href' && preg_match('#^(https?:|mailto:|\#)#i', $value)) {
                 $keep = true;
             } elseif ($tag === 'a' && $lname === 'data-entry-id' && $entryId !== null && $value === $entryId) {
                 $keep = true;
             } elseif ($tag === 'span' && $lname === 'data-roll' && $rollExpr !== null) {
+                $keep = true;
+            } elseif ($tag === 'span' && $lname === 'data-table-id' && $tableLabel !== null && $tableId !== '' && $value === $tableId) {
+                $keep = true;
+            } elseif ($tag === 'span' && $lname === 'data-widget' && $tableLabel !== null && $tableWidget !== '' && $value === $tableWidget) {
                 $keep = true;
             } elseif ($tag === 'img' && $lname === 'data-src' && $imagePath !== null && vtt2SanitizeImagePath($value) !== null) {
                 $keep = true;
@@ -1143,7 +1190,25 @@ function vtt2SanitizeNode(DOMNode $node)
                 $child->setAttribute('data-roll', $rollExpr);
                 $child->setAttribute('contenteditable', 'false');
                 $child->removeAttribute('style');
-            } elseif ($child->getAttribute('class') === 'adv-roll') {
+            } elseif ($tableLabel !== null) {
+                while ($child->firstChild) {
+                    $child->removeChild($child->firstChild);
+                }
+                $child->appendChild($child->ownerDocument->createTextNode($tableLabel));
+                $child->setAttribute('class', 'adv-table');
+                $child->setAttribute('contenteditable', 'false');
+                $child->removeAttribute('style');
+                if ($tableId !== '') {
+                    $child->setAttribute('data-table-id', $tableId);
+                } else {
+                    $child->removeAttribute('data-table-id');
+                }
+                if ($tableWidget !== '') {
+                    $child->setAttribute('data-widget', $tableWidget);
+                } else {
+                    $child->removeAttribute('data-widget');
+                }
+            } elseif ($child->getAttribute('class') === 'adv-roll' || $child->getAttribute('class') === 'adv-table') {
                 $child->removeAttribute('class');
             }
         }

@@ -67,6 +67,20 @@
   .adv-entry-link.is-missing { color: var(--danger); text-decoration-style: solid; }
   .adv-roll { display: inline-block; padding: 0 5px; border-radius: 999px; background: rgba(var(--accent-rgb), 0.17); border: 1px solid rgba(var(--accent-rgb), 0.45); color: var(--accent-text); cursor: pointer; white-space: nowrap; }
   .adv-roll:hover { background: rgba(var(--accent-rgb), 0.28); }
+  .adv-table { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: baseline; padding: 0 6px 0 4px; border-radius: 999px; background: rgba(var(--ok-rgb), 0.14); border: 1px solid rgba(var(--ok-rgb), 0.55); color: var(--ok); cursor: pointer; white-space: nowrap; }
+  .adv-table::before { content: '🎲 '; }
+  .adv-table:hover { background: rgba(var(--ok-rgb), 0.26); }
+  .adv-table.is-missing { color: var(--danger); border-color: rgba(var(--danger-rgb), 0.7); background: rgba(var(--danger-rgb), 0.12); }
+  .adv-roll-menu { min-width: 190px; max-width: 260px; }
+  .adv-menu-label { padding: 4px 6px 2px; font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+  .adv-oracle { position: absolute; z-index: 90; width: min(280px, calc(100% - 16px)); display: flex; flex-direction: column; border: 1px solid rgba(var(--ok-rgb), 0.55); border-radius: 10px; background: rgba(var(--panel-rgb), 0.98); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48); }
+  .adv-oracle-title { display: flex; align-items: center; gap: 4px; min-height: 30px; padding: 4px 4px 4px 10px; border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.08); color: var(--ok); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+  .adv-oracle-title span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .adv-oracle-title button { width: 23px; height: 23px; padding: 0; flex: none; }
+  .adv-oracle-body { padding: 10px 10px 4px; font-size: 14px; font-weight: 700; line-height: 1.4; }
+  .adv-oracle-sub { padding: 0 10px 8px; font-size: 12px; color: var(--dim); }
+  .adv-oracle-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 8px 8px; }
+  .adv-oracle-acts button { font-size: 11px; padding: 4px 8px; }
   .adv-link-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 80; min-width: 150px; max-width: 220px; max-height: 210px; overflow: auto; padding: 4px; border-radius: 8px; border: 1px solid rgba(var(--accent-rgb), 0.4); background: rgba(var(--panel2-rgb), 0.98); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42); }
   .adv-link-menu button { display: block; width: 100%; margin: 0 0 2px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .adv-link-menu p { margin: 4px; color: var(--dim); font-size: 12px; }
@@ -148,12 +162,19 @@
         <div class="adv-group"><button type="button" id="table-btn" title="Insert table">▦</button></div>
         <div class="adv-group" id="emoji-wrap"><button type="button" id="emoji-btn" title="Insert emoji">😀</button><div class="adv-emoji" id="emoji-panel" hidden></div></div>
         <div class="adv-group" id="link-wrap"><button type="button" id="link-btn"></button><div class="adv-link-menu" id="link-menu" hidden></div></div>
+        <div class="adv-group" id="roll-wrap"><button type="button" id="roll-btn" title="Random table">🎲</button><div class="adv-link-menu adv-roll-menu" id="roll-menu" hidden></div></div>
         <div class="adv-group"><button type="button" id="asset-btn"></button></div>
       </div>
       <div class="adv-editor-box"><div id="ed" contenteditable="true"></div></div>
     </div>
     <div class="adv-only" id="only-gm" hidden></div>
     <div id="boxes"></div>
+    <div class="adv-oracle" id="oracle-pop" hidden>
+      <div class="adv-oracle-title"><span id="oracle-title"></span><button type="button" id="oracle-close">×</button></div>
+      <div class="adv-oracle-body" id="oracle-body"></div>
+      <div class="adv-oracle-sub" id="oracle-sub"></div>
+      <div class="adv-oracle-acts" id="oracle-acts"></div>
+    </div>
   </main>
 </div>
 
@@ -194,11 +215,19 @@
   var MAX_ZIP_FILES = 300;
   var MAX_WIDGET_BYTES = 390000;
   var DICE_RE = /(\d*d\d+(?:\s*[+-]\s*(?:\d*d\d+|\d+))*)/gi;
+  var TABLE_RE = /\[\[([^\[\]\r\n]{1,80})\]\]/g;
 
   var STR = {
     pl: {
       title: 'Przygoda', newEntry: 'Nowy wpis', export: 'Eksport', import: 'Import', clear: 'Wyczyść przygodę',
-      empty: 'Brak wpisów.', untitled: 'Wpis', placeholder: 'Pisz tutaj. Zaznacz tekst, żeby podlinkować inny wpis.',
+      empty: 'Brak wpisów.', untitled: 'Wpis', placeholder: 'Pisz tutaj. [[Nazwa tabeli]] staje się rzutem. Zaznacz tekst, żeby podlinkować inny wpis.',
+      rollTable: 'Tabela losowa', rollSearching: 'Szukam tabel…', rollRolling: 'Losowanie…',
+      rollEmptyMenu: 'Brak tabel. Dodaj na stół widget Tabele losowe.',
+      rollOffline: 'Widget Tabele losowe nie odpowiada. Zostaw go otwarty na stole.',
+      rollMissing: 'Nie ma tabeli o tej nazwie.', rollEmpty: 'Ta tabela nie ma pozycji.',
+      rollLocked: 'Widget Tabele losowe jest zablokowany.', rollInsert: 'Wstaw wynik',
+      rollReveal: 'Pokaż graczom', rollRevealed: 'Pokazano graczom', rollAgain: 'Losuj ponownie',
+      rollChoose: 'Wybierz tabelę', rollHint: 'Albo wpisz w tekście [[nazwa tabeli]].',
       link: 'Link do wpisu', linkEmpty: 'Najpierw zaznacz tekst w edytorze.', insertAsset: 'Wstaw obraz',
       openEntry: 'Otwórz wpis', closeBox: 'Zamknij', closeTab: 'Zamknij zakładkę', rename: 'Zmień nazwę', del: 'Usuń',
       missing: 'missing entry', onlyGm: 'Tylko Mistrz Gry widzi zarządzanie przygodą.',
@@ -217,7 +246,14 @@
     },
     en: {
       title: 'Adventure', newEntry: 'New entry', export: 'Export', import: 'Import', clear: 'Clear adventure',
-      empty: 'No entries.', untitled: 'Entry', placeholder: 'Write here. Select text to link another entry.',
+      empty: 'No entries.', untitled: 'Entry', placeholder: 'Write here. [[Table name]] becomes a roll. Select text to link another entry.',
+      rollTable: 'Random table', rollSearching: 'Looking up tables…', rollRolling: 'Rolling…',
+      rollEmptyMenu: 'No tables yet. Add the Tabele losowe widget to the desk.',
+      rollOffline: 'The Tabele losowe widget is not answering. Keep it open on the desk.',
+      rollMissing: 'No table with that name.', rollEmpty: 'That table has no entries.',
+      rollLocked: 'The Tabele losowe widget is locked.', rollInsert: 'Insert result',
+      rollReveal: 'Reveal to players', rollRevealed: 'Revealed to players', rollAgain: 'Roll again',
+      rollChoose: 'Choose a table', rollHint: 'Or type [[table name]] in the text.',
       link: 'Link entry', linkEmpty: 'Select text in the editor first.', insertAsset: 'Insert image',
       openEntry: 'Open entry', closeBox: 'Close', closeTab: 'Close tab', rename: 'Rename', del: 'Delete',
       missing: 'missing entry', onlyGm: 'Only the GM can see adventure management.',
@@ -280,6 +316,13 @@
   var saveFlight = null;
   var uiTimer = null;
   var decorateTimer = null;
+  var tableCatalog = [];
+  var catalogSeen = {};
+  var knownWidgets = [];
+  var rollPending = null;
+  var rollTimer = null;
+  var rollToken = 0;
+  var rollSeq = 0;
   var status = 'idle';
   var errorText = '';
   var acceptedId = '';
@@ -420,7 +463,7 @@
       if (remaining <= len) {
         var range = document.createRange();
         var parent = node.parentElement;
-        if (parent && parent.classList.contains('adv-roll')) {
+        if (parent && (parent.classList.contains('adv-roll') || parent.classList.contains('adv-table'))) {
           if (remaining <= 0) range.setStartBefore(parent);
           else range.setStartAfter(parent);
         } else {
@@ -450,7 +493,7 @@
       acceptNode: function (node) {
         var parent = node.parentElement;
         if (!parent) return NodeFilter.FILTER_REJECT;
-        if (parent.closest('.adv-roll, .adv-entry-link, .adv-ref, script, style')) return NodeFilter.FILTER_REJECT;
+        if (parent.closest('.adv-roll, .adv-table, .adv-entry-link, .adv-ref, script, style')) return NodeFilter.FILTER_REJECT;
         DICE_RE.lastIndex = 0;
         return DICE_RE.test(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       }
@@ -544,7 +587,9 @@
       anchor.setAttribute('href', '#');
       anchor.setAttribute('contenteditable', 'false');
     });
+    decorateTablesIn(holder);
     decorateDiceIn(holder);
+    markTableChips(holder);
     return holder.innerHTML;
   }
 
@@ -557,6 +602,10 @@
     clone.querySelectorAll('a.is-missing').forEach(function (anchor) {
       anchor.classList.remove('is-missing');
       if (anchor.getAttribute('title') === tr('missing')) anchor.removeAttribute('title');
+    });
+    clone.querySelectorAll('.adv-table').forEach(function (chip) {
+      chip.classList.remove('is-missing');
+      chip.removeAttribute('title');
     });
     var html = clone.innerHTML;
     var probe = document.createElement('div');
@@ -841,7 +890,379 @@
   }
 
   function decorate(skipNearCaret) {
-    if (decorateDiceIn(ed, { skipNearCaret: !!skipNearCaret })) publishHtml();
+    var changed = false;
+    if (decorateTablesIn(ed, { skipNearCaret: !!skipNearCaret })) changed = true;
+    if (decorateDiceIn(ed, { skipNearCaret: !!skipNearCaret })) changed = true;
+    markTableChips(ed);
+    if (changed) publishHtml();
+  }
+
+  function validTableId(id) { return /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(id || ''); }
+  function validWidgetId(id) { return /^[A-Za-z0-9_-]{1,32}$/.test(id || ''); }
+  function normTableName(s) { return String(s || '').replace(/\s+/g, ' ').trim().toLocaleLowerCase(); }
+  function lookupMatches(id, name, widget) {
+    var rows = tableCatalog;
+    if (id) {
+      var byId = rows.filter(function (row) { return row.id === id && (!widget || row.widget === widget); });
+      if (byId.length) return byId;
+    }
+    var key = normTableName(name);
+    if (!key) return [];
+    var byName = rows.filter(function (row) { return normTableName(row.name) === key; });
+    if (widget) {
+      var scoped = byName.filter(function (row) { return row.widget === widget; });
+      if (scoped.length) return scoped;
+    }
+    return byName;
+  }
+  function textHasKnownTable(text) {
+    TABLE_RE.lastIndex = 0;
+    var match = TABLE_RE.exec(text || '');
+    while (match) {
+      if (lookupMatches('', match[1], '').length) return true;
+      match = TABLE_RE.exec(text || '');
+    }
+    return false;
+  }
+  function tableChip(name, id, widget) {
+    var span = document.createElement('span');
+    span.className = 'adv-table';
+    span.setAttribute('contenteditable', 'false');
+    if (validTableId(id)) span.setAttribute('data-table-id', id);
+    if (validWidgetId(widget)) span.setAttribute('data-widget', widget);
+    span.title = tr('rollTable');
+    span.textContent = name;
+    return span;
+  }
+  function markTableChips(root) {
+    if (!root || !root.querySelectorAll) return;
+    root.querySelectorAll('.adv-table').forEach(function (chip) {
+      chip.setAttribute('contenteditable', 'false');
+      chip.title = tr('rollTable');
+      var widget = chip.getAttribute('data-widget') || '';
+      var id = chip.getAttribute('data-table-id') || '';
+      var missing = !!(widget && catalogSeen[widget] && id && !tableCatalog.some(function (row) {
+        return row.widget === widget && row.id === id;
+      }));
+      chip.classList.toggle('is-missing', missing);
+    });
+  }
+  function decorateTablesIn(root, opts) {
+    opts = opts || {};
+    var caret = null;
+    var selection = window.getSelection();
+    if (selection && selection.rangeCount > 0 && root.contains(selection.anchorNode)) {
+      try { caret = textOffset(root, selection.anchorNode, selection.anchorOffset); } catch (e) { caret = null; }
+    }
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        var parent = node.parentElement;
+        if (!parent) return NodeFilter.FILTER_REJECT;
+        if (parent.closest('.adv-roll, .adv-table, .adv-entry-link, .adv-ref, script, style')) return NodeFilter.FILTER_REJECT;
+        return textHasKnownTable(node.nodeValue || '') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var nodes = [];
+    var current = walker.nextNode();
+    while (current) {
+      nodes.push(current);
+      current = walker.nextNode();
+    }
+    var changed = false;
+    nodes.forEach(function (node) {
+      var text = node.nodeValue || '';
+      var startBase = nodeTextStart(root, node);
+      TABLE_RE.lastIndex = 0;
+      var frag = document.createDocumentFragment();
+      var last = 0;
+      var match = TABLE_RE.exec(text);
+      var wrapped = false;
+      while (match) {
+        var inner = String(match[1] || '').replace(/\s+/g, ' ').trim();
+        var hits = lookupMatches('', inner, '');
+        var local = caret == null ? null : caret - startBase;
+        var caretInside = opts.skipNearCaret && local != null && local > match.index && local < match.index + match[0].length;
+        if (!hits.length || caretInside) {
+          match = TABLE_RE.exec(text);
+          continue;
+        }
+        if (match.index > last) frag.appendChild(document.createTextNode(text.slice(last, match.index)));
+        var row = hits.length === 1 ? hits[0] : null;
+        frag.appendChild(tableChip(row ? row.name : inner, row ? row.id : '', row ? row.widget : ''));
+        last = match.index + match[0].length;
+        wrapped = true;
+        match = TABLE_RE.exec(text);
+      }
+      if (!wrapped) return;
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      node.parentNode.replaceChild(frag, node);
+      changed = true;
+    });
+    if (changed) restoreCaret(root, caret);
+    return changed;
+  }
+  function tablesOnDesk() {
+    return knownWidgets.some(function (w) { return w && w.src === 'builtin:tables.html'; });
+  }
+  function knownTableWidgets() {
+    var seen = {};
+    var out = [];
+    tableCatalog.forEach(function (row) {
+      if (seen[row.widget]) return;
+      seen[row.widget] = true;
+      out.push(row.widget);
+    });
+    return out;
+  }
+  function sawAnyCatalog() { return Object.keys(catalogSeen).length > 0; }
+  function mergeCatalog(data) {
+    if (!data || !validWidgetId(data.widget) || !Array.isArray(data.tables)) return false;
+    var next = tableCatalog.filter(function (row) { return row.widget !== data.widget; });
+    data.tables.forEach(function (tbl) {
+      if (!tbl || !validTableId(tbl.id)) return;
+      var name = String(tbl.name || '').replace(/\s+/g, ' ').trim();
+      if (!name) return;
+      next.push({
+        widget: data.widget,
+        title: String(data.title || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+        id: tbl.id,
+        name: Array.from(name).slice(0, 80).join(''),
+        n: Math.max(0, parseInt(tbl.n, 10) || 0)
+      });
+    });
+    var same = JSON.stringify(next) === JSON.stringify(tableCatalog);
+    tableCatalog = next;
+    catalogSeen[data.widget] = true;
+    return !same;
+  }
+  function requestCatalog() {
+    if (!isGm()) return;
+    VTT.emit('table-catalog-request', {}, { to: '@gm' });
+  }
+  function closeOracle() {
+    rollPending = null;
+    clearTimeout(rollTimer);
+    var pop = document.getElementById('oracle-pop');
+    if (pop) pop.hidden = true;
+  }
+  function placeOracle(x, y) {
+    var pop = document.getElementById('oracle-pop');
+    if (!pop) return;
+    var rect = stage.getBoundingClientRect();
+    pop.hidden = false;
+    var left = (x || 0) - rect.left + 10;
+    var top = (y || 0) - rect.top + 12;
+    pop.style.left = '0px';
+    pop.style.top = '0px';
+    var w = pop.offsetWidth || 260;
+    var h = pop.offsetHeight || 80;
+    left = Math.max(8, Math.min(left, Math.max(8, rect.width - w - 8)));
+    top = Math.max(40, Math.min(top, Math.max(40, rect.height - h - 8)));
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+  function addAct(parent, label, fn, disabled) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = label;
+    if (disabled) btn.disabled = true;
+    else btn.addEventListener('click', fn);
+    parent.appendChild(btn);
+  }
+  function paintOracle() {
+    var pop = document.getElementById('oracle-pop');
+    if (!pop) return;
+    if (!rollPending) { pop.hidden = true; return; }
+    var body = document.getElementById('oracle-body');
+    var sub = document.getElementById('oracle-sub');
+    var acts = document.getElementById('oracle-acts');
+    var label = (rollPending.result && rollPending.result.name) || (rollPending.row && rollPending.row.name) || rollPending.name || tr('rollTable');
+    document.getElementById('oracle-title').textContent = label;
+    body.textContent = '';
+    sub.textContent = '';
+    acts.innerHTML = '';
+    if (rollPending.status === 'wait') body.textContent = tr('rollSearching');
+    else if (rollPending.status === 'rolling') body.textContent = tr('rollRolling');
+    else if (rollPending.status === 'ok' && rollPending.result) {
+      body.textContent = rollPending.result.text || '';
+      sub.textContent = rollPending.result.rollLabel ? ('#' + rollPending.result.rollLabel) : '';
+      addAct(acts, tr('rollAgain'), function () {
+        sendTableRoll(rollPending.row || {
+          id: rollPending.result.id,
+          name: rollPending.result.name,
+          widget: rollPending.result.widget
+        });
+      });
+      if (rollPending.inEditor && rollPending.chip && rollPending.chip.isConnected && ed.contains(rollPending.chip) && editable()) {
+        addAct(acts, tr('rollInsert'), insertOracleResult);
+      }
+      addAct(acts, rollPending.revealed ? tr('rollRevealed') : tr('rollReveal'), revealOracle, !!rollPending.revealed);
+    } else if (rollPending.status === 'choose') {
+      body.textContent = tr('rollChoose');
+      var multi = knownTableWidgets().length > 1;
+      (rollPending.choices || []).forEach(function (row) {
+        addAct(acts, row.name + (multi && row.title ? ' · ' + row.title : ''), function () { sendTableRoll(row); });
+      });
+    } else if (rollPending.status === 'empty') body.textContent = tr('rollEmpty');
+    else if (rollPending.status === 'locked') body.textContent = tr('rollLocked');
+    else if (rollPending.status === 'offline') body.textContent = tr('rollOffline');
+    else body.textContent = tr('rollMissing');
+    placeOracle(rollPending.x, rollPending.y);
+  }
+  function armRollTimer(ms, expect) {
+    clearTimeout(rollTimer);
+    var token = rollPending ? rollPending.token : 0;
+    var req = rollPending ? rollPending.req : '';
+    rollTimer = setTimeout(function () {
+      if (!rollPending || rollPending.token !== token) return;
+      if (expect === 'wait' && rollPending.status === 'wait') {
+        resolvePending();
+        if (rollPending && rollPending.token === token && rollPending.status === 'wait') {
+          rollPending.status = tablesOnDesk() ? 'missing' : 'offline';
+          paintOracle();
+        }
+      } else if (expect === 'rolling' && rollPending.status === 'rolling' && rollPending.req === req) {
+        rollPending.status = 'offline';
+        paintOracle();
+      }
+    }, ms);
+  }
+  function sendTableRoll(row) {
+    if (!rollPending || !row) return;
+    var req = 'r' + (++rollSeq) + Date.now().toString(36);
+    rollPending.req = req;
+    rollPending.row = row;
+    rollPending.status = 'rolling';
+    rollPending.result = null;
+    rollPending.revealed = false;
+    paintOracle();
+    VTT.emit('table-roll', {
+      req: req,
+      id: row.id || '',
+      name: row.name || rollPending.name || '',
+      widget: row.widget || ''
+    }, { to: '@gm' });
+    armRollTimer(2200, 'rolling');
+  }
+  function resolvePending() {
+    if (!rollPending || rollPending.status !== 'wait') return;
+    var matches = lookupMatches(rollPending.id, rollPending.name, rollPending.widget);
+    if (matches.length === 1) { sendTableRoll(matches[0]); return; }
+    if (matches.length > 1) {
+      rollPending.status = 'choose';
+      rollPending.choices = matches;
+      paintOracle();
+    }
+  }
+  function stampChip(data) {
+    var chip = rollPending && rollPending.chip;
+    if (!chip || !chip.isConnected || !ed.contains(chip) || !editable() || !data) return;
+    var changed = false;
+    if (validTableId(data.id) && chip.getAttribute('data-table-id') !== data.id) {
+      chip.setAttribute('data-table-id', data.id);
+      changed = true;
+    }
+    if (validWidgetId(data.widget) && chip.getAttribute('data-widget') !== data.widget) {
+      chip.setAttribute('data-widget', data.widget);
+      changed = true;
+    }
+    chip.classList.remove('is-missing');
+    if (changed) publishHtml();
+  }
+  function insertOracleResult() {
+    if (!rollPending || !rollPending.result || !rollPending.chip || !ed.contains(rollPending.chip) || !editable()) return;
+    rollPending.chip.after(document.createTextNode(' ' + (rollPending.result.text || '')));
+    publishHtml();
+  }
+  function revealOracle() {
+    if (!rollPending || !rollPending.result) return;
+    VTT.emit('table-reveal', {
+      req: rollPending.req,
+      widget: rollPending.result.widget || '',
+      text: rollPending.result.text || '',
+      rollLabel: rollPending.result.rollLabel || ''
+    }, { to: '@gm' });
+  }
+  function openTableRoll(chip, event) {
+    rollPending = {
+      token: ++rollToken,
+      id: chip.getAttribute('data-table-id') || '',
+      name: String(chip.textContent || '').replace(/\s+/g, ' ').trim(),
+      widget: chip.getAttribute('data-widget') || '',
+      chip: chip,
+      inEditor: ed.contains(chip),
+      x: event.clientX,
+      y: event.clientY,
+      status: 'wait',
+      req: '',
+      row: null,
+      result: null,
+      revealed: false
+    };
+    if (validTableId(rollPending.id) && validWidgetId(rollPending.widget)) {
+      sendTableRoll({ id: rollPending.id, name: rollPending.name, widget: rollPending.widget });
+      return;
+    }
+    requestCatalog();
+    paintOracle();
+    resolvePending();
+    if (rollPending && rollPending.status === 'wait') armRollTimer(1600, 'wait');
+  }
+  function paintRollMenu() {
+    var menu = document.getElementById('roll-menu');
+    if (!menu) return;
+    menu.innerHTML = '';
+    if (!tableCatalog.length) {
+      var p = document.createElement('p');
+      p.textContent = tr(!tablesOnDesk() ? 'rollOffline' : (!sawAnyCatalog() ? 'rollSearching' : 'rollEmptyMenu'));
+      menu.appendChild(p);
+    } else {
+      var multi = knownTableWidgets().length > 1;
+      var lastWidget = '';
+      tableCatalog.forEach(function (row) {
+        if (multi && row.widget !== lastWidget) {
+          lastWidget = row.widget;
+          var label = document.createElement('div');
+          label.className = 'adv-menu-label';
+          label.textContent = row.title || row.widget;
+          menu.appendChild(label);
+        }
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = row.name + ' (' + (row.n || 0) + ')';
+        button.addEventListener('mousedown', function (event) { event.preventDefault(); });
+        button.addEventListener('click', function () {
+          menu.hidden = true;
+          if (editable()) placeNode(tableChip(row.name, row.id, row.widget));
+        });
+        menu.appendChild(button);
+      });
+    }
+    var hint = document.createElement('p');
+    hint.textContent = tr('rollHint');
+    menu.appendChild(hint);
+  }
+  function openRollMenu() {
+    if (!editable()) return;
+    var menu = document.getElementById('roll-menu');
+    if (!menu.hidden) { menu.hidden = true; return; }
+    saveSelection();
+    document.getElementById('link-menu').hidden = true;
+    document.getElementById('emoji-panel').hidden = true;
+    requestCatalog();
+    paintRollMenu();
+    menu.hidden = false;
+  }
+  function onTableCatalog(data) {
+    var changed = mergeCatalog(data);
+    if (changed) {
+      markTableChips(ed);
+      if (editable() && activeId) decorate(document.activeElement === ed);
+      renderBoxes();
+    }
+    var menu = document.getElementById('roll-menu');
+    if (menu && !menu.hidden) paintRollMenu();
+    if (rollPending && rollPending.status === 'wait') resolvePending();
   }
 
   function queueSave() {
@@ -1018,6 +1439,7 @@
   }
 
   function loadActiveEntry() {
+    closeOracle();
     renderedId = activeId;
     renderedBody = activeId ? htmlOf(activeId) : '';
     acceptedId = activeId || '';
@@ -1184,6 +1606,12 @@
   }
 
   function handleContentClick(event) {
+    var tableRoll = event.target.closest ? event.target.closest('.adv-table') : null;
+    if (tableRoll) {
+      event.preventDefault();
+      openTableRoll(tableRoll, event);
+      return true;
+    }
     var roll = event.target.closest ? event.target.closest('.adv-roll') : null;
     if (roll) {
       event.preventDefault();
@@ -1268,6 +1696,7 @@
   }
 
   function openLinkMenu() {
+    document.getElementById('roll-menu').hidden = true;
     saveSelection();
     var text = savedRange && !savedRange.collapsed ? savedRange.toString().trim() : '';
     var menu = document.getElementById('link-menu');
@@ -1942,6 +2371,9 @@
     document.getElementById('clear-btn').disabled = !editable() || ioBusy || !currentEntries.length;
     document.getElementById('asset-btn').disabled = !editable();
     document.getElementById('link-btn').disabled = !editable();
+    document.getElementById('roll-btn').title = tr('rollTable');
+    document.getElementById('roll-btn').disabled = !editable();
+    document.getElementById('oracle-close').title = tr('close');
     var gmView = isGm();
     onlyGm.hidden = gmView;
     onlyGm.textContent = tr('onlyGm');
@@ -2096,8 +2528,12 @@
     document.addEventListener('mousedown', function (event) {
       if (!event.target.closest('#emoji-wrap')) document.getElementById('emoji-panel').hidden = true;
       if (!event.target.closest('#link-wrap')) document.getElementById('link-menu').hidden = true;
+      if (!event.target.closest('#roll-wrap')) document.getElementById('roll-menu').hidden = true;
+      if (!event.target.closest('#oracle-pop') && !event.target.closest('.adv-table')) closeOracle();
     });
     document.getElementById('link-btn').addEventListener('click', openLinkMenu);
+    document.getElementById('roll-btn').addEventListener('click', openRollMenu);
+    document.getElementById('oracle-close').addEventListener('click', closeOracle);
     document.getElementById('asset-btn').addEventListener('click', function () {
       if (!editable()) return;
       saveSelection();
@@ -2211,13 +2647,41 @@
       lightboxImg.removeAttribute('src');
     });
     window.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && !lightbox.hidden) {
+      if (event.key !== 'Escape') return;
+      if (!lightbox.hidden) {
         event.preventDefault();
         event.stopPropagation();
         lightbox.hidden = true;
         lightboxImg.removeAttribute('src');
+        return;
+      }
+      var pop = document.getElementById('oracle-pop');
+      if (pop && !pop.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        closeOracle();
       }
     }, true);
+    VTT.on('table-catalog', onTableCatalog);
+    VTT.on('table-rolled', function (data) {
+      if (!rollPending || !data || data.req !== rollPending.req) return;
+      if (data.ok) {
+        rollPending.status = 'ok';
+        rollPending.result = data;
+        rollPending.row = { id: data.id, name: data.name, widget: data.widget };
+        stampChip(data);
+      } else if (rollPending.status !== 'ok') {
+        rollPending.status = data.error || 'missing';
+      }
+      paintOracle();
+    });
+    VTT.on('table-revealed', function (data) {
+      if (!rollPending || !data || data.req !== rollPending.req || !data.ok) return;
+      rollPending.revealed = true;
+      paintOracle();
+    });
+    VTT.widgets().then(function (list) { knownWidgets = list || []; }).catch(function () {});
+    VTT.onWidgets(function (list) { knownWidgets = list || []; });
 
     VTT.drop.on('map-asset', function (payload, info) {
       document.body.classList.remove('drop-hot');
@@ -2231,6 +2695,9 @@
 
   VTT.ready(function () {
     bind();
+    requestCatalog();
+    setTimeout(requestCatalog, 700);
+    setTimeout(requestCatalog, 1800);
     seedAdventure().finally(function () {
       syncFromState(true);
       render();

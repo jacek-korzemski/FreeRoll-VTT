@@ -388,7 +388,7 @@ function GridSizeControl({ cols, rows, onCommit }) {
 
 export default function Toolbar({
   me, account, state, apiStatus, apiFlash, hasLocal, onResetLocal,
-  autoLayout, onToggleAuto, showHorizontal, horizontal, onToggleHorizontal,
+  autoLayout, onToggleAuto, onTidy, showHorizontal, horizontal, onToggleHorizontal,
   onAdd, onFiles, onGrid, onName, presetActions, toast,
 }) {
   const name = (account && account.name) || me.name || ''
@@ -422,6 +422,15 @@ export default function Toolbar({
         onClick={onToggleAuto}
       >
         {t('autoLayout')}
+      </button>
+      <button type="button" className="icon" title={t('tidy')} aria-label={t('tidy')} onClick={onTidy}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M14.2 3.8 20.2 9.8" />
+          <path d="M12.6 8.2 4.4 16.4c-.8.8-1.2 2.4-.6 3.4 1 .4 2.6-.1 3.4-.9l8.2-8.2" />
+          <path d="M9.2 14.8 7.4 20.2" />
+          <path d="M11.4 15.6 10.2 20.4" />
+          <path d="M13.4 16.2 13.2 20.6" />
+        </svg>
       </button>
       {showHorizontal && (
         <button

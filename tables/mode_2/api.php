@@ -959,11 +959,15 @@ function vtt2SanitizeStyle($style)
         }
         $prop = strtolower(trim($pair[0]));
         $val = trim($pair[1]);
-        if (in_array($prop, ['color', 'background-color'], true) && preg_match('/^(#[0-9a-f]{3,8}|rgba?\([0-9 ,.%]+\)|[a-z]{3,20})$/i', $val)) {
+        if (in_array($prop, ['color', 'background', 'background-color'], true) && preg_match('/^(#[0-9a-f]{3,8}|rgba?\([0-9 ,.%]+\)|[a-z]{3,20})$/i', $val)) {
             $out[] = $prop . ':' . $val;
         } elseif ($prop === 'font-size' && preg_match('/^[0-9.]{1,5}(px|em|rem|%|pt)$/i', $val)) {
             $out[] = $prop . ':' . $val;
         } elseif ($prop === 'text-align' && preg_match('/^(left|right|center|justify)$/i', $val)) {
+            $out[] = $prop . ':' . $val;
+        } elseif ($prop === 'vertical-align' && preg_match('/^(top|middle|bottom|baseline)$/i', $val)) {
+            $out[] = $prop . ':' . $val;
+        } elseif ($prop === 'width' && preg_match('/^[0-9.]{1,6}(px|em|rem|%)$/i', $val)) {
             $out[] = $prop . ':' . $val;
         }
     }
@@ -1045,7 +1049,7 @@ function vtt2SanitizeNode(DOMNode $node)
 {
     static $allowed = [
         'p', 'br', 'div', 'span', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'h1', 'h2', 'h3',
-        'ul', 'ol', 'li', 'blockquote', 'hr', 'a', 'img', 'font', 'table', 'thead', 'tbody', 'tr', 'td', 'th',
+        'ul', 'ol', 'li', 'blockquote', 'hr', 'a', 'img', 'font', 'table', 'caption', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th',
     ];
     static $dropWhole = ['script', 'style', 'iframe', 'object', 'embed', 'form', 'input', 'button', 'link', 'meta', 'svg', 'math'];
 
@@ -1156,6 +1160,12 @@ function vtt2SanitizeNode(DOMNode $node)
             } elseif ($tag === 'font' && in_array($lname, ['color', 'size'], true)) {
                 $keep = true;
             } elseif (in_array($tag, ['td', 'th'], true) && in_array($lname, ['colspan', 'rowspan'], true) && ctype_digit($value)) {
+                $keep = true;
+            } elseif (in_array($tag, ['td', 'th', 'tr', 'caption'], true) && $lname === 'align' && preg_match('/^(left|right|center|justify)$/i', $value)) {
+                $keep = true;
+            } elseif (in_array($tag, ['td', 'th', 'tr'], true) && $lname === 'valign' && preg_match('/^(top|middle|bottom|baseline)$/i', $value)) {
+                $keep = true;
+            } elseif (in_array($tag, ['table', 'td', 'th'], true) && $lname === 'width' && preg_match('/^\d{1,4}(%|px)?$/i', $value)) {
                 $keep = true;
             }
             if (!$keep) {

@@ -8,7 +8,7 @@ import Toolbar from './Toolbar.jsx'
 import Desktop from './Desktop.jsx'
 import AssetBrowser from './AssetBrowser.jsx'
 import { assetUrl } from './api.js'
-import { placeWithPush, overlaps, compact, paintedCols, cellSize, findFreeSpot, resolveLocalGrids, CELL_TARGET, GRID_MAX, TABLET_MIN } from './layout.js'
+import { placeWithPush, overlaps, compact, tidy, diffGrids, paintedCols, cellSize, findFreeSpot, resolveLocalGrids, CELL_TARGET, GRID_MAX, TABLET_MIN } from './layout.js'
 
 const EMPTY_UI = { min: {}, max: null, grid: {}, autoLayout: false, horizontal: false }
 
@@ -236,6 +236,36 @@ export default function App() {
   }
   const onResetLocal = () => setUi((u) => ({ ...u, grid: {} }))
 
+  const onTidy = () => {
+    const hidden = new Set(state.widgets.filter((w) => ui.min[w.id]).map((w) => w.id))
+    const items = state.widgets
+      .filter((w) => !w.shelf)
+      .map((w) => ({ id: w.id, grid: displayGrids[w.id] || grids[w.id] || w.grid }))
+    if (!items.length) return
+    const result = tidy(items, hidden, state.layout.cols)
+    const before = {}
+    items.forEach((it) => {
+      const widget = state.widgets.find((w) => w.id === it.id)
+      before[it.id] = viewMe && viewMe.isGm ? widget.grid : (grids[it.id] || widget.grid)
+    })
+    const changes = diffGrids(before, result.grids)
+    if (viewMe && viewMe.isGm) {
+      let shelfBottom = 0
+      state.widgets.forEach((w) => {
+        if (w.shelf && w.grid) shelfBottom = Math.max(shelfBottom, w.grid.r + w.grid.h - 1)
+      })
+      const nextRows = Math.max(2, result.rows, shelfBottom)
+      const curRows = state.layout.rows
+      const ops = []
+      if (nextRows > curRows) ops.push({ op: 'layout', cols: state.layout.cols, rows: nextRows })
+      changes.forEach((c) => ops.push({ op: 'update', id: c.id, set: { grid: c.grid } }))
+      if (nextRows < curRows) ops.push({ op: 'layout', cols: state.layout.cols, rows: nextRows })
+      if (ops.length) run(ops)
+      return
+    }
+    if (changes.length) onLayout(changes)
+  }
+
   // polka (tylko MG): widget wraca na plansze w zapamietane miejsce, sasiedzi ustepuja
   const onPlaceShelf = (id) => {
     const w = state.widgets.find((x) => x.id === id)
@@ -303,6 +333,7 @@ export default function App() {
         onResetLocal={onResetLocal}
         autoLayout={ui.autoLayout}
         onToggleAuto={() => setUi((u) => ({ ...u, autoLayout: !u.autoLayout }))}
+        onTidy={onTidy}
         showHorizontal={wide}
         horizontal={ui.horizontal}
         onToggleHorizontal={() => setUi((u) => ({ ...u, horizontal: !u.horizontal }))}

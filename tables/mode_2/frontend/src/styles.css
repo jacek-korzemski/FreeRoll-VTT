@@ -271,6 +271,12 @@ button.ghost:hover:not(:disabled) {
 .app.is-switching .desktop-scroll { pointer-events: none; }
 
 /* ---------------------------------------------------------------- toolbar */
+.toolbar button.icon {
+  padding: 5px 8px;
+}
+.toolbar button.icon svg {
+  display: block;
+}
 .toolbar {
   height: var(--toolbar-h);
   flex: 0 0 var(--toolbar-h);

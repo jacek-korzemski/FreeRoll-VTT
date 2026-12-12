@@ -11,8 +11,11 @@
   body { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
   .top { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.07); background: rgba(var(--panel-rgb), 0.55); flex-wrap: wrap; }
   .top select { flex: 1 1 140px; min-width: 0; max-width: 100%; font-weight: 600; font-size: 13px; }
+  .top input.name { flex: 1 1 120px; min-width: 80px; font-weight: 700; font-size: 13px; }
   .top input[type="search"], .top input.q { flex: 1 1 110px; min-width: 0; font-size: 12px; }
   .top button { font-size: 12px; padding: 5px 10px; white-space: nowrap; }
+  .top .ask { font-size: 12px; color: var(--danger); font-weight: 700; }
+  .top .del { color: var(--danger); }
   .btn-accent {
     background: linear-gradient(180deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 76%, #000) 100%);
     color: var(--accent-text); border-color: rgba(var(--accent-hover-rgb), 0.72); font-weight: 700;
@@ -49,30 +52,33 @@
 (function () {
   var STR = {
     pl: {
-      newBtn: 'Import CSV', search: 'Szukaj...', rows: 'wierszy', del: 'Usuń tabelę', rename: 'Zmień nazwę',
+      newBtn: 'Import CSV', search: 'Szukaj...', rows: 'wierszy', del: 'Usuń', namePh: 'Nazwa tabeli',
+      delAsk: 'Usunąć?', delYes: 'Tak', delNo: 'Nie',
       impTitle: 'Nazwa tabeli', impPaste: 'Wklej dane CSV (np. z Excela), TSV lub JSON...',
       impFile: 'Wczytaj plik', impAsset: 'Z plików stołu', impGo: 'Importuj', impClose: 'Zamknij',
       impHeader: 'Pierwszy wiersz to nagłówki',
       impHint: 'CSV z Excela (średnik, przecinek lub tabulator; UTF-8 i Windows-1250). Plik może też zawierać JSON: tablicę obiektów albo {"name","columns","rows"}.',
       impEmpty: 'Nie znaleziono danych do zaimportowania.',
-      confirmDel: 'Usunąć tę tabelę?', renamePrompt: 'Nowa nazwa tabeli:', defName: 'Tabela',
+      defName: 'Tabela',
       none: 'Brak tabel. Zaimportuj CSV.', noneP: 'Mistrz Gry nie dodał jeszcze żadnych tabel.',
       noMatch: 'Brak pasujących wierszy.', col: 'Kolumna'
     },
     en: {
-      newBtn: 'Import CSV', search: 'Search...', rows: 'rows', del: 'Delete table', rename: 'Rename',
+      newBtn: 'Import CSV', search: 'Search...', rows: 'rows', del: 'Delete', namePh: 'Table name',
+      delAsk: 'Delete?', delYes: 'Yes', delNo: 'No',
       impTitle: 'Table name', impPaste: 'Paste CSV (Excel-friendly), TSV or JSON here...',
       impFile: 'Load file', impAsset: 'From table files', impGo: 'Import', impClose: 'Close',
       impHeader: 'First row is the header',
       impHint: 'Excel CSV (semicolon, comma or tab; UTF-8 and Windows-1250). JSON also works: an array of objects or {"name","columns","rows"}.',
       impEmpty: 'No data found to import.',
-      confirmDel: 'Delete this table?', renamePrompt: 'New table name:', defName: 'Table',
+      defName: 'Table',
       none: 'No tables yet. Import a CSV.', noneP: 'The Game Master has not added any tables yet.',
       noMatch: 'No matching rows.', col: 'Column'
     }
   };
 
   var selectedId = '';
+  var armDel = false;
   var showImport = false, impName = '', impRaw = '', impErr = '', impHeader = true;
   var sortCol = -1, sortDir = 1, query = '';
   var focusSearch = false;
@@ -207,12 +213,23 @@
     var active = document.activeElement;
     var keepSearch = !!(active && active.id === 'q');
     var caret = keepSearch ? active.selectionStart : 0;
+    var keepName = !!(active && active.id === 'tbl-name');
+    var nameDraft = keepName ? active.value : '';
+    var nameCaret = keepName ? active.selectionStart : 0;
 
+    var delBit = '';
+    if (cur && gm) {
+      delBit = armDel
+        ? '<span class="ask">' + esc(t.delAsk) + '</span><button type="button" class="del" id="btn-del-yes">' + esc(t.delYes) + '</button><button type="button" id="btn-del-no">' + esc(t.delNo) + '</button>'
+        : '<button type="button" class="del" id="btn-del">' + esc(t.del) + '</button>';
+    }
     var top = '<div class="top">' +
       (l.length ? '<select id="sel">' + l.map(function (x) {
         return '<option value="' + esc(x.id) + '"' + (cur && x.id === cur.id ? ' selected' : '') + '>' + esc(x.name) + ' (' + x.rows.length + ')</option>';
       }).join('') + '</select>' +
+      (gm && cur ? '<input id="tbl-name" class="name" maxlength="80" autocomplete="off" placeholder="' + esc(t.namePh) + '" value="' + esc(keepName ? nameDraft : cur.name) + '">' : '') +
       '<input type="search" class="q" id="q" placeholder="' + esc(t.search) + '" value="' + esc(query) + '">' : '<span style="flex:1"></span>') +
+      delBit +
       (gm ? '<button type="button" class="btn-accent" id="btn-imp">' + esc(t.newBtn) + '</button>' : '') +
       '</div>';
 
@@ -234,8 +251,7 @@
     if (cur) {
       var idx = viewRows(cur);
       var nums = cur.cols.map(function (_, c) { return colIsNum(cur, c); });
-      body = '<div class="meta"><span>' + idx.length + (idx.length !== cur.rows.length ? ' / ' + cur.rows.length : '') + ' ' + esc(t.rows) + '</span><span class="spacer"></span>' +
-        (gm ? '<button type="button" id="btn-ren">' + esc(t.rename) + '</button><button type="button" class="del" id="btn-del">' + esc(t.del) + '</button>' : '') + '</div>' +
+      body = '<div class="meta"><span>' + idx.length + (idx.length !== cur.rows.length ? ' / ' + cur.rows.length : '') + ' ' + esc(t.rows) + '</span></div>' +
         '<div class="wrap"><table><thead><tr><th class="idx">#</th>' + cur.cols.map(function (c, i) {
           return '<th data-c="' + i + '" class="' + (nums[i] ? 'num' : '') + '">' + esc(c) + (sortCol === i ? '<span class="arr">' + (sortDir > 0 ? '▲' : '▼') + '</span>' : '') + '</th>';
         }).join('') + '</tr></thead><tbody>' + idx.map(function (ri, n) {
@@ -254,6 +270,10 @@
       var q = document.getElementById('q');
       if (q) { q.focus(); try { q.setSelectionRange(caret, caret); } catch (e) {} }
     }
+    if (keepName) {
+      var again = document.getElementById('tbl-name');
+      if (again) { again.focus(); try { again.setSelectionRange(nameCaret, nameCaret); } catch (e2) {} }
+    }
   }
 
   function setTabs(next) { VTT.state.set('tabs', next); }
@@ -261,7 +281,7 @@
   function bind() {
     var t = L();
     var sel = document.getElementById('sel');
-    if (sel) sel.addEventListener('change', function () { selectedId = sel.value; sortCol = -1; query = ''; render(); });
+    if (sel) sel.addEventListener('change', function () { selectedId = sel.value; sortCol = -1; query = ''; armDel = false; render(); });
     var q = document.getElementById('q');
     if (q) q.addEventListener('input', function () { query = q.value; render(); });
     Array.prototype.forEach.call(document.querySelectorAll('th[data-c]'), function (th) {
@@ -274,21 +294,41 @@
     });
     var imp = document.getElementById('btn-imp');
     if (imp) imp.addEventListener('click', function () { showImport = !showImport; impErr = ''; render(); });
-    var ren = document.getElementById('btn-ren');
-    if (ren) ren.addEventListener('click', function () {
-      var cur = current(); if (!cur) return;
-      var n = String(prompt(t.renamePrompt, cur.name) || '').replace(/\s+/g, ' ').trim().slice(0, 80);
-      if (!n) return;
-      setTabs(list().map(function (x) { return x.id === cur.id ? Object.assign({}, x, { name: n }) : x; }));
-    });
+    var nameInp = document.getElementById('tbl-name');
+    if (nameInp) {
+      nameInp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') { e.preventDefault(); nameInp.blur(); }
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          var cur = current();
+          nameInp.value = cur ? cur.name : '';
+          nameInp.blur();
+        }
+      });
+      nameInp.addEventListener('change', function () {
+        var cur = current();
+        if (!cur) return;
+        var n = String(nameInp.value || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+        if (!n || n === cur.name) { nameInp.value = cur.name; return; }
+        armDel = false;
+        setTabs(list().map(function (x) { return x.id === cur.id ? Object.assign({}, x, { name: n }) : x; }));
+      });
+    }
     var del = document.getElementById('btn-del');
-    if (del) del.addEventListener('click', function () {
+    if (del) del.addEventListener('click', function () { armDel = true; render(); });
+    var delYes = document.getElementById('btn-del-yes');
+    if (delYes) delYes.addEventListener('click', function () {
       var cur = current();
-      if (!cur || !confirm(t.confirmDel)) return;
+      if (!cur) return;
       var next = list().filter(function (x) { return x.id !== cur.id; });
       selectedId = next[0] ? next[0].id : '';
+      armDel = false;
+      sortCol = -1;
+      query = '';
       setTabs(next);
     });
+    var delNo = document.getElementById('btn-del-no');
+    if (delNo) delNo.addEventListener('click', function () { armDel = false; render(); });
     if (!showImport) return;
     var iname = document.getElementById('imp-name');
     iname.addEventListener('input', function () { impName = iname.value; });

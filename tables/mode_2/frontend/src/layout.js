@@ -163,6 +163,109 @@ export function resolveLocalGrids(widgets, saved, cols) {
   return { grids, fresh }
 }
 
+/**
+ * Jednorazowe sprzątanie. Widoczne kafelki idą od lewego górnego rogu, rząd przy rzędzie,
+ * bez dziur między nimi. Moduł może urosnąć o co najwyżej 2 kratki (szerokość albo wysokość),
+ * żeby domknąć szczelinę 1–2 kratek albo wyrównać rząd. Zminimalizowane pakuje się tak samo,
+ * ale dopiero pod widocznymi, więc po wyjęciu z paska lądują na końcu.
+ * Zwraca { grids, rows } — rows to dolna krawędź ułożenia (0, gdy pusto).
+ */
+export function tidy(items, hiddenIds, cols) {
+  const hidden = hiddenIds instanceof Set ? hiddenIds : new Set(hiddenIds || [])
+  const width = Math.max(1, Math.min(GRID_MAX, cols || 1))
+  const list = (items || []).filter((it) => it && it.id && it.grid)
+  const visible = list.filter((it) => !hidden.has(it.id)).sort(byPos)
+  const parked = list.filter((it) => hidden.has(it.id)).sort(byPos)
+  const top = packBand(visible, width, 1)
+  const minStart = top.bottom > 0 ? top.bottom + 1 : 1
+  const rest = packBand(parked, width, minStart)
+  const grids = {}
+  top.placed.forEach((p) => { grids[p.id] = p.grid })
+  rest.placed.forEach((p) => { grids[p.id] = p.grid })
+  return { grids, rows: Math.min(GRID_MAX, Math.max(top.bottom, rest.bottom)) }
+}
+
+const TIDY_GROW = 2
+
+function byPos(a, b) {
+  return a.grid.r - b.grid.r || a.grid.c - b.grid.c || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+}
+
+/** Pakuje listę w pełne rzędy od `startRow`. Szczelinę 1–2 kratek domyka ostatni kafelek rzędu. */
+function packBand(list, cols, startRow) {
+  const queue = list.map((it) => {
+    const w = Math.max(1, Math.min(cols, it.grid.w || 1))
+    const h = Math.max(1, Math.min(GRID_MAX, it.grid.h || 1))
+    return { id: it.id, baseW: w, w, h }
+  })
+  const rows = []
+  while (queue.length) {
+    const row = []
+    let used = 0
+    let i = 0
+    while (i < queue.length) {
+      const item = queue[i]
+      if (used > 0 && used + item.w > cols) {
+        let fitAt = -1
+        for (let j = i + 1; j < queue.length; j++) {
+          if (used + queue[j].w <= cols) { fitAt = j; break }
+        }
+        if (fitAt >= 0) {
+          const picked = queue.splice(fitAt, 1)[0]
+          row.push(picked)
+          used += picked.w
+          continue
+        }
+        break
+      }
+      row.push(queue.splice(i, 1)[0])
+      used += row[row.length - 1].w
+    }
+    if (!row.length) {
+      const forced = queue.shift()
+      forced.w = Math.min(forced.w, cols)
+      row.push(forced)
+      used = forced.w
+    }
+    const leftover = cols - used
+    if (leftover >= 1 && leftover <= TIDY_GROW) {
+      const last = row[row.length - 1]
+      if (last.w + leftover <= last.baseW + TIDY_GROW) last.w += leftover
+    }
+    const maxH = row.reduce((m, it) => Math.max(m, it.h), 1)
+    row.forEach((it) => {
+      const need = maxH - it.h
+      if (need > 0) it.h += Math.min(TIDY_GROW, need)
+    })
+    rows.push(row)
+  }
+
+  const placed = []
+  const taken = []
+  let r = Math.max(1, startRow)
+  rows.forEach((row) => {
+    const rowH = row.reduce((m, it) => Math.max(m, it.h), 1)
+    if (r + rowH - 1 > GRID_MAX) {
+      row.forEach((it) => {
+        const spot = findFreeSpot(taken, it.w, it.h, cols)
+        placed.push({ id: it.id, grid: spot })
+        taken.push(spot)
+      })
+      return
+    }
+    let c = 1
+    row.forEach((it) => {
+      const grid = { c, r, w: it.w, h: it.h }
+      placed.push({ id: it.id, grid })
+      taken.push(grid)
+      c += it.w
+    })
+    r += rowH
+  })
+  const bottom = placed.reduce((m, p) => Math.max(m, p.grid.r + p.grid.h - 1), 0)
+  return { placed, bottom }
+}
+
 /** Dosuwa widoczne widgety do początku siatki, zachowując rozmiar. Zwraca mapę id -> grid. */
 export function compact(items, hiddenIds, cols) {
   const hidden = hiddenIds instanceof Set ? hiddenIds : new Set(hiddenIds)

@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import WidgetFrame from './WidgetFrame.jsx'
 import { t } from './i18n.js'
 import {
-  placeWithPush, diffGrids, cellSize, boardSize, gridRect, gridExtent, paintedCols,
-  CELL_TARGET, GRID_GAP, GRID_PAD, GRID_MAX,
+  placeWithPush, diffGrids, boardSize, gridRect, gridExtent, boardCols,
+  CELL, GRID_PAD, GRID_MAX_ROWS, MIN_W, MIN_H,
 } from './layout.js'
 
 const DRAG_THRESHOLD = 4
@@ -127,7 +127,7 @@ function ShareMenu({ mode, onShare }) {
   )
 }
 
-function Chrome({ widget, isGm, me, ownerName, maximized, onMin, onMax, onUpdate, onRemove, onShare, onPlacementStart }) {
+function Chrome({ widget, isGm, me, ownerName, maximized, floating, onMin, onMax, onFloat, onUpdate, onRemove, onShare, onPlacementStart }) {
   const canEditInfo = widget.editable
   // własny widget gracza: zamknięcie, tytuł i oko udostępniania, bez oka widoczności, kłódki i aliasu.
   // Cudzy udostępniony widget: tylko podgląd i plakietka właściciela.
@@ -194,6 +194,17 @@ function Chrome({ widget, isGm, me, ownerName, maximized, onMin, onMax, onUpdate
         {!!widget.owner && (own || isGm) && (
           <ShareMenu mode={share} onShare={(m) => onShare(widget.id, m)} />
         )}
+        <button
+          type="button"
+          className={floating ? 'primary' : ''}
+          title={floating ? t('floatOff') : t('float')}
+          onClick={() => onFloat(widget.id)}
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <rect x="3" y="8" width="12" height="12" rx="1" />
+            <rect x="9" y="4" width="12" height="12" rx="1" />
+          </svg>
+        </button>
         <button type="button" title={t('minimize')} onClick={() => onMin(widget)}>{'\u2013'}</button>
         <button type="button" title={maximized ? t('restore') : t('maximize')} onClick={() => onMax(widget.id, widget)}>
           {maximized ? '\u2750' : '\u25A1'}
@@ -219,9 +230,10 @@ function Flyer({ fly }) {
  * `displayGrids` to pozycje na ekranie (przy auto-ukladzie zagęszczone).
  */
 export default function Desktop({
-  state, isGm, me, mutate, pickAsset, hub, ui, grids, displayGrids, allowGrowCols, autoLayout,
+  state, isGm, me, mutate, pickAsset, hub, ui, grids, displayGrids, autoLayout,
   dragTargetId, interacting, minimized = [], shelved = [],
   onMin, onRestore, onPlaceShelf, onMax, onUpdate, onRemove, onShare, onLayout,
+  onViewWidth, onRaise, onToggleFloat, onFloatChange,
 }) {
   const scrollRef = useRef(null)
   const [viewW, setViewW] = useState(0)
@@ -251,6 +263,10 @@ export default function Desktop({
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  useEffect(() => {
+    if (onViewWidth) onViewWidth(viewW)
+  }, [viewW, onViewWidth])
 
   useEffect(() => {
     const id = requestAnimationFrame(() => setLive(true))
@@ -434,19 +450,18 @@ export default function Desktop({
     }
   }, [hub])
 
-  const cell = cellSize(viewW || (CELL_TARGET * cols), cols)
-  const shown = (w) => (placing && placing.ok && placing.grids[w.id] ? placing.grids[w.id] : (displayGrids[w.id] || grids[w.id] || w.grid))
-  const boardWidgets = state.widgets.filter((w) => !w.shelf && !ui.min[w.id])
+  const fit = boardCols(viewW)
+  const shown = (w) => (placing && placing.ok && placing.grids && placing.grids[w.id] ? placing.grids[w.id] : (displayGrids[w.id] || grids[w.id] || w.grid))
+  const boardWidgets = state.widgets.filter((w) => !w.shelf && !ui.min[w.id] && !(ui.float && ui.float[w.id]))
   const baseExtent = gridExtent(
     Object.fromEntries(boardWidgets.map((w) => [w.id, shown(w)])),
-    cols,
-    rows,
+    1,
+    1,
   )
-  const openCols = isGm ? paintedCols(viewW || (CELL_TARGET * cols), cell, cols) : cols
-  const viewCols = Math.max(openCols, placing && placing.ok ? placing.extent.cols : baseExtent.cols)
-  const viewRows = placing && placing.ok ? placing.extent.rows : baseExtent.rows
-  const size = boardSize(viewCols, viewRows, cell)
-  const step = cell + GRID_GAP
+  const viewCols = fit || cols
+  const viewRows = Math.max(1, placing && placing.ok && placing.extent ? placing.extent.rows : baseExtent.rows)
+  const size = boardSize(viewCols, viewRows)
+  const step = CELL
 
   const startMin = (widget) => {
     const el = document.querySelector(`[data-widget-shell="${widget.id}"]`)
@@ -467,37 +482,50 @@ export default function Desktop({
     if (e.button !== undefined && e.button !== 0) return
     if (ui.max === widget.id) return
     const el = e.currentTarget
+    if (onRaise) onRaise(widget.id)
+    const floated = ui.float && ui.float[widget.id]
     const baseGrid = shown(widget)
     const items = state.widgets
-      .filter((w) => !w.shelf && !ui.min[w.id])
+      .filter((w) => !w.shelf && !ui.min[w.id] && !(ui.float && ui.float[w.id]))
       .map((w) => ({ id: w.id, grid: shown(w) }))
     const base = {}
     items.forEach((it) => { base[it.id] = it.grid })
-    const start = { x: e.clientX, y: e.clientY, cell }
+    const start = { x: e.clientX, y: e.clientY }
     let active = false
     const growRows = !autoLayout
-    const growCols = isGm && allowGrowCols && !autoLayout
-    const openCols = isGm ? paintedCols(viewW, cell, cols) : cols
-    const maxC = growCols ? GRID_MAX : openCols
-    const maxR = growRows ? GRID_MAX : rows
+    const maxC = boardCols(viewW) || cols
+    const maxR = growRows ? GRID_MAX_ROWS : rows
     if (mode !== 'move') {
       e.preventDefault()
       try { el.setPointerCapture(e.pointerId) } catch (err) { /* ignore */ }
     }
 
     const compute = (ev) => {
-      const dc = Math.round((ev.clientX - start.x) / (start.cell + GRID_GAP))
-      const dr = Math.round((ev.clientY - start.y) / (start.cell + GRID_GAP))
+      if (floated) {
+        const dx = ev.clientX - start.x
+        const dy = ev.clientY - start.y
+        const next = { ...floated }
+        if (mode === 'move') {
+          next.x = Math.max(0, floated.x + dx)
+          next.y = Math.max(0, floated.y + dy)
+        } else {
+          if (mode === 'resize' || mode === 'resize-e') next.w = Math.max(MIN_W * CELL, floated.w + dx)
+          if (mode === 'resize' || mode === 'resize-s') next.h = Math.max(MIN_H * CELL, floated.h + dy)
+        }
+        return { id: widget.id, float: next, ok: true, grids: base, extent: { cols: maxC, rows: viewRows } }
+      }
+      const dc = Math.round((ev.clientX - start.x) / CELL)
+      const dr = Math.round((ev.clientY - start.y) / CELL)
       const g = { ...baseGrid }
       if (mode === 'move') {
         g.c = Math.max(1, Math.min(maxC - g.w + 1, g.c + dc))
         g.r = Math.max(1, Math.min(maxR - g.h + 1, g.r + dr))
       } else {
-        if (mode === 'resize' || mode === 'resize-e') g.w = Math.max(2, Math.min(maxC - g.c + 1, g.w + dc))
-        if (mode === 'resize' || mode === 'resize-s') g.h = Math.max(1, Math.min(maxR - g.r + 1, g.h + dr))
+        if (mode === 'resize' || mode === 'resize-e') g.w = Math.max(MIN_W, Math.min(maxC - g.c + 1, g.w + dc))
+        if (mode === 'resize' || mode === 'resize-s') g.h = Math.max(MIN_H, Math.min(maxR - g.r + 1, g.h + dr))
       }
       const res = placeWithPush(items, widget.id, g, maxC, rows)
-      const extent = res.ok ? gridExtent(res.grids, cols, res.rows) : { cols, rows }
+      const extent = res.ok ? gridExtent(res.grids, maxC, res.rows) : { cols: maxC, rows }
       return { id: widget.id, grid: g, ok: res.ok, grids: res.ok ? res.grids : base, extent }
     }
 
@@ -520,6 +548,10 @@ export default function Desktop({
       if (!commit || !active) return
       const result = compute(ev)
       if (!result.ok) return
+      if (result.float) {
+        if (onFloatChange) onFloatChange(widget.id, result.float)
+        return
+      }
       if (autoLayout) {
         onLayout([{ id: widget.id, grid: result.grid }])
         return
@@ -539,8 +571,15 @@ export default function Desktop({
     const minimized = !!ui.min[w.id] || !!w.shelf
     const maximized = ui.max === w.id && !w.shelf
     const g = extra || shown(w)
-    const rect = gridRect(g, cell)
+    const liveFloat = placing && placing.id === w.id && placing.float
+      ? placing.float
+      : (ui.float && ui.float[w.id])
+    const rect = liveFloat
+      ? { left: liveFloat.x, top: liveFloat.y, width: liveFloat.w, height: liveFloat.h }
+      : gridRect(g)
+    const z = Math.max(1, (ui.z && ui.z[w.id]) || 1)
     const cls = ['widget']
+    if (liveFloat) cls.push('is-float')
     if (minimized) cls.push('is-min')
     if (maximized) cls.push('is-max')
     if (isGm && !w.visible) cls.push('is-hidden')
@@ -554,15 +593,17 @@ export default function Desktop({
     if (zooming.includes(w.id)) cls.push('is-zoom')
     const ownerName = w.owner ? ((state.players || []).find((p) => p.id === w.owner) || {}).name || '' : ''
     return (
-      <section key={w.id} className={cls.join(' ')} style={maximized ? undefined : rect} data-widget-shell={w.id}>
+      <section key={w.id} className={cls.join(' ')} style={maximized ? undefined : { ...rect, zIndex: z }} data-widget-shell={w.id}>
         <Chrome
           widget={w}
           isGm={isGm}
           me={me}
           ownerName={ownerName}
+          floating={!!liveFloat}
           maximized={maximized}
           onMin={startMin}
           onMax={toggleMax}
+          onFloat={onToggleFloat}
           onUpdate={onUpdate}
           onRemove={onRemove}
           onShare={onShare}
@@ -592,15 +633,17 @@ export default function Desktop({
         {state.widgets.filter((w) => !w.shelf).length === 0 && leaving.length === 0 && (
           <div className="desktop-empty">{isGm ? t('empty') : t('emptyPlayer')}</div>
         )}
-        {placing && (
+        {placing && placing.grid && (
           <div
             className={'placeholder' + (placing.ok ? '' : ' is-bad')}
-            style={gridRect(placing.grid, cell)}
+            style={placing.float
+              ? { left: placing.float.x, top: placing.float.y, width: placing.float.w, height: placing.float.h }
+              : gridRect(placing.grid)}
           />
         )}
         {state.widgets.map((w) => paint(w))}
         {leaving.map((w) => (
-          <section key={'bye-' + w.id} className={'widget' + (leavingOn ? ' is-leaving' : '')} style={gridRect(w.grid, cell)}>
+          <section key={'bye-' + w.id} className={'widget' + (leavingOn ? ' is-leaving' : '')} style={gridRect(w.grid)}>
             <div className="widget-head"><span className="widget-title">{w.title}</span></div>
           </section>
         ))}

@@ -166,8 +166,14 @@
             <option value="junk_heavy">ciężka zbroja śmieciowa — 16 + Zrc max +0, Sił 15+, 40 kg, skradanie utrudnione</option>
             <option value="junk_full">pełna zbroja śmieciowa — 17 + Zrc max +0, Sił 15+, 60 kg, skradanie utrudnione</option>
             <option value="riot">pancerz szturmowy RIOT — 17 + Zrc max +2, Sił 13+, 30 kg, skradanie utrudnione</option>
+            <option value="custom">własna — wpisz bazę KP</option>
           </select>
         </label>
+      </div>
+      <div class="ns-row" data-custom-armor hidden>
+        <label class="grow">Nazwa <input data-field="armor_custom_name" type="text" autocomplete="off" placeholder="np. płaszcz z blach"></label>
+        <label>Baza KP <input data-field="armor_custom_base" type="text" class="box xs" value="10" autocomplete="off"></label>
+        <label>Limit Zrc <input data-field="armor_custom_cap" type="text" class="box xs" autocomplete="off" placeholder="puste = cała"></label>
       </div>
       <div class="ns-row">
         <label class="inline"><input data-field="armor_helm" type="checkbox"> hełm kevlarowy +1 (3 kg, 15 gb)</label>
@@ -972,7 +978,16 @@ if (typeof vtt !== 'undefined' && vtt && vtt.onMount) {
       setText('hp_note', '');
     }
     var dex = num(vtt.getField('dex_mod'));
-    var armor = ARMOR[String(vtt.getField('armor_id') || '')] || ARMOR[''];
+    var armorId = String(vtt.getField('armor_id') || '');
+    var customArmor = vtt.root.querySelector('[data-custom-armor]');
+    if (customArmor) customArmor.hidden = armorId !== 'custom';
+    var armor = ARMOR[armorId] || ARMOR[''];
+    if (armorId === 'custom') {
+      var customBase = num(vtt.getField('armor_custom_base'));
+      if (customBase === null) customBase = 10;
+      var capRaw = String(vtt.getField('armor_custom_cap') || '').trim();
+      armor = { base: customBase, cap: capRaw === '' ? null : num(capRaw), stealth: false, str: 0, kg: 0 };
+    }
     var helm = vtt.getField('armor_helm') === true;
     var shield = vtt.getField('armor_shield') === true;
     var misc = num(vtt.getField('ac_misc'));

@@ -102,7 +102,7 @@ Opcjonalny blok JSON na stronie. Serwer czyta go, gdy ktoś dodaje widget:
 |---|---|
 | `name` | Domyślny tytuł (MG może go zmienić). |
 | `category` | Grupa w menu **+ Widget**. Dozwolone: `dice` (Kości), `handouts` (Handouty), `session` (Przebieg), `comms` (Komunikacja), `scene` (Scena), `sheets` (Postacie), `draw` (Losowanie). Puste albo inne trafia do grupy Własne. |
-| `size` | Domyślna szerokość i wysokość w komórkach siatki. Wysokość startowa jest obcinana do 5. Później widget można rozciągnąć, także powyżej 5 (do 24). |
+| `size` | Domyślna szerokość i wysokość w komórkach siatki 16×16 px. Minimum to około 8×6 kratek, żeby pasek tytułu dało się chwycić. |
 | `singleton` | `true` = może istnieć tylko jedna instancja (np. okno kości). Serwer odrzuci drugą. |
 | `exports` | Klucze, które inne widgety mogą czytać. `["*"]` eksportuje wszystko. Brak na liście = prywatne. |
 | `accepts` | Rodzaje przeciąganych obiektów, które widget przyjmuje jako cel (`"*"` = każdy). |
@@ -161,6 +161,7 @@ Prywatne prefiksy kluczy (wymuszane przez serwer):
 | Wywołanie | Znaczenie |
 |---|---|
 | `VTT.roll(formuła, { label, check, target, name })` | Rzut na serwerze, zwraca obietnicę z wpisem. `check` to `lte`, `lt`, `gte` albo `gt` względem `target`. `name` to imię przy rzucie. |
+| `VTT.focus()` | Prosi pulpit, żeby ten widget wyszedł na wierzch. Jeśli był zminimalizowany, wraca z paska. |
 | `VTT.rollFate({ name, count, modifier })` | Serwer losuje kości Losu. `count` od 1 do 10 (domyślnie 4). Ścianki to `+1`, `0` i `−1`, po dwie na sześciu. Zapisuje `dice`, `modifier` i `total`. |
 | `VTT.rollL5r({ name, label, dice, totals })` | Zapisuje rzut L5R (ścianki losuje widget). |
 | `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` / `VTT.rolls.clear()` | Wspólna historia (wymaga `"rolls": true` w manifeście). `clear` jest tylko dla MG. |
@@ -338,17 +339,29 @@ Dwuklik na tytule zmienia nazwę (MG, a gracz we własnym widgecie).
 
 ## Układ, gotowe układy i półka
 
-Nowy stół ma 12 kolumn i 6 wierszy. Widget przy dodaniu bierze wysokość z `size`, ale nie wyższą niż 5 kratek. Rozciągnięcie w dół nadal dokłada wiersze, do 24.
+Kratka ma zawsze 16×16 px, bez odstępu. Od szerokości pulpitu 1024 px kolumn jest tyle, ile wejdzie w okno, i nie ma poziomego scrolla. Poniżej 1024 px kolumn zostaje tyle, co przy 1024 (64), a plansza przewija się w bok. Wiersze biorą się z widgetów: puste miejsce pod ostatnim jest ucinane, a brakujące dokładają się przy stawianiu i spychaniu. Nie ma ręcznego licznika kolumn ani wierszy.
 
-Nie ma trybu edycji układu: **przeciągasz widget za nagłówek** i **zmieniasz rozmiar prawą krawędzią, dolną krawędzią albo prawym dolnym rogiem**, zawsze. W trakcie przeciągania pojawia się siatka i podgląd docelowego miejsca. Jeśli upuścisz widget na inny, tamten ustępuje (jest spychany w dół) i oba dojeżdżają na miejsce animacją. Na szerokim ekranie komórka ma 112 px i może się zmienić tylko o 15 px, żeby siatka doszła do krawędzi. Na wąskim ekranie komórka zostaje duża (168 px), więc dwie kratki nadal mieszczą czytelny moduł, a plansza scrolluje się w bok. Plansza wyższa niż okno scrolluje się w dół. Widgetu nie da się zwęzić poniżej dwóch kratek.
+Nie ma trybu edycji układu: **przeciągasz widget za nagłówek** i **zmieniasz rozmiar prawą krawędzią, dolną krawędzią albo prawym dolnym rogiem**, zawsze. W trakcie przeciągania pojawia się siatka i podgląd docelowego miejsca. Jeśli upuścisz widget na inny, tamten ustępuje (jest spychany w dół) i oba dojeżdżają na miejsce animacją. Widgetu nie da się zwęzić poniżej około 8×6 kratek.
 
-Nowy widget staje najpierw **w prawo**, także w kolumnach, które już widać na ekranie (do 24). **W dół** spada dopiero, gdy w tej szerokości nie ma miejsca; wtedy siatka dokłada wiersze (do 24). Przeciąganie poza dolną krawędź nadal dokłada wiersze. Przycisk **Przewijanie w bok** (od szerokości tabletu) pozwala przy przeciąganiu rosnąć też w kolumnach poza ekranem. Na telefonie przycisku nie ma; poziomy scroll pojawia się tylko wtedy, gdy kolumny przy minimalnej komórce nie mieszczą się na ekranie.
+Nowy widget staje najpierw **w prawo**, w kolumnach, które widać (albo w 64 kolumnach na wąskim ekranie). **W dół** spada dopiero, gdy w tej szerokości nie ma miejsca.
+
+Obok minimalizacji, maksymalizacji i zamknięcia jest **wolny układ**. Taki widget schodzi z siatki: jego przesuwanie nie spycha innych i może leżeć na innym. Pozycja jest tylko na Twoim ekranie. Wyłączenie wolnego układu wstawia go z powrotem w kratki. Wyjęcie widgetu z paska zminimalizowanych, złapanie go i prośba widgetu `VTT.focus()` kładą go na wierzchu, niezależnie od kolejności dodania.
+
+Zakładka nieaktywnego gracza (nie MG) ma krzyżyk. Usuwa jego profil i widgety, w tym kartę. Aktywnego gracza nie da się usunąć. Jeśli zaloguje się w trakcie usuwania albo później tym samym imieniem, dostaje pusty profil i czystą kartę.
 
 - **MG**: układ stołu jest wspólny, a oko, kłódka i gotowe układy działają na nim.
-- **Gracz** nie czyta współrzędnych MG. Widget, który MG mu pokaże (oko, zejście z półki), i jego własny nowy widget trafiają na **pierwszą wolną kratkę jego pulpitu** (od lewej, wiersz po wierszu, w szerokości stołu; gdy brak miejsca, dochodzi wiersz tylko u niego). Rozmiar bierze się z widgetu w chwili położenia. Pozycje zapisują się w profilu gracza (`ui.grid`): przesunięcie albo zmiana rozmiaru u MG nie rusza kopii u gracza, a widget, który już leży i dalej jest widoczny, zostaje tam, gdzie gracz go położył. Schowanie widgetu okiem albo półką kasuje zapis, więc następne pokazanie znowu szuka wolnego miejsca. **Resetuj mój układ** czyści pozycje i układa od nowa wszystko, co gracz właśnie widzi (nie przywraca współrzędnych MG). W zakładce gracza MG układa jego pulpit tak samo.
+- **Gracz** nie czyta współrzędnych MG. Widget, który MG mu pokaże (oko, zejście z półki), i jego własny nowy widget trafiają na **pierwszą wolną kratkę jego pulpitu** (od lewej, wiersz po wierszu, w szerokości jego pulpitu; gdy brak miejsca, dochodzi wiersz tylko u niego). Rozmiar bierze się z widgetu w chwili położenia. Pozycje zapisują się w profilu gracza (`ui.grid`): przesunięcie albo zmiana rozmiaru u MG nie rusza kopii u gracza, a widget, który już leży i dalej jest widoczny, zostaje tam, gdzie gracz go położył. Schowanie widgetu okiem albo półką kasuje zapis, więc następne pokazanie znowu szuka wolnego miejsca. **Resetuj mój układ** czyści pozycje i układa od nowa wszystko, co gracz właśnie widzi (nie przywraca współrzędnych MG). W zakładce gracza MG układa jego pulpit tak samo.
 - **Gotowe układy (MG)**: pigułki w górnym pasku (np. `Narracja | Walka | Mapa`). Przycisk `+` zapisuje bieżące rozmieszczenie pod nową nazwą, a klik w pigułkę przełącza wszystkich naraz. Układ pamięta dla każdego widgetu pozycję, oko (pokazany lub ukryty) i kłódkę oraz rozmiar siatki. Przy aktywnym układzie `*` znaczy "zmieniony od zapisu". Wtedy przycisk ze strzałkami nadpisuje układ bieżącym stanem, ołówek zmienia nazwę, a krzyżyk usuwa układ. Maksymalnie 20 układów.
 - **Półka**: przełączenie na układ zdejmuje z planszy widgety, których w nim nie ma. Zachowują dane, gracze ich nie widzą i nie zajmują miejsca, więc różne układy mogą używać tych samych komórek. MG widzi je jako przerywane pigułki na dole; klik odkłada widget tam, gdzie był (sąsiedzi robią miejsce). Minimalizacja i maksymalizacja są lokalne dla ekranu i nie należą do układów.
-- **Auto-układ**: przełącznik na pasku, tylko na Twoim ekranie. Po zminimalizowaniu widgetu pozostałe dosuwają się do początku siatki. Po przywróceniu wracają na zapisane miejsca. Przeciąganie zapisuje nowe miejsce tylko tego widgetu.
+- **Auto-układ**: przełącznik na pasku, tylko na Twoim ekranie. Po zminimalizowaniu widgetu pozostałe dosuwają się do początku siatki. Po przywróceniu wracają na zapisane miejsca. Przeciąganie zapisuje nowe miejsce tylko tego widgetu. Widget w wolnym układzie nie wchodzi w to upakowanie.
+
+**Makra** (`macros.html`) pokazują rzuty z kart postaci (`data-roll` w szablonie). Formuła `@pole` jest czytana jako `@alias.pole`. Gdy kart jest więcej, nazwa makra dostaje przedrostek aliasu; drugi taki sam widget ma alias z `-2`. Własne makra dopisuje się w widgecie i też biorą pola z wybranej karty.
+
+**Karty** (`cards.html`): gracze widzą pasek miniaturek, tak jak MG. Gdy MG pokaże nową kartę, u gracza wychodzi ona na wierzch z animacją, a widget talii dostaje fokus (`VTT.focus()`), także gdy był zminimalizowany.
+
+**Karta postaci** ma przełącznik jasny / ciemny (zapis `tone` w danych widgetu, widać go cały stół). Szablon L5R tego przełącznika nie używa. Przy broni i pancerzu, gdzie lista jest zamknięta (Shadowdark v2, pancerz Neuroshimy), jest opcja wpisania własnej rzeczy. L5R zostaje bez zmian.
+
+W panelu zarządzania stołami, na karcie stołu z widgetami, **Widgety** otwiera listę typów (wbudowane i pliki z `files/widgets`). Odznaczenie chowa typ z menu i z pulpitu. Dane zostają w `data/state.json`. Lista wyłączeń jest w `data/disabled-widgets.json` i przeżywa aktualizację stołu.
 
 ## Pliki (assety)
 

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Character sheet</title>
 <script type="application/json" id="vtt-manifest">
-{ "name": "Karta postaci", "category": "sheets", "size": [5, 5], "exports": ["*"], "accepts": ["fate-token"] }
+{ "name": "Karta postaci", "category": "sheets", "size": [38, 38], "exports": ["*"], "accepts": ["fate-token"] }
 </script>
 <style>
   html, body { height: 100%; }
@@ -31,12 +31,54 @@
   input.circle { width: 52px; height: 52px; border-radius: 50%; text-align: center; font-size: 18px; font-weight: 700; }
   .roll-btn { padding: 1px 8px; }
   table { max-width: 100%; }
+  #tone { flex: 0 0 auto; }
+
+  html[data-tone="light"] {
+    color-scheme: light;
+    --bg: #f6f1e6; --panel: #fffaf3; --panel2: #efe4d0; --text: #24180f; --dim: #6b5340;
+    --accent: #8a4b2f; --accent-text: #fffaf3; --border: #c4ae90;
+    --text-strong-rgb: 36, 24, 15; --panel-rgb: 255, 250, 243; --accent-rgb: 138, 75, 47;
+    background: var(--bg); color: var(--text);
+  }
+  html[data-tone="dark"] {
+    color-scheme: dark;
+    --bg: #16130f; --panel: #241c16; --panel2: #2e261e; --text: #f3ead8; --dim: #b7a48c;
+    --accent: #e0a045; --accent-text: #1a140f; --border: #5c4a38;
+    background: var(--bg); color: var(--text);
+  }
+  html[data-tone="light"] .sd-sheet,
+  html[data-tone="light"] .sd { background: #f4efe4; color: #24180f; }
+  html[data-tone="dark"] .sd-sheet,
+  html[data-tone="dark"] .sd { background: #1a140f; color: #f3ead8; }
+  html[data-tone="light"] .sd-sheet input, html[data-tone="light"] .sd-sheet textarea, html[data-tone="light"] .sd-sheet select,
+  html[data-tone="light"] .sd input, html[data-tone="light"] .sd textarea, html[data-tone="light"] .sd select,
+  html[data-tone="light"] .ns input, html[data-tone="light"] .ns textarea, html[data-tone="light"] .ns select,
+  html[data-tone="light"] .mb input, html[data-tone="light"] .mb textarea, html[data-tone="light"] .mb select,
+  html[data-tone="light"] .md input, html[data-tone="light"] .md textarea, html[data-tone="light"] .md select {
+    background: #fffaf3; color: #24180f; border-color: #c4ae90;
+  }
+  html[data-tone="dark"] .sd-sheet input, html[data-tone="dark"] .sd-sheet textarea, html[data-tone="dark"] .sd-sheet select,
+  html[data-tone="dark"] .sd input, html[data-tone="dark"] .sd textarea, html[data-tone="dark"] .sd select,
+  html[data-tone="dark"] .ns input, html[data-tone="dark"] .ns textarea, html[data-tone="dark"] .ns select,
+  html[data-tone="dark"] .mb input, html[data-tone="dark"] .mb textarea, html[data-tone="dark"] .mb select,
+  html[data-tone="dark"] .md input, html[data-tone="dark"] .md textarea, html[data-tone="dark"] .md select {
+    background: #2a231c; color: #f3ead8; border-color: #5c4a38;
+  }
+  html[data-tone="light"] .ns { background: #f6f1e6; color: #24180f; }
+  html[data-tone="dark"] .ns { background: #16130f; color: #f3ead8; }
+  html[data-tone="light"] .mb { background: #f7f3e4; color: #1a140c; }
+  html[data-tone="light"] .mb h1 { color: #a68412; }
+  html[data-tone="dark"] .mb { background: #12110c; color: #f3e27a; }
+  html[data-tone="light"] .md { background: #f8efe8; color: #2a120c; }
+  html[data-tone="light"] .md h1 { color: #c43224; }
+  html[data-tone="dark"] .md { background: #140806; color: #f0d2c0; }
 </style>
 <style id="tpl-style"></style>
 </head>
 <body>
 <div id="top" hidden>
   <select id="tpl"></select>
+  <button id="tone" type="button" title="Jasny albo ciemny wygląd karty">Motyw</button>
   <button id="reload" title="Reload template">&#8635;</button>
 </div>
 <div id="sheet"><div id="msg"></div></div>
@@ -270,6 +312,24 @@
 
   function showMessage(text) { sheet.innerHTML = ''; var d = document.createElement('div'); d.id = 'msg'; d.textContent = text; sheet.appendChild(d); }
 
+  function isL5rTemplate(path) {
+    return /l5r/i.test(String(path || ''));
+  }
+  function applyTone() {
+    var path = VTT.state.get('template', '') || '';
+    var btn = document.getElementById('tone');
+    if (isL5rTemplate(path)) {
+      document.documentElement.removeAttribute('data-tone');
+      if (btn) btn.hidden = true;
+      return;
+    }
+    if (btn) btn.hidden = false;
+    var tone = VTT.state.get('tone', '') || '';
+    if (tone === 'light' || tone === 'dark') document.documentElement.setAttribute('data-tone', tone);
+    else document.documentElement.removeAttribute('data-tone');
+    if (btn) btn.textContent = tone === 'light' ? 'Ciemny' : 'Jasny';
+  }
+
   function loadTemplate(path) {
     loaded = path;
     cleanupTemplateScripts();
@@ -353,8 +413,14 @@
     loadTemplate(VTT.state.get('template', ''));
     renderFate();
 
-    document.getElementById('tpl').addEventListener('change', function (e) { VTT.state.set('template', e.target.value); });
+    document.getElementById('tpl').addEventListener('change', function (e) { VTT.state.set('template', e.target.value); applyTone(); });
+    document.getElementById('tone').addEventListener('click', function () {
+      if (!VTT.canEdit) return;
+      var cur = VTT.state.get('tone', '') || '';
+      VTT.state.set('tone', cur === 'light' ? 'dark' : 'light');
+    });
     document.getElementById('reload').addEventListener('click', function () { loadTemplate(VTT.state.get('template', '')); });
+    applyTone();
 
     VTT.onPermission(setDisabled);
     VTT.state.onChange(function (changes) {
@@ -363,6 +429,7 @@
         if (sel.value !== (changes.template || '')) sel.value = changes.template || '';
         if (changes.template !== loaded) loadTemplate(changes.template || '');
       }
+      if ('tone' in changes || 'template' in changes) applyTone();
       if ('fate' in changes) renderFate();
       refreshFields(changes);
     });

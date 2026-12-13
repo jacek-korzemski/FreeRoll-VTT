@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Makra</title>
+<script type="application/json" id="vtt-manifest">
+{ "name": "Makra", "category": "dice", "size": [30, 24] }
+</script>
+<style>
+  body { display: flex; flex-direction: column; gap: 8px; }
+  h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .rolls, .own { display: flex; flex-wrap: wrap; gap: 6px; }
+  button.macro {
+    display: inline-flex; align-items: center; gap: 6px;
+    text-align: left; max-width: 100%;
+  }
+  button.macro span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  form input, form select { flex: 1 1 120px; min-width: 0; }
+  .row { display: flex; gap: 4px; align-items: center; max-width: 100%; }
+  .row .x { flex: 0 0 auto; padding: 2px 7px; }
+  .empty { color: var(--dim); margin: 0; }
+</style>
+</head>
+<body>
+<h2 id="live-title">Z kart</h2>
+<div class="rolls" id="live"></div>
+<p class="empty" id="live-empty">Brak kart postaci z rzutami.</p>
+<h2>Własne</h2>
+<form id="form">
+  <input id="name" placeholder="Nazwa" maxlength="40">
+  <input id="expr" placeholder="np. d20+@str_mod" maxlength="120">
+  <select id="sheet"></select>
+  <button type="submit">Dodaj</button>
+</form>
+<div class="own" id="own"></div>
+<script>
+(function () {
+  var live = document.getElementById('live');
+  var liveEmpty = document.getElementById('live-empty');
+  var own = document.getElementById('own');
+  var form = document.getElementById('form');
+  var nameEl = document.getElementById('name');
+  var exprEl = document.getElementById('expr');
+  var sheetEl = document.getElementById('sheet');
+  var sheets = [];
+  var htmlCache = {};
+  var timer = 0;
+
+  function isSheet(w) {
+    return w && String(w.src || '').indexOf('sheet.html') >= 0;
+  }
+  function customs() {
+    var list = VTT.state.get('custom', []);
+    return Array.isArray(list) ? list.filter(function (m) { return m && m.expression; }) : [];
+  }
+  function qualify(expr, alias) {
+    return String(expr || '').replace(/(^|[^A-Za-z0-9_])@\{?([A-Za-z_][\w]*)\}?(?!\.)/g, function (all, pre, field) {
+      return pre + '@' + alias + '.' + field;
+    });
+  }
+  function prefix(text, sheet) {
+    if (sheets.length < 2) return text;
+    return (sheet.alias || sheet.title || 'karta') + ': ' + text;
+  }
+  function rollsFromHtml(html) {
+    var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    var out = [];
+    var seen = {};
+    Array.prototype.forEach.call(doc.querySelectorAll('[data-roll]'), function (el) {
+      var expr = (el.getAttribute('data-roll') || '').trim();
+      if (!expr) return;
+      var label = (el.getAttribute('data-roll-label') || el.textContent || expr).replace(/\s+/g, ' ').trim();
+      var key = label + '\n' + expr;
+      if (seen[key]) return;
+      seen[key] = true;
+      out.push({ label: label || expr, expr: expr });
+    });
+    return out;
+  }
+  function roll(formula, label) {
+    VTT.roll(formula, { label: label }).catch(function (err) { console.warn(err.message); });
+  }
+  function paintOwn() {
+    own.innerHTML = '';
+    customs().forEach(function (macro) {
+      var sheet = null;
+      sheets.forEach(function (s) { if (s.alias === macro.sheetAlias) sheet = s; });
+      var row = document.createElement('div');
+      row.className = 'row';
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'macro';
+      var shown = sheet ? prefix(macro.name || macro.expression, sheet) : (macro.name || macro.expression);
+      btn.innerHTML = '<span></span>';
+      btn.querySelector('span').textContent = shown;
+      btn.title = macro.expression;
+      btn.addEventListener('click', function () {
+        var formula = sheet ? qualify(macro.expression, sheet.alias) : macro.expression;
+        roll(formula, shown);
+      });
+      row.appendChild(btn);
+      if (VTT.canEdit) {
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'x';
+        x.textContent = '×';
+        x.title = 'Usuń';
+        x.addEventListener('click', function () {
+          VTT.state.set('custom', customs().filter(function (m) { return m.id !== macro.id; }));
+        });
+        row.appendChild(x);
+      }
+      own.appendChild(row);
+    });
+    form.hidden = !VTT.canEdit;
+  }
+  function paintSheetSelect() {
+    var cur = sheetEl.value;
+    sheetEl.innerHTML = '';
+    sheets.forEach(function (s) {
+      var o = document.createElement('option');
+      o.value = s.alias;
+      o.textContent = sheets.length > 1 ? (s.alias || s.title) : (s.title || s.alias);
+      sheetEl.appendChild(o);
+    });
+    if (cur) sheetEl.value = cur;
+    sheetEl.hidden = sheets.length < 2;
+  }
+  function paintLive(groups) {
+    live.innerHTML = '';
+    var count = 0;
+    groups.forEach(function (group) {
+      group.rolls.forEach(function (item) {
+        count += 1;
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'macro';
+        var shown = prefix(item.label, group.sheet);
+        btn.innerHTML = '<span></span>';
+        btn.querySelector('span').textContent = shown;
+        btn.title = qualify(item.expr, group.sheet.alias);
+        btn.addEventListener('click', function () {
+          roll(qualify(item.expr, group.sheet.alias), shown);
+        });
+        live.appendChild(btn);
+      });
+    });
+    liveEmpty.hidden = count > 0;
+  }
+  function loadSheets(list) {
+    sheets = (list || []).filter(isSheet);
+    paintSheetSelect();
+    paintOwn();
+    var jobs = sheets.map(function (sheet) {
+      return VTT.read(sheet.alias, 'template').then(function (path) {
+        if (!path) return { sheet: sheet, rolls: [] };
+        if (htmlCache[path]) return { sheet: sheet, rolls: rollsFromHtml(htmlCache[path]) };
+        return VTT.assets.read(path, 'text').then(function (html) {
+          htmlCache[path] = html || '';
+          return { sheet: sheet, rolls: rollsFromHtml(htmlCache[path]) };
+        });
+      }).catch(function () { return { sheet: sheet, rolls: [] }; });
+    });
+    Promise.all(jobs).then(paintLive).catch(function () { paintLive([]); });
+  }
+  function schedule(list) {
+    clearTimeout(timer);
+    timer = setTimeout(function () { loadSheets(list); }, 40);
+  }
+
+  VTT.ready(function () {
+    VTT.widgets().then(schedule).catch(function () { schedule([]); });
+    VTT.onWidgets(schedule);
+    VTT.state.onChange(function (changes) {
+      if ('custom' in changes) paintOwn();
+    });
+    VTT.onPermission(function () { paintOwn(); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!VTT.canEdit) return;
+      var expression = exprEl.value.trim();
+      if (!expression) return;
+      var list = customs();
+      if (list.length >= 40) return;
+      list.push({
+        id: 'm' + Date.now().toString(36),
+        name: nameEl.value.trim() || expression,
+        expression: expression,
+        sheetAlias: sheetEl.value || (sheets[0] ? sheets[0].alias : '')
+      });
+      VTT.state.set('custom', list);
+      nameEl.value = '';
+      exprEl.value = '';
+    });
+  });
+})();
+</script>
+</body>
+</html>

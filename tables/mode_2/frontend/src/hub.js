@@ -443,6 +443,9 @@ export class Hub {
             this.reply(id, m.id, null, err.message)
           }
           break
+        case 'focus':
+          if (this.ctx.onFocus) this.ctx.onFocus(id)
+          break
         case 'roll':
           try {
             const body = m.type === 'l5r'

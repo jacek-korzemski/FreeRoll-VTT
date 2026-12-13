@@ -102,7 +102,7 @@ An optional JSON block in the page. The server reads it when someone adds the wi
 |---|---|
 | `name` | Default title (the GM can rename it). |
 | `category` | Group in the **+ Widget** menu. Allowed: `dice`, `handouts`, `session` (Trackers), `comms`, `scene`, `sheets`, `draw` (Random). Empty or anything else lands in Custom. |
-| `size` | Default width and height in grid cells. The starting height is capped at 5. A widget can be resized afterwards, including past 5 (up to 24). |
+| `size` | Default width and height in 16×16 px grid cells. The minimum is about 8×6 cells so the title bar can be grabbed. |
 | `singleton` | `true` = only one instance may exist (for example the dice window). The server rejects a second one. |
 | `exports` | Keys other widgets may read from this widget. `["*"]` exports everything. Not listed = private. |
 | `accepts` | Drag kinds this widget accepts as a drop target (`"*"` = any). |
@@ -161,6 +161,7 @@ Server-enforced private key prefixes:
 | Call | Meaning |
 |---|---|
 | `VTT.roll(formula, { label, check, target, name })` | Rolls on the server and returns a promise with the entry. `check` is `lte`, `lt`, `gte` or `gt` against `target`. `name` is the name stored with the roll. |
+| `VTT.focus()` | Asks the desktop to bring this widget to the front. If it was minimized, it comes back from the bar. |
 | `VTT.rollFate({ name, count, modifier })` | The server rolls Fate dice. `count` is 1–10 (default 4). Faces are `+1`, `0` and `−1`, two of each. Stores `dice`, `modifier` and `total`. |
 | `VTT.rollL5r({ name, label, dice, totals })` | Stores an L5R roll (the widget rolls the faces). |
 | `VTT.rolls.list()` / `VTT.rolls.onChange(fn)` / `VTT.rolls.clear()` | Shared history (needs `"rolls": true` in the manifest). `clear` is GM only. |
@@ -338,17 +339,29 @@ Double-click the title to rename (GM, and the player on their own widget).
 
 ## Layout, ready-made layouts and the shelf
 
-A new table starts at 12 columns by 6 rows. A widget is added at the height from `size`, and never taller than 5 cells. Stretching it downward still grows the grid, up to 24 rows.
+A cell is always 16×16 px, with no gap. At a desktop width of 1024 px or more there are as many columns as fit, and no horizontal scroll. Below 1024 px the column count stays at the 1024 px count (64) and the board scrolls sideways. Rows follow the widgets: empty space under the last one is cut, and missing rows are added when placing or pushing. There is no manual column or row counter.
 
-There is no layout edit mode: **drag a widget by its header** and **resize it with the right edge, bottom edge or bottom-right corner**, at any time. A grid and a preview of the target place appear while you drag. If you drop a widget on another one, the other widget makes room (it is pushed down) and both animate into place. On a wide screen a cell is 112 px and may change by only 15 px so the grid meets the window edge. On a narrow screen the cell stays large (168 px), so two cells still hold a readable module and the board scrolls sideways. A board taller than the window scrolls down. A widget cannot be resized below two cells wide.
+There is no layout edit mode: **drag a widget by its header** and **resize it with the right edge, bottom edge or bottom-right corner**, at any time. A grid and a preview of the target place appear while you drag. If you drop a widget on another one, the other widget makes room (it is pushed down) and both animate into place. A widget cannot be resized below about 8×6 cells.
 
-A new widget is placed **to the right** first, including columns that are already visible on screen (up to 24). It drops **down** only when that width has no room; the grid then grows rows (up to 24). Dragging past the bottom edge still adds rows. **Horizontal scroll** (from tablet width up) lets a drag grow columns past the screen as well. On a phone the button is hidden; sideways scrolling appears only when the columns at the minimum cell size do not fit the screen.
+A new widget is placed **to the right** first, in the columns on screen (or in the 64 columns on a narrow screen). It drops **down** only when that width has no room.
+
+Next to minimize, maximize and close there is **free position**. That widget leaves the grid: moving it does not push the others and it can sit on top of another one. The position is only on your screen. Turning free position off snaps it back onto the grid. Restoring a widget from the minimized bar, grabbing it, or a widget calling `VTT.focus()` puts it in front, regardless of the order it was added.
+
+An inactive player's tab (not the GM) has a close mark. It removes their profile and widgets, including the character sheet. An active player cannot be removed. If they log in during the removal or later with the same name, they get an empty profile and a blank sheet.
 
 - **GM**: the table arrangement is shared, and the eye, padlock and ready-made layouts act on it.
-- **Player**: the GM's coordinates are not used. A widget the GM shows (eye, or taken off the shelf) and the player's own new widget land on the **first free cell of that player's desktop** (from the left, row by row, within the table width; when there is no room, a row is added for that player only). The size comes from the widget at the moment it is placed. Positions are stored in the player's profile (`ui.grid`): moving or resizing a widget on the GM side does not touch the player's copy, and a widget that already sits there and stays visible keeps the place the player gave it. Hiding a widget with the eye or the shelf drops the stored position, so the next time it is shown it looks for a free spot again. **Reset my layout** clears the positions and arranges everything the player currently sees again (it does not bring back the GM's coordinates). In a player's tab the GM arranges that player's desktop the same way.
+- **Player**: the GM's coordinates are not used. A widget the GM shows (eye, or taken off the shelf) and the player's own new widget land on the **first free cell of that player's desktop** (from the left, row by row, within that player's desktop width; when there is no room, a row is added for that player only). The size comes from the widget at the moment it is placed. Positions are stored in the player's profile (`ui.grid`): moving or resizing a widget on the GM side does not touch the player's copy, and a widget that already sits there and stays visible keeps the place the player gave it. Hiding a widget with the eye or the shelf drops the stored position, so the next time it is shown it looks for a free spot again. **Reset my layout** clears the positions and arranges everything the player currently sees again (it does not bring back the GM's coordinates). In a player's tab the GM arranges that player's desktop the same way.
 - **Ready-made layouts (GM)**: the pills in the top bar (for example `Narration | Combat | Map`). The `+` button saves the current arrangement under a new name; a click on a pill switches everybody to it at once. A layout stores for each widget: position, eye (shown or hidden) and padlock, and the grid size. For the active layout a `*` means "changed since saved". Then the arrows button overwrites the layout with the current state; the pencil renames it and the cross deletes it. At most 20 layouts.
 - **Shelf**: switching to a layout moves the widgets that are not in it off the board. They keep their data, are not visible to players and do not take any place, so different layouts can use the same cells. The GM sees them as dashed pills at the bottom; a click puts the widget back where it was (neighbours make room). Minimize and maximize stay local to each screen and are not part of layouts.
-- **Auto-layout**: a toolbar switch, local to your screen. Minimizing a widget pulls the others toward the start of the grid. Restoring it puts them back. Dragging saves a new place only for the widget you dragged.
+- **Auto-layout**: a toolbar switch, local to your screen. Minimizing a widget pulls the others toward the start of the grid. Restoring it puts them back. Dragging saves a new place only for the widget you dragged. A widget in free position is not part of that packing.
+
+**Macros** (`macros.html`) shows rolls from character sheets (`data-roll` in the template). A formula `@field` is read as `@alias.field`. When there is more than one sheet, the macro name is prefixed with the alias; a second widget of the same title gets an alias ending in `-2`. Custom macros are added in the widget and also read fields from the chosen sheet.
+
+**Cards** (`cards.html`): players see the thumbnail strip, the same as the GM. When the GM shows a new card, it comes to the front for the player with an animation, and the cards widget is focused (`VTT.focus()`), including when it was minimized.
+
+The **character sheet** has a light / dark switch (stored as `tone` on the widget, visible to the whole table). The L5R template does not use it. Where a weapon or armor list is closed (Shadowdark v2, Neuroshima armor), there is a way to type your own item. L5R is unchanged.
+
+In the table manager, on a widget-table card, **Widgets** opens the list of types (built-in and files from `files/widgets`). Unchecking hides that type from the menu and from the desktop. The data stays in `data/state.json`. The disabled list is `data/disabled-widgets.json` and survives a table update.
 
 ## Files (assets)
 

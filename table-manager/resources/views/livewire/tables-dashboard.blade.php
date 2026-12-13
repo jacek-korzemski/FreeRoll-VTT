@@ -126,6 +126,9 @@
                             <p class="text-gray-400">Wersja {{ $version['installed'] }}@if ($version['available'] > 0) · dostępna {{ $version['available'] }}@endif</p>
                             <div class="flex flex-wrap gap-2 pt-2">
                                 <x-secondary-button type="button" wire:click="startEdit({{ $table->id }})">Zmień ustawienia</x-secondary-button>
+                                @if ($table->isWidgetTable())
+                                    <x-secondary-button type="button" wire:click="openWidgets({{ $table->id }})">Widgety</x-secondary-button>
+                                @endif
                                 @if ($version['updateAvailable'])
                                     <x-secondary-button type="button" wire:click="confirmUpdate({{ $table->id }})">Aktualizuj stół</x-secondary-button>
                                 @endif
@@ -271,6 +274,62 @@
                             </li>
                         @endforeach
                     </ul>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    @if ($widgetTableId)
+        <div
+            class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
+            wire:keydown.escape.window="closeWidgets"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="widget-list-title"
+        >
+            <div class="absolute inset-0 bg-black/70" wire:click="closeWidgets"></div>
+            <div class="relative z-10 flex h-auto max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl border border-white/10 bg-vtt-panel/90 shadow-2xl">
+                <div class="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 px-5 py-4">
+                    <div>
+                        <h3 id="widget-list-title" class="text-lg font-semibold text-white">Widgety stołu</h3>
+                        <p class="mt-1 text-sm text-gray-400">Odznacz typ, którego nie potrzebujesz. Postawione kopie znikną ze stołu, ale ich dane zostaną. Ponowne zaznaczenie je przywraca.</p>
+                    </div>
+                    <button type="button" wire:click="closeWidgets" class="rounded-md p-1 text-gray-400 hover:bg-white/10 hover:text-white" aria-label="Zamknij">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" class="h-5 w-5">
+                            <path d="M6.28 5.22a.75.75 0 0 0-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 1 0 1.06 1.06L10 11.06l3.72 3.72a.75.75 0 1 0 1.06-1.06L11.06 10l3.72-3.72a.75.75 0 0 0-1.06-1.06L10 8.94 6.28 5.22Z" />
+                        </svg>
+                    </button>
+                </div>
+                <div class="flex shrink-0 gap-2 border-b border-white/10 px-5 py-3">
+                    <x-secondary-button type="button" wire:click="setAllWidgets(true)">Zaznacz wszystkie</x-secondary-button>
+                    <x-secondary-button type="button" wire:click="setAllWidgets(false)">Odznacz wszystkie</x-secondary-button>
+                </div>
+                <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-3">
+                    <x-input-error :messages="$errors->get('widgets')" />
+                    @if ($widgetRows === [])
+                        <p class="text-sm text-gray-400">Ten stół nie ma jeszcze plików widgetów.</p>
+                    @else
+                        <ul class="divide-y divide-white/10">
+                            @foreach ($widgetRows as $row)
+                                <li class="flex items-start gap-3 py-3">
+                                    <input
+                                        type="checkbox"
+                                        class="mt-1 rounded border-gray-300 dark:border-gray-700 dark:bg-gray-900 text-blue-600 shadow-sm focus:ring-blue-500"
+                                        @checked($row['enabled'])
+                                        wire:click="toggleWidget('{{ $row['src'] }}')"
+                                    >
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-medium text-white">{{ $row['name'] }}</p>
+                                        <p class="text-xs text-gray-400">{{ $row['category'] }} · {{ $row['origin'] }}@if ($row['count'] > 0) · na stole: {{ $row['count'] }}@endif</p>
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+                <div class="flex shrink-0 justify-end gap-2 border-t border-white/10 px-5 py-4">
+                    <x-secondary-button type="button" wire:click="closeWidgets">Anuluj</x-secondary-button>
+                    <x-success-button type="button" wire:click="saveWidgets">Zapisz</x-success-button>
                 </div>
             </div>
         </div>

@@ -7,6 +7,40 @@
 
 return [
     [
+        'version' => 36,
+        'items' => [
+            'Na pulpicie kratka ma 16 pikseli, bez odstępu. Stary układ przelicza się raz, więc okna zostają tej samej wielkości. Od szerokości 1024 pikseli kolumn jest tyle, ile wejdzie w okno. Węższy pulpit zostaje przy 64 kolumnach i przewija się w bok. Wiersze biorą się z widgetów: puste miejsce pod ostatnim jest ucinane, a brakujące dokładają się przy stawianiu. Najmniejszy widget ma około osiem na sześć kratek, żeby pasek tytułu dało się chwycić.',
+            'Na pasku widgetu jest wolny układ. Taki widget schodzi z siatki, nie spycha innych i może na nich leżeć. Pozycja zostaje tylko na tym ekranie. Wyłączenie wstawia go z powrotem w kratki. Wyjęcie z paska albo złapanie kładzie go na wierzchu, a auto-układ go pomija.',
+            'Doszedł widget Makra. Zbiera przyciski rzutów z kart postaci. Gdy kart jest więcej, nazwa dostaje przedrostek karty. Własne makro wpisuje się w tym oknie i może brać liczbę z wybranej karty.',
+            'W talii Kart gracze widzą pasek miniaturek, tak jak MG. Gdy MG pokaże nową kartę, u gracza wychodzi ona na wierzch z animacją, a okno talii wraca na pulpit, także gdy było zminimalizowane.',
+            'Na karcie postaci na pulpicie jest przełącznik jasnego i ciemnego wyglądu. Widzi go cały stół. Przełącznik jest na kartach poza szablonem L5R.',
+            'Na karcie Shadowdark da się wpisać własną broń i własny pancerz. Na karcie Neuroshimy własny pancerz ma nazwę, bazę KP i limit Zręczności.',
+            'U MG zakładka gracza, który jest offline, ma krzyżyk. Usuwa jego profil, kartę i widgety. Gdy ta osoba wejdzie ponownie tym samym imieniem, dostaje czystą kartę.',
+            'W panelu stołów, przy stole z pulpitem, jest przycisk Widgety. Odznaczenie typu chowa go z menu i ze stołu. Postawione kopie znikają, dane zostają, a ponowne zaznaczenie je przywraca. Ten wybór zostaje po aktualizacji stołu.',
+        ],
+    ],
+    [
+        'version' => 35,
+        'items' => [
+            'Obok auto-układu jest przycisk, który raz układa kafelki bez przerw między nimi. Kafelek może urosnąć o jedną albo dwie kratki, żeby domknąć szczelinę. Zminimalizowane lądują pod spodem i po wyjęciu z paska zostają na końcu.',
+            'Doszedł widget Obrazki: kilka grafik w jednym oknie, przewijane strzałkami, miniaturami i gestem. Dopasowanie działa jak w Obrazku. Edytuje ten, kto ma odblokowany widget, a pozostali tylko przewijają.',
+            'W Przygodzie jest widok HTML. Wkleja się tam kod albo tabelkę skopiowaną ze strony, a powrót do edytora zostawia oczyszczony tekst.',
+            'W Tabelkach nazwę zmienia się w polu na pasku. Usunięcie pyta w tym samym pasku, zanim tabela zniknie.',
+        ],
+    ],
+    [
+        'version' => 34,
+        'items' => [
+            'Na pulpicie doszedł widget Tabelki. MG wkleja albo wczytuje CSV, TSV albo JSON, także z plików stołu, i trzyma kilka tabel w jednym oknie. Da się szukać i sortować kolumny. Gracze te tabele widzą.',
+        ],
+    ],
+    [
+        'version' => 33,
+        'items' => [
+            'W Przygodzie lista wpisów rysuje linie drzewa między grupą a tym, co jest w środku. Szerokość listy da się przeciągnąć i zostaje zapisana. Przyciski zmiany nazwy i usunięcia wychodzą po najechaniu, a na ekranie dotykowym są widoczne od razu.',
+        ],
+    ],
+    [
         'version' => 32,
         'items' => [
             'Na mapie pulpitu zaznaczony kształt mgły przejmuje akcję Pokaż albo Schowaj. Schowanie zostawia kształt na planszy, więc komnatę da się przygotować przed sesją i odsłonić później. Schowany kształt ma przerywany obrys.',

@@ -7,6 +7,7 @@ namespace App\Livewire;
 use App\Exceptions\TableUpdateException;
 use App\Exceptions\VttSourceMissingException;
 use App\Models\VttTable;
+use App\Services\Mode2WidgetCatalog;
 use App\Services\StorageQuota;
 use App\Services\TableProvisioner;
 use App\Services\TableUpdater;
@@ -49,6 +50,11 @@ class TablesDashboard extends Component
 
     public bool $showThemePreview = false;
 
+    public ?int $widgetTableId = null;
+
+    /** @var list<array{src:string,name:string,category:string,origin:string,count:int,enabled:bool}> */
+    public array $widgetRows = [];
+
     public string $themePreviewTarget = 'create';
 
     public function openThemePreview(string $target = 'create'): void
@@ -62,6 +68,68 @@ class TablesDashboard extends Component
     public function closeThemePreview(): void
     {
         $this->showThemePreview = false;
+    }
+
+    public function openWidgets(int $id, Mode2WidgetCatalog $catalog): void
+    {
+        $table = $this->ownedTable($id);
+        if (! $table->isWidgetTable()) {
+            return;
+        }
+        $this->confirmingDeleteId = null;
+        $this->confirmingUpdateId = null;
+        $this->widgetTableId = $table->id;
+        $this->widgetRows = $catalog->rows($table);
+    }
+
+    public function closeWidgets(): void
+    {
+        $this->widgetTableId = null;
+        $this->widgetRows = [];
+    }
+
+    public function toggleWidget(string $src): void
+    {
+        foreach ($this->widgetRows as $i => $row) {
+            if ($row['src'] === $src) {
+                $this->widgetRows[$i]['enabled'] = ! $row['enabled'];
+
+                return;
+            }
+        }
+    }
+
+    public function setAllWidgets(bool $enabled): void
+    {
+        foreach ($this->widgetRows as $i => $row) {
+            $this->widgetRows[$i]['enabled'] = $enabled;
+        }
+    }
+
+    public function saveWidgets(Mode2WidgetCatalog $catalog): void
+    {
+        if ($this->widgetTableId === null) {
+            return;
+        }
+        $table = $this->ownedTable($this->widgetTableId);
+        if (! $table->isWidgetTable()) {
+            return;
+        }
+        $enabled = [];
+        foreach ($this->widgetRows as $row) {
+            if (! empty($row['enabled'])) {
+                $enabled[] = (string) $row['src'];
+            }
+        }
+        try {
+            $catalog->saveEnabled($table, $enabled);
+        } catch (\RuntimeException $e) {
+            $this->addError('widgets', $e->getMessage());
+
+            return;
+        }
+        $this->closeWidgets();
+        session()->flash('status', 'Lista widgetów stołu została zapisana. Odśwież stronę stołu.');
     }
 
     public function pickColorTemplate(string $id): void

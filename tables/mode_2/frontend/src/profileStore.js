@@ -1,4 +1,5 @@
 import { apiGet, apiPost } from './api.js'
+import { scaleGrid, LAYOUT_V } from './layout.js'
 
 const NAMES_KEY = 'vtt2_names'
 const LEGACY_UI_KEY = 'vtt2_ui'
@@ -12,15 +13,62 @@ function mapOf(value) {
   return value
 }
 
+function mapZ(value) {
+  const src = mapOf(value)
+  const out = {}
+  Object.keys(src).forEach((id) => {
+    const n = Number(src[id])
+    if (/^w\d{1,8}$/.test(id) && Number.isFinite(n) && n > 0) out[id] = Math.min(1000000, Math.round(n))
+  })
+  return out
+}
+
+function mapFloat(value) {
+  const src = mapOf(value)
+  const out = {}
+  Object.keys(src).forEach((id) => {
+    const box = src[id]
+    if (!/^w\d{1,8}$/.test(id) || !box || typeof box !== 'object') return
+    out[id] = {
+      x: Math.max(0, Math.min(20000, Math.round(Number(box.x) || 0))),
+      y: Math.max(0, Math.min(20000, Math.round(Number(box.y) || 0))),
+      w: Math.max(16, Math.min(8000, Math.round(Number(box.w) || 16))),
+      h: Math.max(16, Math.min(8000, Math.round(Number(box.h) || 16))),
+    }
+  })
+  return out
+}
+
 export function normalizeUi(raw) {
   const src = raw && typeof raw === 'object' ? raw : {}
+  let grid = mapOf(src.grid)
+  let v = Number(src.v) >= LAYOUT_V ? LAYOUT_V : 1
+  if (v < LAYOUT_V) {
+    const next = {}
+    Object.keys(grid).forEach((id) => {
+      const entry = grid[id]
+      if (!entry || !entry.grid) return
+      next[id] = { ...entry, grid: scaleGrid(entry.grid) }
+    })
+    grid = next
+    v = LAYOUT_V
+  }
   return {
     min: mapOf(src.min),
     max: typeof src.max === 'string' ? src.max : null,
-    grid: mapOf(src.grid),
+    grid,
     autoLayout: !!src.autoLayout,
-    horizontal: !!src.horizontal,
+    z: mapZ(src.z),
+    float: mapFloat(src.float),
+    v,
   }
+}
+
+export function bumpZ(z, id) {
+  const next = { ...(z || {}) }
+  const top = Object.keys(next).reduce((m, key) => Math.max(m, next[key] || 0), 0)
+  next[id] = top + 1
+  return next
 }
 
 function uiIsDefault(ui) {
@@ -28,7 +76,8 @@ function uiIsDefault(ui) {
     && !ui.max
     && Object.keys(ui.grid).length === 0
     && !ui.autoLayout
-    && !ui.horizontal
+    && Object.keys(ui.z || {}).length === 0
+    && Object.keys(ui.float || {}).length === 0
 }
 
 function readJson(pid, key, fallback) {

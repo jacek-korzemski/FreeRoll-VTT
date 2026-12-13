@@ -175,7 +175,9 @@
 
   <section class="sd-card"><h2>Broń i pancerz</h2><div class="body">
     <div class="sd-grid">
-      <div class="c4"><label>Pancerz</label><select data-field="armor_id"><option value="none">brak</option><option value="leather">Leather armor</option><option value="chainmail">Chainmail</option><option value="plate">Plate mail</option></select></div>
+      <div class="c4"><label>Pancerz</label><select data-field="armor_id"><option value="none">brak</option><option value="leather">Leather armor</option><option value="chainmail">Chainmail</option><option value="plate">Plate mail</option><option value="custom">własna — wpisz nazwę i bazę KP</option></select></div>
+      <div class="c4" data-show="armor_id:custom"><label>Nazwa własnego pancerza</label><input data-field="armor_custom_name" placeholder="np. zbroja z łusek"></div>
+      <div class="c2" data-show="armor_id:custom"><label>Baza KP</label><input type="number" data-field="armor_custom_base" class="xs" value="10" title="Zastępuje tabelę pancerza. Tarcza i premia KP dochodzą osobno."></div>
       <div class="c2" style="align-self:end"><label class="sd-check"><input type="checkbox" data-field="shield">Tarcza (+2 AC)</label></div>
       <div class="c2" style="align-self:end" data-show="armor_id:chainmail|plate"><label class="sd-check" title="Mithral: bez kar do stealth i pływania, −1 miejsce na przedmiot"><input type="checkbox" data-field="mithral">Mithral</label></div>
       <div class="c2"><label>Premia AC</label><input type="number" data-field="ac_misc" class="xs" value="0"></div>
@@ -347,7 +349,7 @@ function fillSelect(el,items,placeholder,labels){
   if(cur&&!found){var x=doc.createElement('option');x.value=cur;x.textContent=(labels&&labels[cur])||cur;el.appendChild(x)}
   el.value=cur||'';
 }
-function weaponOptions(){return WEAPON_ORDER.map(function(id){var w=WEAPONS[id];return{value:id,label:w.name+' ('+w.dmg+(w.dmg2?'/'+w.dmg2:'')+')'+(w.props.indexOf('2H')>=0?' 2H':'')}})}
+function weaponOptions(){var list=WEAPON_ORDER.map(function(id){var w=WEAPONS[id];return{value:id,label:w.name+' ('+w.dmg+(w.dmg2?'/'+w.dmg2:'')+')'+(w.props.indexOf('2H')>=0?' 2H':'')}});list.push({value:'custom',label:'własna — wpisz nazwę i kości'});return list}
 function addTalent(id,note){var i;for(i=1;i<=12;i++){if(!get('talent'+i+'_id')){set('talent'+i+'_id',id);set('talent'+i+'_note',note);return true}}appendLog('Brak wolnego wiersza talentów: '+note)}
 function talentIds(){var out=[],i,v;for(i=1;i<=12;i++){v=get('talent'+i+'_id');if(v)out.push(v)}return out}
 function countTalent(id){return talentIds().filter(function(v){return v===id}).length}
@@ -417,6 +419,7 @@ function masteryCount(wid){if(get('class_id')!=='fighter')return 0;return (get('
 function weaponAllowedMode(w,mode){if(w.type==='M')return 'melee';if(w.type==='R')return 'ranged';return mode==='ranged'?'ranged':'melee'}
 function weaponAllowedFor(cls,wid){var list=CLASS_WEAPONS[cls];return !list||list.indexOf(wid)>=0}
 function armorAllowedFor(cls,armor,mith){
+  if(armor==='custom')return true;
   if(!cls)return true;
   if(cls==='wizard')return armor==='none';
   if(cls==='thief')return armor==='none'||armor==='leather'||(armor==='chainmail'&&mith);
@@ -425,6 +428,22 @@ function armorAllowedFor(cls,armor,mith){
 function updateAttack(i){
   var wid=get('atk'+i+'_weapon'),w=WEAPONS[wid],bsEl=vtt.root.querySelector('[data-backstab="'+i+'"]'),twoEl=vtt.root.querySelector('[data-twohand="'+i+'"]');
   var lv=num(get('level')),cls=get('class_id');
+  var nameEl=fieldEl('atk'+i+'_name'),dmgEl=fieldEl('atk'+i+'_dmg'),rangeEl=fieldEl('atk'+i+'_range');
+  if(wid==='custom'){
+    if(nameEl){nameEl.type='text';nameEl.placeholder='nazwa broni';nameEl.className='wide'}
+    if(dmgEl){dmgEl.readOnly=false;dmgEl.placeholder='1d6'}
+    if(rangeEl){rangeEl.readOnly=false;rangeEl.placeholder='zasięg'}
+    var mode=get('atk'+i+'_mode')==='ranged'?'ranged':'melee',melee=mode==='melee';
+    var hit=melee?mod(get('str_score')):mod(get('dex_score'));
+    hit+=num(get(melee?'attack_melee_misc':'attack_ranged_misc'));
+    set('atk'+i+'_hit',fmt(hit));
+    if(twoEl)twoEl.hidden=true;
+    if(bsEl)bsEl.hidden=true;
+    return
+  }
+  if(nameEl&&nameEl.type!=='hidden')nameEl.type='hidden';
+  if(dmgEl)dmgEl.readOnly=true;
+  if(rangeEl)rangeEl.readOnly=true;
   if(!w){
     set('atk'+i+'_name','');set('atk'+i+'_hit','');set('atk'+i+'_dmg','');set('atk'+i+'_range','');set('atk'+i+'_bs','');set('atk'+i+'_twohand',false);
     if(bsEl)bsEl.hidden=true;if(twoEl)twoEl.hidden=true;return
@@ -461,7 +480,7 @@ function computeWarnings(){
   var out=[],cls=get('class_id'),lv=num(get('level')),armor=get('armor_id')||'none',mith=checkbox('mithral'),al=get('alignment'),i,wid,w,clsName=cls?CLASSES[cls].name:'';
   if(lv>=1&&cls&&!armorAllowedFor(cls,armor,mith))out.push('Pancerz „'+ARMOR_NAMES[armor]+'” nie jest dozwolony dla klasy '+clsName+'.');
   for(i=1;i<=4;i++){
-    wid=get('atk'+i+'_weapon');if(!wid)continue;w=WEAPONS[wid];
+    wid=get('atk'+i+'_weapon');if(!wid||wid==='custom')continue;w=WEAPONS[wid];if(!w)continue;
     if(lv>=1&&cls&&!weaponAllowedFor(cls,wid))out.push('Atak '+i+' („'+w.name+'”) nie jest na liście broni klasy '+clsName+'.');
     if(checkbox('shield')&&(w.props.indexOf('2H')>=0||(w.dmg2&&checkbox('atk'+i+'_twohand'))))out.push('Tarcza blokuje rękę: atak '+i+' („'+w.name+'”) wymaga dwóch rąk.');
   }
@@ -509,6 +528,7 @@ function computeDerived(){
   if(armor==='leather'){ac=11+dex;armorBase='11 + DEX'}
   else if(armor==='chainmail'){ac=13+dex;armorBase='13 + DEX'}
   else if(armor==='plate'){ac=15;armorBase='15'}
+  else if(armor==='custom'){var customBase=num(get('armor_custom_base'))||10;ac=customBase;armorBase=(get('armor_custom_name')||'własny pancerz')+' '+customBase}
   if(checkbox('shield'))ac+=2;
   ac+=num(get('ac_misc'));
   set('ac',ac);

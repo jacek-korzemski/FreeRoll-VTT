@@ -435,6 +435,8 @@
     widgets: function () { return request('widgets', {}); },
     onWidgets: function (fn) { widgetListCbs.push(fn); return function () { widgetListCbs = widgetListCbs.filter(function (f) { return f !== fn; }); }; },
     emit: function (topic, payload, opts) { post({ t: 'emit', topic: topic, data: payload, to: opts && opts.to }); },
+    /** Podnosi ten widget na wierzch. Jeśli był zminimalizowany, wraca na pulpit. */
+    focus: function () { post({ t: 'focus' }); },
     on: function (topic, fn) {
       (eventCbs[topic] = eventCbs[topic] || []).push(fn);
       return function () { eventCbs[topic] = (eventCbs[topic] || []).filter(function (f) { return f !== fn; }); };

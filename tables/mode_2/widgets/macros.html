@@ -4,195 +4,1522 @@
 <meta charset="utf-8">
 <title>Makra</title>
 <script type="application/json" id="vtt-manifest">
-{ "name": "Makra", "category": "dice", "size": [30, 24] }
+{ "name": "Makra", "category": "dice", "size": [32, 32] }
 </script>
 <style>
-  body { display: flex; flex-direction: column; gap: 8px; }
-  h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
-  .rolls, .own { display: flex; flex-wrap: wrap; gap: 6px; }
-  button.macro {
-    display: inline-flex; align-items: center; gap: 6px;
-    text-align: left; max-width: 100%;
+  html, body { height: 100%; }
+  body { padding: 0; display: flex; flex-direction: column; overflow: hidden; gap: 0; }
+  .tabs { display: flex; gap: 4px; padding: 8px 10px; border-bottom: 1px solid rgba(var(--text-strong-rgb), 0.07); background: rgba(var(--panel-rgb), 0.55); flex-wrap: wrap; }
+  .tab { font-size: 11px; padding: 3px 9px; border-radius: 999px; background: transparent; border: 1px solid transparent; box-shadow: none; color: var(--dim); }
+  .tab.active { background: rgba(var(--accent-rgb), 0.16); border-color: rgba(var(--accent-rgb), 0.75); color: var(--text); font-weight: 700; }
+  .tools { padding: 8px 10px 0; }
+  .tools input { width: 100%; }
+  .status { margin: 6px 10px 0; color: var(--danger); font-size: 12px; }
+  .pane { flex: 1; min-height: 0; overflow: auto; padding: 8px 10px 12px; }
+  .hint, .empty { color: var(--dim); font-size: 12px; margin: 0 0 8px; }
+  .grp { margin: 0 0 8px; }
+  .grp > summary { cursor: pointer; font-size: 12px; font-weight: 700; color: var(--dim); padding: 3px 0; }
+  .macros, .field-grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0 2px; }
+  button.macro, button.field {
+    display: inline-flex; align-items: center; gap: 6px; text-align: left; max-width: 100%;
+    font-size: 12px; padding: 4px 8px;
   }
-  button.macro span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-  form input, form select { flex: 1 1 120px; min-width: 0; }
-  .row { display: flex; gap: 4px; align-items: center; max-width: 100%; }
-  .row .x { flex: 0 0 auto; padding: 2px 7px; }
-  .empty { color: var(--dim); margin: 0; }
+  button.macro span, button.field span { white-space: normal; }
+  button.field small, .own-row .macro small { color: var(--dim); font-size: 11px; }
+  button.field.is-check { border-style: dashed; }
+  button.field.is-dice { border-color: rgba(var(--ok-rgb), 0.55); }
+  .badge { font-style: normal; font-size: 10px; letter-spacing: .02em; color: var(--accent); }
+  kbd {
+    font: 11px/1.2 ui-monospace, Consolas, monospace;
+    padding: 1px 5px; border-radius: 4px;
+    border: 1px solid rgba(var(--border-strong-rgb), 0.8);
+    background: rgba(var(--bg-deep-rgb), 0.65);
+  }
+  .own-row { display: flex; gap: 4px; align-items: stretch; margin: 0 0 6px; }
+  .own-row .macro { flex: 1; min-width: 0; flex-wrap: wrap; align-items: baseline; }
+  .own-row .macro small { flex-basis: 100%; }
+  .iconbtn { flex: 0 0 auto; padding: 2px 8px; }
+  button.armed { border-color: var(--accent); color: var(--accent); }
+  .builder {
+    position: sticky; top: 0; z-index: 1;
+    padding-bottom: 8px;
+    background: linear-gradient(180deg, rgba(var(--bg-deep-rgb), 0.98), rgba(var(--bg-deep-rgb), 0.92));
+  }
+  .add-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 6px; }
+  .add-label { font-size: 11px; color: var(--dim); }
+  #m-name { flex: 1 1 140px; min-width: 0; }
+  #m-sheet { max-width: 180px; }
+  #die-n, #num-v { width: 64px; flex: 0 0 auto; }
+  #die-f { width: 84px; flex: 0 0 auto; }
+  #m-raw { width: 100%; resize: vertical; min-height: 52px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 28px; align-items: center; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 4px 2px 6px; border-radius: 999px;
+    background: rgba(var(--accent-rgb), 0.12);
+    border: 1px solid rgba(var(--accent-rgb), 0.45);
+    font-size: 12px; max-width: 100%;
+  }
+  .chip button, .signbtn { padding: 1px 6px; background: transparent; box-shadow: none; }
+  .chip select { max-width: 140px; padding: 2px 4px; }
+  .formula {
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 11px; color: var(--dim);
+    word-break: break-all; min-height: 1.2em; margin: 0 0 6px;
+  }
 </style>
 </head>
 <body>
-<h2 id="live-title">Z kart</h2>
-<div class="rolls" id="live"></div>
-<p class="empty" id="live-empty">Brak kart postaci z rzutami.</p>
-<h2>Własne</h2>
-<form id="form">
-  <input id="name" placeholder="Nazwa" maxlength="40">
-  <input id="expr" placeholder="np. d20+@str_mod" maxlength="120">
-  <select id="sheet"></select>
-  <button type="submit">Dodaj</button>
-</form>
-<div class="own" id="own"></div>
+<div class="tabs" id="tabs"></div>
+<div class="tools"><input id="search" type="search" autocomplete="off"></div>
+<p id="status" class="status" hidden></p>
+<div id="list" class="pane"></div>
+<div id="editor" class="pane" hidden>
+  <div class="builder">
+    <div class="add-row">
+      <input id="m-name" maxlength="40" autocomplete="off">
+      <label id="sheet-label"><span id="sheet-lab"></span> <select id="m-sheet"></select></label>
+    </div>
+    <div class="add-row">
+      <button type="button" id="m-save"></button>
+      <button type="button" id="m-clear"></button>
+      <button type="button" id="m-mode"></button>
+    </div>
+    <div id="chips" class="chips"></div>
+    <div id="raw-box" hidden>
+      <textarea id="m-raw" rows="3" spellcheck="false" maxlength="180"></textarea>
+    </div>
+    <p id="formula" class="formula"></p>
+    <div class="add-row" id="dice-row">
+      <span class="add-label" id="lab-dice"></span>
+      <input id="die-n" type="number" min="1" max="20" value="1">
+      <select id="die-f"></select>
+      <button type="button" class="signbtn" id="die-sign">+</button>
+      <button type="button" id="die-add"></button>
+    </div>
+    <div class="add-row" id="num-row">
+      <span class="add-label" id="lab-num"></span>
+      <button type="button" class="signbtn" id="num-sign">+</button>
+      <input id="num-v" type="number" min="0" max="999" value="1">
+      <button type="button" id="num-add"></button>
+    </div>
+    <p class="hint" id="build-hint"></p>
+  </div>
+  <div id="fields"></div>
+</div>
 <script>
 (function () {
-  var live = document.getElementById('live');
-  var liveEmpty = document.getElementById('live-empty');
-  var own = document.getElementById('own');
-  var form = document.getElementById('form');
-  var nameEl = document.getElementById('name');
-  var exprEl = document.getElementById('expr');
-  var sheetEl = document.getElementById('sheet');
-  var sheets = [];
-  var htmlCache = {};
-  var timer = 0;
+  var FACES = [2, 3, 4, 6, 8, 10, 12, 20, 100];
+  var STR = {
+    pl: {
+      tabAll: 'Wszystkie', tabOwn: 'Własne', tabAdd: 'Dodaj nowe', tabEdit: 'Edytuj',
+      searchMacros: 'Szukaj makra', searchFields: 'Szukaj pola karty',
+      emptyAll: 'Brak makr. Dodaj kartę postaci albo złóż własne.',
+      emptyOwn: 'Nie ma jeszcze własnych makr.',
+      emptyFields: 'Nic nie pasuje. Wpisz nazwę sekcji albo pola.',
+      noSheet: 'Na pulpicie nie ma karty postaci. Kości i liczby nadal można dodać.',
+      loading: 'Wczytuję kartę…',
+      card: 'Karta', own: 'Własne', badge: 'własne',
+      save: 'Zapisz', saveNew: 'Dodaj makro', clear: 'Wyczyść', edit: 'Edytuj', remove: 'Usuń',
+      useText: 'Jako tekst', useBuilder: 'Jako klocki',
+      dice: 'Kość', number: 'Liczba', add: 'Dodaj',
+      namePh: 'Nazwa makra', sheet: 'Karta',
+      chipHint: 'Tu pojawi się makro. Dodaj kość, liczbę albo pole z karty.',
+      buildHint: 'Klik w pole dopisuje je do makra. „jeśli” dodaje wartość tylko, gdy kratka na karcie jest zaznaczona.',
+      ifCheck: 'jeśli', when: 'gdy', pickValue: 'wartość…',
+      shortcut: 'Skrót', shortcutNone: 'Skrót', shortcutWait: 'Wciśnij…', clearKey: 'wył.',
+      shortcutHint: 'Działa też przy zminimalizowanym widgecie. Przytrzymanie klawisza nie powtarza rzutu.',
+      reserved: 'Ten skrót jest zarezerwowany.',
+      emptyFormula: 'Pusta formuła. Uzupełnij kość na karcie albo dodaj składnik.',
+      rollFail: 'Nie udało się rzucić.',
+      missingSheet: 'Nie ma już karty, z której to makro czyta pola.',
+      needValue: 'Przy warunku wybierz wartość, która ma dojść.',
+      needNumber: 'Wpisz liczbę.',
+      tooMany: 'Makro może mieć najwyżej 16 składników.',
+      tooLong: 'Formuła jest za długa.',
+      maxMacros: 'Najwyżej 40 własnych makr.',
+      cantParse: 'Tego tekstu nie da się złożyć z klocków. Zostaw go jako tekst.',
+      locked: 'Widget jest zablokowany.',
+      saved: 'Zapisane.',
+      meta: 'Win', space: 'Spacja'
+    },
+    en: {
+      tabAll: 'All', tabOwn: 'Custom', tabAdd: 'Add new', tabEdit: 'Edit',
+      searchMacros: 'Search macros', searchFields: 'Search sheet field',
+      emptyAll: 'No macros yet. Add a character sheet or build one.',
+      emptyOwn: 'No custom macros yet.',
+      emptyFields: 'Nothing matches. Try a section or a field name.',
+      noSheet: 'No character sheet on the desk. Dice and flat numbers still work.',
+      loading: 'Loading sheet…',
+      card: 'Sheet', own: 'Custom', badge: 'custom',
+      save: 'Save', saveNew: 'Add macro', clear: 'Clear', edit: 'Edit', remove: 'Delete',
+      useText: 'As text', useBuilder: 'As blocks',
+      dice: 'Die', number: 'Number', add: 'Add',
+      namePh: 'Macro name', sheet: 'Sheet',
+      chipHint: 'The macro will show up here. Add a die, a number, or a sheet field.',
+      buildHint: 'Click a field to append it. “if” adds a value only when that box is checked on the sheet.',
+      ifCheck: 'if', when: 'when', pickValue: 'value…',
+      shortcut: 'Shortcut', shortcutNone: 'Shortcut', shortcutWait: 'Press…', clearKey: 'off',
+      shortcutHint: 'Works while this widget is minimized. Holding the key does not repeat the roll.',
+      reserved: 'That shortcut is reserved.',
+      emptyFormula: 'Empty formula. Fill the die on the sheet or add a part.',
+      rollFail: 'The roll failed.',
+      missingSheet: 'The sheet this macro reads is gone.',
+      needValue: 'Pick the value that a condition should add.',
+      needNumber: 'Enter a number.',
+      tooMany: 'A macro can have at most 16 parts.',
+      tooLong: 'The formula is too long.',
+      maxMacros: 'At most 40 custom macros.',
+      cantParse: 'This text cannot be split into blocks. Keep it as text.',
+      locked: 'The widget is locked.',
+      saved: 'Saved.',
+      meta: 'Win', space: 'Space'
+    }
+  };
 
-  function isSheet(w) {
-    return w && String(w.src || '').indexOf('sheet.html') >= 0;
+  function t(key) {
+    var pack = STR[VTT.lang === 'en' ? 'en' : 'pl'];
+    return pack[key] || STR.pl[key] || key;
   }
-  function customs() {
-    var list = VTT.state.get('custom', []);
-    return Array.isArray(list) ? list.filter(function (m) { return m && m.expression; }) : [];
+  function fold(s) {
+    return String(s || '').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  function clip(s, n) {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    if (s.length > n) s = s.slice(0, n - 1) + '…';
+    return s;
+  }
+  function clamp(n, a, b) {
+    n = parseInt(n, 10);
+    if (isNaN(n)) n = a;
+    if (n < a) return a;
+    if (n > b) return b;
+    return n;
+  }
+
+  var tab = 'all';
+  var query = '';
+  var sheets = [];
+  var catalogs = {};
+  var values = {};
+  var paths = {};
+  var htmlCache = {};
+  var watches = [];
+  var boundKey = '';
+  var widgetList = [];
+  var parts = [];
+  var editingId = '';
+  var rawMode = false;
+  var dieSign = '+';
+  var numSign = '+';
+  var openGroups = {};
+  var status = '';
+  var statusTimer = 0;
+  var loadTimer = 0;
+  var listTimer = 0;
+  var captureId = '';
+  var capTimer = 0;
+  var capKey = null;
+  var capPointer = null;
+
+  var tabsEl = document.getElementById('tabs');
+  var searchEl = document.getElementById('search');
+  var statusEl = document.getElementById('status');
+  var listEl = document.getElementById('list');
+  var editorEl = document.getElementById('editor');
+  var nameEl = document.getElementById('m-name');
+  var sheetEl = document.getElementById('m-sheet');
+  var sheetLabel = document.getElementById('sheet-label');
+  var saveBtn = document.getElementById('m-save');
+  var clearBtn = document.getElementById('m-clear');
+  var modeBtn = document.getElementById('m-mode');
+  var chipsEl = document.getElementById('chips');
+  var rawBox = document.getElementById('raw-box');
+  var rawEl = document.getElementById('m-raw');
+  var formulaEl = document.getElementById('formula');
+  var fieldsEl = document.getElementById('fields');
+  var dieN = document.getElementById('die-n');
+  var dieF = document.getElementById('die-f');
+  var dieSignBtn = document.getElementById('die-sign');
+  var numV = document.getElementById('num-v');
+  var numSignBtn = document.getElementById('num-sign');
+
+  function setStatus(msg) {
+    status = msg || '';
+    statusEl.hidden = !status;
+    statusEl.textContent = status;
+    clearTimeout(statusTimer);
+    if (!status) return;
+    statusTimer = setTimeout(function () {
+      status = '';
+      statusEl.hidden = true;
+      statusEl.textContent = '';
+    }, 3200);
+  }
+  function warn(err) {
+    var msg = (err && err.message) || t('rollFail');
+    if (msg === 'Pusta formula') msg = t('emptyFormula');
+    setStatus(msg);
+  }
+
+  function ownText(el) {
+    if (!el) return '';
+    var clone = el.cloneNode(true);
+    Array.prototype.forEach.call(clone.querySelectorAll('input, select, textarea, button, script, style'), function (n) {
+      n.remove();
+    });
+    var text = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!text || text.length > 80) return '';
+    return text;
+  }
+  function hiddenBox(el) {
+    var p = el.parentElement;
+    while (p && p.nodeType === 1) {
+      if (p.hasAttribute('hidden') || p.hasAttribute('popover')) return true;
+      var cls = p.getAttribute('class') || '';
+      if (/(?:^|\s)(?:ns-modal|mb-catalog|sd-modal|sd-modal-backdrop)(?:\s|$)/.test(cls)) return true;
+      p = p.parentElement;
+    }
+    return false;
+  }
+  function headingRole(el) {
+    var tag = el.tagName;
+    if (tag === 'H2') return 'section';
+    if (tag === 'H3') return 'sub';
+    var cls = el.getAttribute('class') || '';
+    if (/(?:^|\s)section-header-sm(?:\s|$)/.test(cls)) return 'sub';
+    if (/(?:^|\s)section-header(?:\s|$)/.test(cls)) return 'section';
+    return '';
+  }
+  function weaponSub(el) {
+    if (el.tagName !== 'LABEL') return '';
+    var text = ownText(el);
+    if (!text || text.length > 32) return '';
+    if (/^(broń|atak|weapon|attack|czar|spell)\s*\d/i.test(text)) return text;
+    return '';
+  }
+  function kindOf(el) {
+    var name = el.getAttribute('data-field') || '';
+    var type = (el.getAttribute('type') || '').toLowerCase();
+    var tag = el.tagName;
+    if (type === 'checkbox' || type === 'radio') return 'check';
+    if (tag === 'TEXTAREA' || tag === 'SELECT') return 'text';
+    if (/(_dmg|_dice|_die|_roll|_bs|_adie|_dublet|_dsdice)$/i.test(name)) return 'dice';
+    if (type === 'hidden') return /(_hit|_mod|_dc|_ac)$/i.test(name) ? 'num' : 'text';
+    if (type === 'number' || el.getAttribute('inputmode') === 'numeric') return 'num';
+    var cls = ' ' + String(el.className || '') + ' ';
+    if (/ (circle|box|xs|mod|score|calc) /.test(cls)) return 'num';
+    if (/(_mod|_score|_hit|_dc)$/i.test(name) || name === 'prof' || name === 'ac' || name === 'initiative') return 'num';
+    return 'text';
+  }
+  function columnTitle(td) {
+    var tr = td.parentElement;
+    if (!tr || tr.tagName !== 'TR') return '';
+    var cells = Array.prototype.filter.call(tr.children, function (c) { return c.tagName === 'TD' || c.tagName === 'TH'; });
+    var idx = cells.indexOf(td);
+    if (idx < 0) return '';
+    var prev = tr.previousElementSibling;
+    var guard = 0;
+    while (prev && guard < 24) {
+      guard += 1;
+      if (prev.querySelector('.section-header, h2, h3')) break;
+      var pc = Array.prototype.filter.call(prev.children, function (c) { return c.tagName === 'TD' || c.tagName === 'TH'; });
+      if (pc.length === cells.length && pc[idx] && !pc[idx].querySelector('[data-field]')) {
+        var s = ownText(pc[idx].querySelector('strong') || pc[idx]);
+        if (s) return s;
+      }
+      prev = prev.previousElementSibling;
+    }
+    return '';
+  }
+  function tidy(s) {
+    return clip(String(s || '').replace(/\s+/g, ' ').replace(/[:\s]+$/g, '').trim(), 42);
+  }
+  function sideText(node, dir) {
+    var n = node;
+    var steps = 0;
+    while (n && steps < 4) {
+      steps += 1;
+      n = dir < 0 ? n.previousSibling : n.nextSibling;
+      if (!n) return '';
+      if (n.nodeType === 1 && n.tagName === 'SMALL') continue;
+      if (n.nodeType === 3 || (n.nodeType === 1 && /^(STRONG|B|SPAN)$/.test(n.tagName))) {
+        var raw = n.nodeType === 3 ? n.textContent : ownText(n);
+        var t = String(raw || '').replace(/\s+/g, ' ').trim();
+        if (!t || !/[A-Za-z0-9\u00C0-\u024F]/.test(t)) continue;
+        if (t.length > 28) return '';
+        return t;
+      }
+      if (n.nodeType === 1 && n.tagName === 'BR') continue;
+      return '';
+    }
+    return '';
+  }
+  function rowLabel(el) {
+    var td = el.closest('td');
+    if (!td || !td.parentElement) return '';
+    var cells = Array.prototype.filter.call(td.parentElement.children, function (c) {
+      return c.tagName === 'TD' || c.tagName === 'TH';
+    });
+    var idx = cells.indexOf(td);
+    if (idx <= 0) return '';
+    var left = cells[idx - 1];
+    if (!left) return '';
+    var clone = left.cloneNode(true);
+    Array.prototype.forEach.call(clone.querySelectorAll('small, input, select, textarea, button'), function (n) {
+      n.remove();
+    });
+    var text = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    if (!text || text.length > 28 || !/[A-Za-z\u00C0-\u024F]/.test(text)) return '';
+    return text;
+  }
+  function cellLead(el) {
+    var cell = el.closest('td') || el.parentElement;
+    if (!cell) return '';
+    var strongs = cell.querySelectorAll('strong, b');
+    if (strongs.length !== 1) return '';
+    return ownText(strongs[0]);
+  }
+  function boxIndex(el) {
+    var type = (el.getAttribute('type') || '').toLowerCase();
+    if (type !== 'checkbox' && type !== 'radio') return 0;
+    var cell = el.parentElement;
+    if (!cell) return 0;
+    var boxes = cell.querySelectorAll('input[type="checkbox"], input[type="radio"]');
+    if (boxes.length < 2) return 0;
+    return Array.prototype.indexOf.call(boxes, el) + 1;
+  }
+  function withSlot(lab, name) {
+    if (!lab || /\d/.test(lab)) return lab;
+    var m = String(name || '').match(/_(\d+)(?:_|$)/);
+    if (!m) return lab;
+    return lab + ' ' + (parseInt(m[1], 10) + 1);
+  }
+  function pairedRollLabel(el, name) {
+    var cell = el.closest('td') || el.parentElement;
+    if (!cell) return '';
+    var buttons = cell.querySelectorAll('[data-roll-label]');
+    for (var i = 0; i < buttons.length; i++) {
+      var expr = (buttons[i].getAttribute('data-roll') || '').trim();
+      var raw = buttons[i].getAttribute('data-roll-label') || '';
+      if (!expr || expr.indexOf('@' + name) !== -1 || raw.indexOf('@' + name) !== -1) return raw;
+    }
+    return '';
+  }
+  function nameHint(name) {
+    if (/_(current|cur)$/.test(name)) return 'teraz';
+    if (/_max$/.test(name)) return 'maks';
+    if (/_temp$/.test(name)) return 'tymczasowe';
+    return '';
+  }
+  function fieldLabel(el, name) {
+    var root = el.closest('tr') || el.closest('.sd-stat') || el.closest('.ns-ab') || el.closest('.sd-vital') || el.parentElement;
+    if (root) {
+      var buttons = root.querySelectorAll('[data-roll-label]');
+      for (var i = 0; i < buttons.length; i++) {
+        var expr = buttons[i].getAttribute('data-roll') || '';
+        var raw = buttons[i].getAttribute('data-roll-label') || '';
+        var lab = raw.replace(/:\s*@[A-Za-z_][\w]*/g, '').replace(/@[A-Za-z_][\w]*/g, '').replace(/\s+/g, ' ').trim();
+        if ((expr.indexOf('@' + name) !== -1 || raw.indexOf('@' + name) !== -1) && lab && lab.length <= 42) return tidy(lab);
+      }
+    }
+    var labEl = el.closest('label');
+    if (labEl) {
+      var lt = ownText(labEl);
+      if (lt) return tidy(lt);
+    }
+    var prev = sideText(el, -1);
+    var next = sideText(el, 1);
+    var mate = rowLabel(el);
+    var nth = boxIndex(el);
+    var paired = pairedRollLabel(el, name);
+    if (paired) return tidy(withSlot(paired, name));
+    var lead = cellLead(el);
+    if (lead) {
+      var hintLead = nameHint(name);
+      var host = el.closest('td') || el.parentElement;
+      var manyLead = host && host.querySelectorAll('[data-field]').length > 1;
+      if (hintLead && manyLead) return tidy(tidy(lead) + ' ' + hintLead);
+      return tidy(lead);
+    }
+    if (mate && nth) return tidy(tidy(mate) + ' ' + nth);
+    if (mate && next && next.length <= 4) return tidy(tidy(mate) + ' ' + next);
+    if (prev && /[A-Za-z0-9\u00C0-\u024F]/.test(prev)) {
+      var hint = nameHint(name);
+      var cell = el.closest('td') || el.parentElement;
+      var many = cell && cell.querySelectorAll('[data-field]').length > 1;
+      if (hint && many) return tidy(tidy(prev) + ' ' + hint);
+      return tidy(prev);
+    }
+    if (mate) return tidy(mate);
+    var td = el.closest('td');
+    if (td) {
+      var col = columnTitle(td);
+      if (col) return tidy(col);
+    }
+    var lead = cellLead(el);
+    if (lead) {
+      var hint2 = nameHint(name);
+      return tidy(hint2 ? tidy(lead) + ' ' + hint2 : lead);
+    }
+    var box = el.closest('.ns-ab, .sd-stat');
+    if (box) {
+      var strong = box.querySelector('strong');
+      var st = strong ? ownText(strong) : '';
+      if (st) return tidy(st);
+    }
+    return tidy(name.replace(/_/g, ' '));
+  }
+  function checkOp(btn) {
+    var op = (btn.getAttribute('data-roll-check') || '').trim();
+    if (op === 'lte' || op === 'gte' || op === 'lt' || op === 'gt') return op;
+    return '';
+  }
+  function sameCellInput(btn) {
+    var cell = btn.closest('td') || btn.parentElement;
+    if (!cell) return null;
+    var inputs = cell.querySelectorAll('input[data-field]');
+    for (var i = 0; i < inputs.length; i++) {
+      var type = (inputs[i].getAttribute('type') || '').toLowerCase();
+      if (type === 'checkbox' || type === 'radio' || type === 'hidden') continue;
+      return inputs[i];
+    }
+    return null;
+  }
+  function rollFrom(btn, section, sub) {
+    if (hiddenBox(btn)) return null;
+    var expr = (btn.getAttribute('data-roll') || '').trim();
+    var input = sameCellInput(btn);
+    var inputName = input ? (input.getAttribute('data-field') || '') : '';
+    var check = checkOp(btn);
+    if (!expr && inputName) expr = '@' + inputName;
+    else if (expr && !check && inputName && expr.indexOf('@' + inputName) < 0 && kindOf(input) !== 'text') expr = expr + '+@' + inputName;
+    if (!expr) return null;
+    var label = (btn.getAttribute('data-roll-label') || '').trim() || ownText(btn) || expr;
+    if (label.indexOf('@') < 0) {
+      var tr = btn.closest('tr');
+      var nameInput = tr ? tr.querySelector('input[data-field$="_name"]') : null;
+      var nf = nameInput ? nameInput.getAttribute('data-field') : '';
+      if (nf) label = label + ': @' + nf;
+    }
+    return {
+      label: label,
+      expr: expr,
+      section: section || t('card'),
+      sub: sub || '',
+      check: check,
+      targetField: check && inputName ? inputName : '',
+      hidden: btn.hasAttribute('hidden')
+    };
+  }
+  function catalogFromHtml(html) {
+    var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    var section = t('card');
+    var sub = '';
+    var rolls = [];
+    var fields = [];
+    var seenRoll = {};
+    var seenField = {};
+    if (!doc.body) return { rolls: rolls, fields: fields };
+    Array.prototype.forEach.call(doc.body.querySelectorAll('*'), function (el) {
+      if (hiddenBox(el)) return;
+      var role = headingRole(el);
+      if (role === 'section') {
+        var hs = ownText(el);
+        if (hs) { section = hs; sub = ''; }
+        return;
+      }
+      if (role === 'sub') {
+        var ss = ownText(el);
+        if (ss) sub = ss;
+        return;
+      }
+      var wsub = weaponSub(el);
+      if (wsub) { sub = wsub; return; }
+      if (el.hasAttribute('data-field')) {
+        var fname = el.getAttribute('data-field') || '';
+        if (!fname || seenField[fname] || !/^[A-Za-z_][\w]*$/.test(fname)) return;
+        var kind = kindOf(el);
+        seenField[fname] = true;
+        fields.push({ name: fname, kind: kind, label: fieldLabel(el, fname), section: section, sub: sub });
+        return;
+      }
+      if (!el.hasAttribute('data-roll')) return;
+      var roll = rollFrom(el, section, sub);
+      if (!roll) return;
+      var key = roll.section + '\n' + roll.sub + '\n' + roll.label + '\n' + roll.expr;
+      if (seenRoll[key]) return;
+      seenRoll[key] = true;
+      rolls.push(roll);
+    });
+    return { rolls: rolls, fields: fields };
+  }
+
+  function ref(alias, field) {
+    if (/^[A-Za-z0-9_]+$/.test(alias)) return '@' + alias + '.' + field;
+    return '@{' + alias + '.' + field + '}';
   }
   function qualify(expr, alias) {
-    return String(expr || '').replace(/(^|[^A-Za-z0-9_])@\{?([A-Za-z_][\w]*)\}?(?!\.)/g, function (all, pre, field) {
-      return pre + '@' + alias + '.' + field;
+    if (!alias) return String(expr || '');
+    return String(expr || '').replace(/@([A-Za-z_][\w]*)(?!\.)/g, function (_, field) {
+      return ref(alias, field);
     });
   }
-  function prefix(text, sheet) {
-    if (sheets.length < 2) return text;
-    return (sheet.alias || sheet.title || 'karta') + ': ' + text;
-  }
-  function rollsFromHtml(html) {
-    var doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+  function isSheet(w) { return w && String(w.src || '').indexOf('sheet.html') >= 0; }
+  function cleanParts(list) {
+    if (!Array.isArray(list)) return [];
     var out = [];
-    var seen = {};
-    Array.prototype.forEach.call(doc.querySelectorAll('[data-roll]'), function (el) {
-      var expr = (el.getAttribute('data-roll') || '').trim();
-      if (!expr) return;
-      var label = (el.getAttribute('data-roll-label') || el.textContent || expr).replace(/\s+/g, ' ').trim();
-      var key = label + '\n' + expr;
-      if (seen[key]) return;
-      seen[key] = true;
-      out.push({ label: label || expr, expr: expr });
+    list.slice(0, 16).forEach(function (p) {
+      if (!p || typeof p !== 'object') return;
+      var sign = p.sign === '-' ? '-' : '+';
+      if (p.kind === 'dice') {
+        var n = parseInt(p.n, 10);
+        var faces = parseInt(p.faces, 10);
+        if (!(n >= 1 && n <= 20) || FACES.indexOf(faces) < 0) return;
+        out.push({ kind: 'dice', sign: sign, n: n, faces: faces });
+      } else if (p.kind === 'num') {
+        var value = parseInt(p.value, 10);
+        if (!(value >= 0 && value <= 999)) return;
+        out.push({ kind: 'num', sign: sign, value: value });
+      } else if (p.kind === 'field' && /^[A-Za-z_][\w]*$/.test(p.field || '')) {
+        out.push({ kind: 'field', sign: sign, field: p.field });
+      } else if (p.kind === 'cond' && /^[A-Za-z_][\w]*$/.test(p.when || '') && (!p.field || /^[A-Za-z_][\w]*$/.test(p.field))) {
+        out.push({ kind: 'cond', sign: '+', field: p.field || '', when: p.when });
+      }
     });
     return out;
   }
-  function roll(formula, label) {
-    VTT.roll(formula, { label: label }).catch(function (err) { console.warn(err.message); });
+  function cleanShortcut(s) {
+    if (!s || typeof s !== 'object' || typeof s.code !== 'string' || !/^[A-Za-z0-9]{1,32}$/.test(s.code)) return null;
+    return {
+      code: s.code,
+      alt: !!s.alt,
+      ctrl: !!s.ctrl,
+      shift: !!s.shift,
+      meta: !!s.meta,
+      label: String(s.label || s.code).slice(0, 40)
+    };
   }
-  function paintOwn() {
-    own.innerHTML = '';
-    customs().forEach(function (macro) {
-      var sheet = null;
-      sheets.forEach(function (s) { if (s.alias === macro.sheetAlias) sheet = s; });
-      var row = document.createElement('div');
-      row.className = 'row';
+  function customs() {
+    var list = VTT.state.get('custom', []);
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    list.forEach(function (m) {
+      if (!m || !m.expression || !m.id) return;
+      out.push({
+        id: String(m.id).slice(0, 40),
+        name: String(m.name || m.expression).slice(0, 40),
+        expression: String(m.expression).slice(0, 180),
+        sheetAlias: String(m.sheetAlias || ''),
+        parts: cleanParts(m.parts),
+        shortcut: cleanShortcut(m.shortcut)
+      });
+    });
+    return out;
+  }
+  function sameShortcut(a, b) {
+    return !!a && !!b && a.code === b.code && !!a.alt === !!b.alt && !!a.ctrl === !!b.ctrl && !!a.shift === !!b.shift && !!a.meta === !!b.meta;
+  }
+  function compile(list) {
+    var out = '';
+    (list || []).forEach(function (p) {
+      var sign = p.sign === '-' ? '-' : '+';
+      var body = '';
+      if (p.kind === 'dice') body = (p.n > 1 ? String(p.n) : '') + 'd' + p.faces;
+      else if (p.kind === 'num') body = String(Math.abs(parseInt(p.value, 10) || 0));
+      else if (p.kind === 'field') body = '@' + p.field;
+      else if (p.kind === 'cond') {
+        if (!p.field || !p.when) return;
+        body = '@' + p.field + '?@' + p.when;
+        sign = '+';
+      }
+      if (!body) return;
+      if (!out && sign === '+' && p.kind !== 'cond') out += body;
+      else out += sign + body;
+    });
+    return out;
+  }
+  function parseExpr(expr) {
+    var s = String(expr || '').replace(/\s+/g, '');
+    if (!s) return [];
+    var re = /([+-])?(?:(\d*)d(\d+)|(\d+)|@([A-Za-z_][\w]*)(?:\?@([A-Za-z_][\w]*))?)/g;
+    var out = [];
+    var last = 0;
+    var m;
+    while ((m = re.exec(s))) {
+      if (m.index !== last) return null;
+      last = m.index + m[0].length;
+      var sign = m[1] === '-' ? '-' : '+';
+      if (m[3]) {
+        var n = m[2] ? parseInt(m[2], 10) : 1;
+        var faces = parseInt(m[3], 10);
+        if (FACES.indexOf(faces) < 0 || n < 1 || n > 20) return null;
+        out.push({ kind: 'dice', sign: sign, n: n, faces: faces });
+      } else if (m[4]) {
+        out.push({ kind: 'num', sign: sign, value: parseInt(m[4], 10) });
+      } else if (m[6]) {
+        if (m[1] === '-') return null;
+        out.push({ kind: 'cond', sign: '+', field: m[5], when: m[6] });
+      } else if (m[5]) {
+        out.push({ kind: 'field', sign: sign, field: m[5] });
+      } else return null;
+    }
+    if (last !== s.length || out.length > 16) return null;
+    return out;
+  }
+  function currentAlias() {
+    if (sheetEl.value) return sheetEl.value;
+    return sheets[0] ? sheets[0].alias : '';
+  }
+  function fieldMeta(alias, name) {
+    var cat = catalogs[alias];
+    if (!cat) return null;
+    for (var i = 0; i < cat.fields.length; i++) if (cat.fields[i].name === name) return cat.fields[i];
+    return null;
+  }
+  function labelOf(alias, name) {
+    var meta = fieldMeta(alias, name);
+    return meta ? meta.label : name;
+  }
+  function preview(alias, name, kind) {
+    var v = (values[alias] || {})[name];
+    if (kind === 'check') return (v === true || v === 'on' || v === 'true') ? '✓' : '';
+    if (v == null || v === false) return '';
+    var s = String(v).replace(/\s+/g, ' ').trim();
+    if (!s || s === 'false') return '';
+    return clip(s, 14);
+  }
+  function fill(text, alias) {
+    var data = values[alias] || {};
+    return String(text || '').replace(/@([A-Za-z_][\w]*)/g, function (_, name) {
+      var v = data[name];
+      if (v == null || String(v).trim() === '' || v === false || v === 'false') return '…';
+      return clip(String(v), 28);
+    });
+  }
+  function rollVisible(roll, alias) {
+    if (!roll.hidden) return true;
+    var data = values[alias] || {};
+    var names = [];
+    String(roll.expr + ' ' + roll.label).replace(/@([A-Za-z_][\w]*)/g, function (_, n) { names.push(n); });
+    return names.some(function (n) {
+      var v = data[n];
+      return v != null && String(v).trim() !== '' && v !== false && v !== 'false';
+    });
+  }
+  function sheetOf(alias) {
+    for (var i = 0; i < sheets.length; i++) if (sheets[i].alias === alias) return sheets[i];
+    return null;
+  }
+  function sheetCaption(s) {
+    var data = values[s.alias] || {};
+    var who = clip(String(data.name || data.character_name || ''), 24);
+    var base = sheets.length > 1 ? (s.alias || s.title) : (s.title || s.alias);
+    return who ? base + ' · ' + who : base;
+  }
+
+  function publishHotkeys() {
+    var list = [];
+    customs().forEach(function (m) {
+      if (!m.shortcut) return;
+      list.push({
+        id: m.id,
+        code: m.shortcut.code,
+        alt: m.shortcut.alt,
+        ctrl: m.shortcut.ctrl,
+        shift: m.shortcut.shift,
+        meta: m.shortcut.meta
+      });
+    });
+    VTT.hotkeys.set(list);
+  }
+  function fireSheet(item) {
+    var formula = qualify(item.expr, item.alias);
+    var label = qualify(item.label, item.alias);
+    if (sheets.length > 1) label = (item.sheet.alias || item.sheet.title || '') + ': ' + label;
+    var opts = { label: label };
+    var go = function () { VTT.roll(formula, opts).catch(warn); };
+    if (!item.check || !item.targetField) { go(); return; }
+    VTT.read(item.alias, item.targetField).then(function (v) {
+      var n = parseInt(String(v == null ? '' : v).replace(',', '.'), 10);
+      if (!isNaN(n)) { opts.check = item.check; opts.target = n; }
+      go();
+    }).catch(warn);
+  }
+  function rollCustom(macro) {
+    var sheet = sheetOf(macro.sheetAlias);
+    if (!sheet && macro.sheetAlias && /@[A-Za-z_]/.test(macro.expression)) setStatus(t('missingSheet'));
+    var formula = sheet ? qualify(macro.expression, sheet.alias) : macro.expression;
+    var label = macro.name || macro.expression;
+    if (sheet && sheets.length > 1) label = (sheet.alias || sheet.title) + ': ' + label;
+    VTT.roll(formula, { label: label }).catch(warn);
+  }
+
+  function countSheetRolls() {
+    var n = 0;
+    sheets.forEach(function (sheet) {
+      var cat = catalogs[sheet.alias];
+      if (!cat) return;
+      cat.rolls.forEach(function (roll) { if (rollVisible(roll, sheet.alias)) n += 1; });
+    });
+    return n;
+  }
+  function matchBlob(text) {
+    if (!query) return true;
+    return fold(text).indexOf(query) >= 0;
+  }
+
+  function renderTabs() {
+    if (tab === 'add' && !VTT.canEdit) tab = 'all';
+    var items = [
+      ['all', t('tabAll'), countSheetRolls() + customs().length],
+      ['own', t('tabOwn'), customs().length]
+    ];
+    if (VTT.canEdit) items.push(['add', editingId ? t('tabEdit') : t('tabAdd'), 0]);
+    tabsEl.innerHTML = '';
+    items.forEach(function (item) {
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'macro';
-      var shown = sheet ? prefix(macro.name || macro.expression, sheet) : (macro.name || macro.expression);
-      btn.innerHTML = '<span></span>';
-      btn.querySelector('span').textContent = shown;
-      btn.title = macro.expression;
-      btn.addEventListener('click', function () {
-        var formula = sheet ? qualify(macro.expression, sheet.alias) : macro.expression;
-        roll(formula, shown);
-      });
-      row.appendChild(btn);
-      if (VTT.canEdit) {
-        var x = document.createElement('button');
-        x.type = 'button';
-        x.className = 'x';
-        x.textContent = '×';
-        x.title = 'Usuń';
-        x.addEventListener('click', function () {
-          VTT.state.set('custom', customs().filter(function (m) { return m.id !== macro.id; }));
-        });
-        row.appendChild(x);
-      }
-      own.appendChild(row);
+      btn.className = 'tab' + (tab === item[0] ? ' active' : '');
+      btn.textContent = item[2] ? item[1] + ' (' + item[2] + ')' : item[1];
+      btn.addEventListener('click', function () { setTab(item[0]); });
+      tabsEl.appendChild(btn);
     });
-    form.hidden = !VTT.canEdit;
   }
-  function paintSheetSelect() {
+  function setTab(next) {
+    if (next === 'add' && !VTT.canEdit) return;
+    if (next !== 'own') disarm();
+    tab = next;
+    searchEl.placeholder = next === 'add' ? t('searchFields') : t('searchMacros');
+    render();
+  }
+  function addGroup(parent, key, title, count, total, boxClass, fillBox) {
+    var details = document.createElement('details');
+    details.className = 'grp';
+    if (query) details.open = true;
+    else if (Object.prototype.hasOwnProperty.call(openGroups, key)) details.open = !!openGroups[key];
+    else details.open = !(total > 24 && count >= 10);
+    var summary = document.createElement('summary');
+    summary.textContent = title + ' (' + count + ')';
+    var box = document.createElement('div');
+    box.className = boxClass;
+    fillBox(box);
+    details.appendChild(summary);
+    details.appendChild(box);
+    details.addEventListener('toggle', function () {
+      if (query) return;
+      openGroups[key] = details.open;
+    });
+    parent.appendChild(details);
+  }
+  function macroButton(label, title, onClick, extra) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'macro';
+    btn.title = title || '';
+    var span = document.createElement('span');
+    span.textContent = label;
+    btn.appendChild(span);
+    if (extra && extra.badge) {
+      var badge = document.createElement('i');
+      badge.className = 'badge';
+      badge.textContent = extra.badge;
+      btn.appendChild(badge);
+    }
+    if (extra && extra.kbd) {
+      var kbd = document.createElement('kbd');
+      kbd.textContent = extra.kbd;
+      btn.appendChild(kbd);
+    }
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+  function renderList() {
+    var y = listEl.scrollTop;
+    listEl.innerHTML = '';
+    if (tab === 'own') {
+      var hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = t('shortcutHint');
+      listEl.appendChild(hint);
+      var own = customs().filter(function (m) {
+        return matchBlob(m.name + ' ' + m.expression + ' ' + (m.shortcut ? m.shortcut.label : ''));
+      });
+      if (!own.length) {
+        var empty = document.createElement('p');
+        empty.className = 'empty';
+        empty.textContent = t('emptyOwn');
+        listEl.appendChild(empty);
+      }
+      own.forEach(function (macro) { listEl.appendChild(ownRow(macro)); });
+      listEl.scrollTop = y;
+      return;
+    }
+    var total = countSheetRolls() + customs().length;
+    var any = false;
+    var custom = customs().filter(function (m) {
+      return matchBlob(m.name + ' ' + m.expression + ' ' + (m.shortcut ? m.shortcut.label : ''));
+    });
+    if (custom.length) {
+      any = true;
+      addGroup(listEl, 'own', t('own'), custom.length, total, 'macros', function (box) {
+        custom.forEach(function (macro) {
+          var sheet = sheetOf(macro.sheetAlias);
+          var label = sheet && sheets.length > 1 ? (sheet.alias || sheet.title) + ': ' + macro.name : macro.name;
+          box.appendChild(macroButton(label, macro.expression, function () { rollCustom(macro); }, {
+            badge: t('badge'),
+            kbd: macro.shortcut ? (macro.shortcut.label || macro.shortcut.code) : ''
+          }));
+        });
+      });
+    }
+    sheets.forEach(function (sheet) {
+      var cat = catalogs[sheet.alias];
+      if (!cat) return;
+      var map = {};
+      var order = [];
+      cat.rolls.forEach(function (roll) {
+        if (!rollVisible(roll, sheet.alias)) return;
+        var title = roll.sub ? roll.section + ' · ' + roll.sub : roll.section;
+        if (sheets.length > 1) title = (sheet.alias || sheet.title) + ' — ' + title;
+        var blob = roll.label + ' ' + roll.expr + ' ' + title;
+        if (!matchBlob(blob)) return;
+        var key = sheet.alias + '\n' + roll.section + '\n' + roll.sub;
+        if (!map[key]) { map[key] = { key: key, title: title, items: [] }; order.push(key); }
+        map[key].items.push(roll);
+      });
+      order.forEach(function (key) {
+        any = true;
+        var group = map[key];
+        addGroup(listEl, key, group.title, group.items.length, total, 'macros', function (box) {
+          group.items.forEach(function (roll) {
+            var item = {
+              label: roll.label, expr: roll.expr, check: roll.check, targetField: roll.targetField,
+              alias: sheet.alias, sheet: sheet
+            };
+            box.appendChild(macroButton(fill(roll.label, sheet.alias), roll.expr, function () { fireSheet(item); }));
+          });
+        });
+      });
+    });
+    if (!any) {
+      var none = document.createElement('p');
+      none.className = 'empty';
+      none.textContent = query ? t('emptyFields') : t('emptyAll');
+      listEl.appendChild(none);
+    }
+    listEl.scrollTop = y;
+  }
+  function ownRow(macro) {
+    var row = document.createElement('div');
+    row.className = 'own-row';
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'macro';
+    var name = document.createElement('span');
+    var sheet = sheetOf(macro.sheetAlias);
+    name.textContent = sheet && sheets.length > 1 ? (sheet.alias || sheet.title) + ': ' + macro.name : macro.name;
+    var formula = document.createElement('small');
+    formula.textContent = macro.expression;
+    btn.appendChild(name);
+    btn.appendChild(formula);
+    btn.addEventListener('click', function () { rollCustom(macro); });
+    row.appendChild(btn);
+    if (VTT.canEdit) {
+      var cap = document.createElement('button');
+      cap.type = 'button';
+      cap.className = 'iconbtn' + (captureId === macro.id ? ' armed' : '');
+      cap.setAttribute('data-cap', macro.id);
+      cap.title = t('shortcutHint');
+      cap.textContent = captureId === macro.id ? t('shortcutWait') : (macro.shortcut ? macro.shortcut.label : t('shortcutNone'));
+      cap.addEventListener('click', function () {
+        if (captureId === macro.id) disarm();
+        else armShortcut(macro.id);
+        renderList();
+      });
+      row.appendChild(cap);
+      if (macro.shortcut) {
+        var clearKey = document.createElement('button');
+        clearKey.type = 'button';
+        clearKey.className = 'iconbtn';
+        clearKey.textContent = t('clearKey');
+        clearKey.title = t('clearKey');
+        clearKey.addEventListener('click', function () { writeShortcut(macro.id, null); });
+        row.appendChild(clearKey);
+      }
+      var edit = document.createElement('button');
+      edit.type = 'button';
+      edit.className = 'iconbtn';
+      edit.textContent = t('edit');
+      edit.addEventListener('click', function () { loadMacro(macro); });
+      row.appendChild(edit);
+    } else if (macro.shortcut) {
+      var kbd = document.createElement('kbd');
+      kbd.textContent = macro.shortcut.label || macro.shortcut.code;
+      row.appendChild(kbd);
+    }
+    if (VTT.canEdit) {
+      var del = document.createElement('button');
+      del.type = 'button';
+      del.className = 'iconbtn';
+      del.textContent = '×';
+      del.title = t('remove');
+      del.addEventListener('click', function () { removeMacro(macro.id); });
+      row.appendChild(del);
+    }
+    return row;
+  }
+
+  function blockedCombo(e) {
+    var code = e.code || '';
+    if (/^(Escape|Tab|Enter|Backspace|CapsLock|NumLock|ScrollLock|ContextMenu|Insert|Pause|PrintScreen)$/.test(code)) return true;
+    if (/^(Shift|Control|Alt|Meta)(Left|Right)$/.test(code)) return true;
+    if (/^Arrow/.test(code) || /^F(5|11|12)$/.test(code)) return true;
+    if ((e.ctrlKey || e.metaKey) && /^(KeyW|KeyT|KeyR|KeyN|KeyL|KeyQ|KeyF|KeyP)$/.test(code)) return true;
+    if (e.altKey && code === 'F4') return true;
+    return false;
+  }
+  function shortcutFromEvent(e) {
+    var bits = [];
+    if (e.ctrlKey) bits.push('Ctrl');
+    if (e.altKey) bits.push('Alt');
+    if (e.shiftKey) bits.push('Shift');
+    if (e.metaKey) bits.push(t('meta'));
+    var key = e.key || e.code;
+    if (key === ' ') key = t('space');
+    else if (key.length === 1) key = key.toUpperCase();
+    bits.push(key);
+    return { code: e.code, alt: !!e.altKey, ctrl: !!e.ctrlKey, shift: !!e.shiftKey, meta: !!e.metaKey, label: bits.join('+') };
+  }
+  function writeShortcut(id, shortcut) {
+    if (!VTT.canEdit) return;
+    var list = customs().map(function (m) {
+      var copy = { id: m.id, name: m.name, expression: m.expression, sheetAlias: m.sheetAlias, parts: m.parts, shortcut: m.shortcut };
+      if (m.id === id) copy.shortcut = shortcut;
+      else if (shortcut && m.shortcut && sameShortcut(m.shortcut, shortcut)) copy.shortcut = null;
+      return copy;
+    });
+    if (VTT.state.set('custom', list) === false) setStatus(t('locked'));
+  }
+  function disarm() {
+    if (capTimer) clearTimeout(capTimer);
+    capTimer = 0;
+    if (capKey) window.removeEventListener('keydown', capKey, true);
+    if (capPointer) window.removeEventListener('pointerdown', capPointer, true);
+    capKey = null;
+    capPointer = null;
+    if (captureId) VTT.hotkeys.suspend(false);
+    captureId = '';
+  }
+  function armShortcut(id) {
+    disarm();
+    captureId = id;
+    VTT.hotkeys.suspend(true);
+    capKey = function (e) {
+      if (captureId !== id) return;
+      if (e.repeat) { e.preventDefault(); return; }
+      if (e.key === 'Escape' || e.code === 'Escape') {
+        e.preventDefault();
+        disarm();
+        renderList();
+        return;
+      }
+      if (blockedCombo(e)) { setStatus(t('reserved')); return; }
+      e.preventDefault();
+      writeShortcut(id, shortcutFromEvent(e));
+      disarm();
+      renderList();
+    };
+    capPointer = function (e) {
+      if (!captureId) return;
+      var btn = e.target && e.target.closest && e.target.closest('[data-cap]');
+      if (btn && btn.getAttribute('data-cap') === captureId) return;
+      disarm();
+      setTimeout(renderList, 0);
+    };
+    window.addEventListener('keydown', capKey, true);
+    window.addEventListener('pointerdown', capPointer, true);
+    capTimer = setTimeout(function () { disarm(); renderList(); }, 8000);
+  }
+
+  function kindRank(kind) { return kind === 'num' ? 0 : kind === 'dice' ? 1 : kind === 'check' ? 2 : 3; }
+  function groupFields(fields) {
+    var map = {};
+    var order = [];
+    fields.forEach(function (f) {
+      var blob = f.label + ' ' + f.name + ' ' + f.section + ' ' + f.sub;
+      if (f.kind === 'text') {
+        if (!query || !matchBlob(blob)) return;
+      } else if (!matchBlob(blob)) return;
+      var title = f.sub ? f.section + ' · ' + f.sub : f.section;
+      var key = 'f\n' + f.section + '\n' + f.sub;
+      if (!map[key]) { map[key] = { key: key, title: title, items: [] }; order.push(key); }
+      map[key].items.push(f);
+    });
+    return order.map(function (key) {
+      map[key].items.sort(function (a, b) { return kindRank(a.kind) - kindRank(b.kind); });
+      return map[key];
+    });
+  }
+  function renderFields() {
+    var y = editorEl.scrollTop;
+    fieldsEl.innerHTML = '';
+    var alias = currentAlias();
+    var cat = catalogs[alias];
+    if (!sheets.length) {
+      var none = document.createElement('p');
+      none.className = 'empty';
+      none.textContent = t('noSheet');
+      fieldsEl.appendChild(none);
+      return;
+    }
+    if (!cat) {
+      var wait = document.createElement('p');
+      wait.className = 'empty';
+      wait.textContent = t('loading');
+      fieldsEl.appendChild(wait);
+      return;
+    }
+    var groups = groupFields(cat.fields);
+    if (!groups.length) {
+      var empty = document.createElement('p');
+      empty.className = 'empty';
+      empty.textContent = t('emptyFields');
+      fieldsEl.appendChild(empty);
+      editorEl.scrollTop = y;
+      return;
+    }
+    var total = 0;
+    groups.forEach(function (g) { total += g.items.length; });
+    groups.forEach(function (g) {
+      addGroup(fieldsEl, g.key, g.title, g.items.length, total, 'field-grid', function (box) {
+        g.items.forEach(function (f) { box.appendChild(fieldButton(alias, f)); });
+      });
+    });
+    editorEl.scrollTop = y;
+  }
+  function fieldButton(alias, f) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'field' + (f.kind === 'check' ? ' is-check' : f.kind === 'dice' ? ' is-dice' : '');
+    btn.title = f.name;
+    var span = document.createElement('span');
+    span.textContent = (f.kind === 'check' ? t('ifCheck') + ' ' : '') + f.label;
+    var small = document.createElement('small');
+    small.setAttribute('data-val', f.name);
+    small.setAttribute('data-alias', alias);
+    small.setAttribute('data-kind', f.kind);
+    small.textContent = preview(alias, f.name, f.kind);
+    btn.appendChild(span);
+    btn.appendChild(small);
+    btn.addEventListener('click', function () { addField(f); });
+    return btn;
+  }
+  function defaultCondField(alias, whenName) {
+    var cat = catalogs[alias];
+    if (!cat) return '';
+    for (var i = 0; i < cat.fields.length; i++) {
+      if (cat.fields[i].name === 'prof' && cat.fields[i].kind !== 'check') return 'prof';
+    }
+    var when = null;
+    cat.fields.forEach(function (f) { if (f.name === whenName) when = f; });
+    if (!when) return '';
+    for (var j = 0; j < cat.fields.length; j++) {
+      var f = cat.fields[j];
+      if ((f.kind === 'num' || f.kind === 'dice') && f.section === when.section && f.sub === when.sub && f.name !== whenName) return f.name;
+    }
+    return '';
+  }
+  function appendRaw(token) {
+    var cur = rawEl.value.replace(/\s+/g, '');
+    if (!cur) token = token.replace(/^\+/, '');
+    rawEl.value = (cur + token).slice(0, 180);
+    formulaEl.textContent = rawEl.value;
+  }
+  function addField(f) {
+    if (rawMode) {
+      if (f.kind === 'check') {
+        var valueName = defaultCondField(currentAlias(), f.name) || 'prof';
+        appendRaw('+@' + valueName + '?@' + f.name);
+      } else appendRaw('+@' + f.name);
+      return;
+    }
+    if (parts.length >= 16) { setStatus(t('tooMany')); return; }
+    if (f.kind === 'check') parts.push({ kind: 'cond', sign: '+', field: defaultCondField(currentAlias(), f.name), when: f.name });
+    else parts.push({ kind: f.kind === 'dice' || f.kind === 'num' || f.kind === 'text' ? 'field' : 'field', sign: '+', field: f.name });
+    renderChips();
+  }
+  function addDice() {
+    var n = clamp(dieN.value, 1, 20);
+    var faces = parseInt(dieF.value, 10);
+    if (FACES.indexOf(faces) < 0) faces = 20;
+    var token = (dieSign === '-' ? '-' : '+') + (n > 1 ? n : '') + 'd' + faces;
+    if (rawMode) { appendRaw(token); return; }
+    if (parts.length >= 16) { setStatus(t('tooMany')); return; }
+    parts.push({ kind: 'dice', sign: dieSign === '-' ? '-' : '+', n: n, faces: faces });
+    renderChips();
+  }
+  function addNum() {
+    if (String(numV.value).trim() === '' || isNaN(parseInt(numV.value, 10))) { setStatus(t('needNumber')); return; }
+    var value = clamp(numV.value, 0, 999);
+    var token = (numSign === '-' ? '-' : '+') + value;
+    if (rawMode) { appendRaw(token); return; }
+    if (parts.length >= 16) { setStatus(t('tooMany')); return; }
+    parts.push({ kind: 'num', sign: numSign === '-' ? '-' : '+', value: value });
+    renderChips();
+  }
+  function chipEl(p, index) {
+    var chip = document.createElement('span');
+    chip.className = 'chip';
+    var alias = currentAlias();
+    if (p.kind !== 'cond') {
+      var sign = document.createElement('button');
+      sign.type = 'button';
+      sign.textContent = p.sign === '-' ? '−' : '+';
+      sign.addEventListener('click', function () {
+        parts[index].sign = parts[index].sign === '-' ? '+' : '-';
+        renderChips();
+      });
+      chip.appendChild(sign);
+    } else {
+      var plus = document.createElement('span');
+      plus.textContent = '+';
+      chip.appendChild(plus);
+    }
+    if (p.kind === 'dice') {
+      var die = document.createElement('span');
+      die.textContent = (p.n > 1 ? p.n : '') + 'd' + p.faces;
+      chip.appendChild(die);
+    } else if (p.kind === 'num') {
+      var num = document.createElement('span');
+      num.textContent = String(p.value);
+      chip.appendChild(num);
+    } else if (p.kind === 'field') {
+      var lab = document.createElement('span');
+      lab.textContent = labelOf(alias, p.field);
+      var small = document.createElement('small');
+      small.setAttribute('data-val', p.field);
+      small.setAttribute('data-alias', alias);
+      small.setAttribute('data-kind', 'num');
+      small.textContent = preview(alias, p.field, 'num');
+      chip.appendChild(lab);
+      chip.appendChild(small);
+    } else if (p.kind === 'cond') {
+      var sel = document.createElement('select');
+      fillCondSelect(sel, alias, p.field);
+      sel.addEventListener('change', function () {
+        parts[index].field = sel.value;
+        renderChips();
+      });
+      var when = document.createElement('span');
+      when.textContent = t('when') + ' ' + labelOf(alias, p.when);
+      chip.appendChild(sel);
+      chip.appendChild(when);
+    }
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '×';
+    x.title = t('remove');
+    x.addEventListener('click', function () {
+      parts.splice(index, 1);
+      renderChips();
+    });
+    chip.appendChild(x);
+    return chip;
+  }
+  function fillCondSelect(sel, alias, current) {
+    var cat = catalogs[alias] || { fields: [] };
+    var groups = {};
+    var order = [];
+    cat.fields.forEach(function (f) {
+      if (f.kind !== 'num' && f.kind !== 'dice') return;
+      var title = f.sub ? f.section + ' · ' + f.sub : f.section;
+      if (!groups[title]) { groups[title] = []; order.push(title); }
+      groups[title].push(f);
+    });
+    if (!current) {
+      var blank = document.createElement('option');
+      blank.value = '';
+      blank.textContent = t('pickValue');
+      sel.appendChild(blank);
+    }
+    order.forEach(function (title) {
+      var og = document.createElement('optgroup');
+      og.label = title;
+      groups[title].forEach(function (f) {
+        var opt = document.createElement('option');
+        opt.value = f.name;
+        opt.textContent = f.label;
+        og.appendChild(opt);
+      });
+      sel.appendChild(og);
+    });
+    if (current && !sel.querySelector('option[value="' + current.replace(/"/g, '') + '"]')) {
+      var extra = document.createElement('option');
+      extra.value = current;
+      extra.textContent = current;
+      sel.appendChild(extra);
+    }
+    sel.value = current || '';
+  }
+  function renderChips() {
+    rawBox.hidden = !rawMode;
+    chipsEl.hidden = rawMode;
+    modeBtn.textContent = rawMode ? t('useBuilder') : t('useText');
+    saveBtn.textContent = editingId ? t('save') : t('saveNew');
+    if (rawMode) {
+      chipsEl.innerHTML = '';
+      formulaEl.textContent = rawEl.value.trim();
+      return;
+    }
+    formulaEl.textContent = compile(parts);
+    chipsEl.innerHTML = '';
+    if (!parts.length) {
+      var hint = document.createElement('span');
+      hint.className = 'hint';
+      hint.textContent = t('chipHint');
+      chipsEl.appendChild(hint);
+      return;
+    }
+    parts.forEach(function (p, i) { chipsEl.appendChild(chipEl(p, i)); });
+  }
+  function refreshSheetSelect() {
     var cur = sheetEl.value;
     sheetEl.innerHTML = '';
     sheets.forEach(function (s) {
-      var o = document.createElement('option');
-      o.value = s.alias;
-      o.textContent = sheets.length > 1 ? (s.alias || s.title) : (s.title || s.alias);
-      sheetEl.appendChild(o);
+      var opt = document.createElement('option');
+      opt.value = s.alias;
+      opt.textContent = sheetCaption(s);
+      sheetEl.appendChild(opt);
     });
-    if (cur) sheetEl.value = cur;
-    sheetEl.hidden = sheets.length < 2;
+    var hide = sheets.length < 2;
+    sheetEl.hidden = hide;
+    sheetLabel.hidden = hide;
+    if (cur && sheetOf(cur)) sheetEl.value = cur;
+    else if (sheets[0]) sheetEl.value = sheets[0].alias;
   }
-  function paintLive(groups) {
-    live.innerHTML = '';
-    var count = 0;
-    groups.forEach(function (group) {
-      group.rolls.forEach(function (item) {
-        count += 1;
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'macro';
-        var shown = prefix(item.label, group.sheet);
-        btn.innerHTML = '<span></span>';
-        btn.querySelector('span').textContent = shown;
-        btn.title = qualify(item.expr, group.sheet.alias);
-        btn.addEventListener('click', function () {
-          roll(qualify(item.expr, group.sheet.alias), shown);
-        });
-        live.appendChild(btn);
-      });
+  function pokeValues() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-val]'), function (node) {
+      node.textContent = preview(node.getAttribute('data-alias'), node.getAttribute('data-val'), node.getAttribute('data-kind'));
     });
-    liveEmpty.hidden = count > 0;
+    Array.prototype.forEach.call(sheetEl.options, function (opt) {
+      var sheet = sheetOf(opt.value);
+      if (sheet) opt.textContent = sheetCaption(sheet);
+    });
+  }
+  function resetDraft() {
+    editingId = '';
+    rawMode = false;
+    parts = [];
+    nameEl.value = '';
+    rawEl.value = '';
+    dieSign = '+';
+    numSign = '+';
+    dieSignBtn.textContent = '+';
+    numSignBtn.textContent = '+';
+  }
+  function loadMacro(m) {
+    disarm();
+    editingId = m.id;
+    nameEl.value = m.name === m.expression ? '' : (m.name || '');
+    if (m.sheetAlias && sheetOf(m.sheetAlias)) sheetEl.value = m.sheetAlias;
+    var cleaned = cleanParts(m.parts);
+    if (cleaned.length) {
+      parts = cleaned;
+      rawMode = false;
+    } else {
+      var parsed = parseExpr(m.expression);
+      if (parsed) { parts = parsed; rawMode = false; }
+      else { parts = []; rawMode = true; rawEl.value = m.expression || ''; }
+    }
+    setTab('add');
+    nameEl.focus();
+  }
+  function draftProblem() {
+    if (rawMode) return rawEl.value.trim() ? '' : 'empty';
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i].kind === 'cond' && !parts[i].field) return 'cond';
+    }
+    return compile(parts) ? '' : 'empty';
+  }
+  function saveDraft() {
+    if (!VTT.canEdit) { setStatus(t('locked')); return; }
+    var problem = draftProblem();
+    if (problem === 'cond') { setStatus(t('needValue')); return; }
+    if (problem) { setStatus(t('emptyFormula')); return; }
+    var expression = (rawMode ? rawEl.value.trim() : compile(parts)).slice(0, 180);
+    if (!expression) { setStatus(t('emptyFormula')); return; }
+    var prev = null;
+    customs().forEach(function (m) { if (m.id === editingId) prev = m; });
+    var macro = {
+      id: (prev && prev.id) || ('m' + Date.now().toString(36)),
+      name: nameEl.value.trim().slice(0, 40) || expression.slice(0, 40),
+      expression: expression,
+      sheetAlias: currentAlias(),
+      parts: rawMode ? [] : cleanParts(parts),
+      shortcut: prev ? prev.shortcut : null
+    };
+    var list = customs();
+    if (prev) list = list.map(function (m) { return m.id === macro.id ? macro : m; });
+    else if (list.length >= 40) { setStatus(t('maxMacros')); return; }
+    else list.push(macro);
+    if (VTT.state.set('custom', list) === false) { setStatus(t('locked')); return; }
+    resetDraft();
+    setStatus(t('saved'));
+    setTab('own');
+  }
+  function removeMacro(id) {
+    if (!VTT.canEdit) return;
+    if (VTT.state.set('custom', customs().filter(function (m) { return m.id !== id; })) === false) {
+      setStatus(t('locked'));
+      return;
+    }
+    if (editingId === id) resetDraft();
+  }
+  function render() {
+    renderTabs();
+    var adding = tab === 'add';
+    listEl.hidden = adding;
+    editorEl.hidden = !adding;
+    if (adding) {
+      refreshSheetSelect();
+      renderChips();
+      renderFields();
+    } else renderList();
+  }
+  function scheduleList() {
+    clearTimeout(listTimer);
+    listTimer = setTimeout(function () {
+      renderTabs();
+      if (tab !== 'add') renderList();
+      else pokeValues();
+    }, 80);
+  }
+  function onValues() { pokeValues(); scheduleList(); }
+
+  function ensureWatches() {
+    var key = sheets.map(function (s) { return s.alias; }).join('\n');
+    if (key === boundKey) return;
+    boundKey = key;
+    watches.forEach(function (fn) { try { fn(); } catch (err) { /* ignore */ } });
+    watches = [];
+    sheets.forEach(function (sheet) {
+      var alias = sheet.alias;
+      watches.push(VTT.watch(alias, '*', function (data) {
+        data = data && typeof data === 'object' ? data : {};
+        values[alias] = data;
+        var path = typeof data.template === 'string' ? data.template : '';
+        if (paths[alias] !== path) {
+          paths[alias] = path;
+          scheduleLoad();
+          return;
+        }
+        onValues();
+      }));
+    });
   }
   function loadSheets(list) {
-    sheets = (list || []).filter(isSheet);
-    paintSheetSelect();
-    paintOwn();
-    var jobs = sheets.map(function (sheet) {
+    var next = (list || []).filter(isSheet);
+    var jobs = next.map(function (sheet) {
       return VTT.read(sheet.alias, 'template').then(function (path) {
-        if (!path) return { sheet: sheet, rolls: [] };
-        if (htmlCache[path]) return { sheet: sheet, rolls: rollsFromHtml(htmlCache[path]) };
+        path = path || '';
+        paths[sheet.alias] = path;
+        if (!path) return { sheet: sheet, cat: { rolls: [], fields: [] } };
+        if (htmlCache[path]) return { sheet: sheet, cat: catalogFromHtml(htmlCache[path]) };
         return VTT.assets.read(path, 'text').then(function (html) {
           htmlCache[path] = html || '';
-          return { sheet: sheet, rolls: rollsFromHtml(htmlCache[path]) };
+          return { sheet: sheet, cat: catalogFromHtml(htmlCache[path]) };
         });
-      }).catch(function () { return { sheet: sheet, rolls: [] }; });
+      }).catch(function () { return { sheet: sheet, cat: { rolls: [], fields: [] } }; });
     });
-    Promise.all(jobs).then(paintLive).catch(function () { paintLive([]); });
+    Promise.all(jobs).then(function (rows) {
+      sheets = next;
+      catalogs = {};
+      rows.forEach(function (row) { catalogs[row.sheet.alias] = row.cat; });
+      ensureWatches();
+      render();
+    }).catch(function () { render(); });
   }
-  function schedule(list) {
-    clearTimeout(timer);
-    timer = setTimeout(function () { loadSheets(list); }, 40);
+  function scheduleLoad(list) {
+    if (list) widgetList = list;
+    clearTimeout(loadTimer);
+    loadTimer = setTimeout(function () { loadSheets(widgetList); }, 40);
+  }
+  function applyTexts() {
+    searchEl.placeholder = t('searchMacros');
+    nameEl.placeholder = t('namePh');
+    document.getElementById('sheet-lab').textContent = t('sheet');
+    clearBtn.textContent = t('clear');
+    document.getElementById('lab-dice').textContent = t('dice');
+    document.getElementById('lab-num').textContent = t('number');
+    document.getElementById('die-add').textContent = t('add');
+    document.getElementById('num-add').textContent = t('add');
+    document.getElementById('build-hint').textContent = t('buildHint');
+    saveBtn.textContent = t('saveNew');
+    modeBtn.textContent = t('useText');
   }
 
+  searchEl.addEventListener('input', function () {
+    query = fold(searchEl.value.trim());
+    if (tab === 'add') renderFields();
+    else renderList();
+  });
+  saveBtn.addEventListener('click', saveDraft);
+  clearBtn.addEventListener('click', function () { resetDraft(); render(); });
+  modeBtn.addEventListener('click', function () {
+    if (rawMode) {
+      var parsed = parseExpr(rawEl.value);
+      if (!parsed) { setStatus(t('cantParse')); return; }
+      parts = parsed;
+      rawMode = false;
+    } else {
+      rawEl.value = compile(parts);
+      rawMode = true;
+    }
+    renderChips();
+  });
+  rawEl.addEventListener('input', function () { if (rawMode) formulaEl.textContent = rawEl.value.trim(); });
+  document.getElementById('die-add').addEventListener('click', addDice);
+  document.getElementById('num-add').addEventListener('click', addNum);
+  dieSignBtn.addEventListener('click', function () {
+    dieSign = dieSign === '-' ? '+' : '-';
+    dieSignBtn.textContent = dieSign === '-' ? '−' : '+';
+  });
+  numSignBtn.addEventListener('click', function () {
+    numSign = numSign === '-' ? '+' : '-';
+    numSignBtn.textContent = numSign === '-' ? '−' : '+';
+  });
+  sheetEl.addEventListener('change', function () { renderFields(); renderChips(); });
+
   VTT.ready(function () {
-    VTT.widgets().then(schedule).catch(function () { schedule([]); });
-    VTT.onWidgets(schedule);
+    applyTexts();
+    FACES.forEach(function (faces) {
+      var opt = document.createElement('option');
+      opt.value = String(faces);
+      opt.textContent = 'd' + faces;
+      if (faces === 20) opt.selected = true;
+      dieF.appendChild(opt);
+    });
+    VTT.hotkeys.onFire(function (id) {
+      if (captureId) return;
+      var macro = null;
+      customs().forEach(function (m) { if (m.id === id) macro = m; });
+      if (macro) rollCustom(macro);
+    });
+    VTT.widgets().then(function (list) { scheduleLoad(list); }).catch(function () { scheduleLoad([]); });
+    VTT.onWidgets(function (list) { scheduleLoad(list); });
     VTT.state.onChange(function (changes) {
-      if ('custom' in changes) paintOwn();
+      if (!('custom' in changes)) return;
+      publishHotkeys();
+      renderTabs();
+      if (tab !== 'add') renderList();
     });
-    VTT.onPermission(function () { paintOwn(); });
-    form.addEventListener('submit', function (e) {
-      e.preventDefault();
-      if (!VTT.canEdit) return;
-      var expression = exprEl.value.trim();
-      if (!expression) return;
-      var list = customs();
-      if (list.length >= 40) return;
-      list.push({
-        id: 'm' + Date.now().toString(36),
-        name: nameEl.value.trim() || expression,
-        expression: expression,
-        sheetAlias: sheetEl.value || (sheets[0] ? sheets[0].alias : '')
-      });
-      VTT.state.set('custom', list);
-      nameEl.value = '';
-      exprEl.value = '';
+    VTT.onPermission(function () {
+      if (!VTT.canEdit) disarm();
+      render();
     });
+    publishHotkeys();
+    render();
   });
 })();
 </script>

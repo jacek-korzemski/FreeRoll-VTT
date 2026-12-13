@@ -47,7 +47,7 @@ function byName(a, b) {
   return a.manifest.name.localeCompare(b.manifest.name, 'pl', { sensitivity: 'base' })
 }
 
-function AddMenu({ widgets, isGm, meId, onAdd, toast }) {
+function AddMenu({ widgets, isGm, meId, listAs, onAdd, toast }) {
   const [open, setOpen] = useState(false)
   const [catalog, setCatalog] = useState([])
   const [loading, setLoading] = useState(false)
@@ -79,7 +79,7 @@ function AddMenu({ widgets, isGm, meId, onAdd, toast }) {
     if (!open) return undefined
     let cancel = false
     setLoading(true)
-    apiGet('widgets-list')
+    apiGet('widgets-list', listAs ? { as: listAs } : {})
       .then((r) => { if (!cancel) setCatalog(r.widgets || []) })
       .catch((e) => { if (!cancel) toast(e.message) })
       .finally(() => { if (!cancel) setLoading(false) })
@@ -91,7 +91,7 @@ function AddMenu({ widgets, isGm, meId, onAdd, toast }) {
       cancel = true
       window.removeEventListener('pointerdown', close)
     }
-  }, [open, toast])
+  }, [open, toast, listAs])
 
   useEffect(() => {
     const row = activeRef.current
@@ -233,9 +233,75 @@ function StatusDot({ status, flash }) {
   )
 }
 
+function TableSwitch({ profiles, watchPid, onWatch, onRemove }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const close = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
+    }
+    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
+    window.addEventListener('pointerdown', close)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  return (
+    <div className="table-switch" ref={ref}>
+      <button type="button" className={!watchPid ? 'is-on' : ''} onClick={() => { setOpen(false); onWatch(null) }}>
+        {t('myTable')}
+      </button>
+      <span className="table-switch-sep" aria-hidden="true" />
+      <button
+        type="button"
+        className={'list-btn' + (watchPid ? ' is-on' : '') + (open ? ' is-open' : '')}
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((o) => !o)}
+      >
+        {t('playerList')}
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      {open && (
+        <div className="table-switch-menu" role="menu" aria-label={t('playerList')}>
+          {profiles.length === 0 && <div className="menu-empty">{t('noPlayers')}</div>}
+          {profiles.map((p) => (
+            <div className="table-switch-row" key={p.pid}>
+              <button
+                type="button"
+                role="menuitem"
+                className={watchPid === p.pid ? 'is-active' : ''}
+                onClick={() => { setOpen(false); onWatch(p.pid) }}
+              >
+                <i className={'tab-dot' + (p.online ? ' is-on' : '')} />
+                <span>{p.name || p.pid}</span>
+              </button>
+              {!p.online && !p.gm && (
+                <button
+                  type="button"
+                  className="tab-x"
+                  title={t('removePlayer')}
+                  onClick={() => onRemove(p.pid)}
+                >
+                  {'\u00d7'}
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function Toolbar({
   me, account, state, apiStatus, apiFlash, hasLocal, onResetLocal,
-  autoLayout, onToggleAuto, onTidy,
+  profiles, watchPid, onWatch, onRemovePlayer,
   onAdd, onFiles, onName, presetActions, toast,
 }) {
   const name = (account && account.name) || me.name || ''
@@ -250,7 +316,16 @@ export default function Toolbar({
         FreeRoll
       </strong>
       <StatusDot status={apiStatus} flash={apiFlash} />
-      {!me.spectator && <AddMenu widgets={state.widgets} isGm={me.isGm} meId={me.id} onAdd={onAdd} toast={toast} />}
+      {(!me.spectator || me.realGm) && (
+        <AddMenu
+          widgets={state.widgets}
+          isGm={!!me.isGm}
+          meId={me.id}
+          listAs={me.spectator ? me.id : ''}
+          onAdd={onAdd}
+          toast={toast}
+        />
+      )}
       {me.isGm && (
         <>
           <button type="button" onClick={onFiles}>{t('files')}</button>
@@ -262,23 +337,9 @@ export default function Toolbar({
           {me.spectator ? t('resetPlayerLayout') : t('resetLayout')}
         </button>
       )}
-      <button
-        type="button"
-        className={autoLayout ? 'primary' : ''}
-        title={t('autoLayoutOn')}
-        onClick={onToggleAuto}
-      >
-        {t('autoLayout')}
-      </button>
-      <button type="button" className="icon" title={t('tidy')} aria-label={t('tidy')} onClick={onTidy}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M14.2 3.8 20.2 9.8" />
-          <path d="M12.6 8.2 4.4 16.4c-.8.8-1.2 2.4-.6 3.4 1 .4 2.6-.1 3.4-.9l8.2-8.2" />
-          <path d="M9.2 14.8 7.4 20.2" />
-          <path d="M11.4 15.6 10.2 20.4" />
-          <path d="M13.4 16.2 13.2 20.6" />
-        </svg>
-      </button>
+      {account && account.isGm && (
+        <TableSwitch profiles={profiles || []} watchPid={watchPid} onWatch={onWatch} onRemove={onRemovePlayer} />
+      )}
       <span className="spacer" />
       {IS_DEV ? (
         <button type="button" className="ghost" title={t('setName')} onClick={onName}>

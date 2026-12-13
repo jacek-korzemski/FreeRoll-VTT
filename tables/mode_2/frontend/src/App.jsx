@@ -9,11 +9,10 @@ import Desktop from './Desktop.jsx'
 import AssetBrowser from './AssetBrowser.jsx'
 import { assetUrl } from './api.js'
 import {
-  placeWithPush, overlaps, compact, tidy, diffGrids, findFreeSpot, resolveLocalGrids,
-  boardCols, pushDown, pixelsFromGrid, gridFromPixels, GRID_MAX_COLS, GRID_MAX_ROWS,
+  findFreeSpot, spotTouches, resolveLocalGrids, boardCols, GRID_MAX_COLS, GRID_MAX_ROWS,
 } from './layout.js'
 
-const EMPTY_UI = { min: {}, max: null, grid: {}, autoLayout: false, z: {}, float: {}, v: 2 }
+const EMPTY_UI = { min: {}, max: null, grid: {}, z: {}, v: 2 }
 
 function Ghost({ drag }) {
   if (!drag) return null
@@ -133,12 +132,10 @@ export default function App() {
       const max = u.max && ids.has(u.max) ? u.max : null
       const grid = Object.fromEntries(Object.entries(u.grid).filter(([id]) => ids.has(id)))
       const z = Object.fromEntries(Object.entries(u.z || {}).filter(([id]) => ids.has(id)))
-      const float = Object.fromEntries(Object.entries(u.float || {}).filter(([id]) => ids.has(id)))
       if (Object.keys(min).length === Object.keys(u.min).length && max === u.max
         && Object.keys(grid).length === Object.keys(u.grid).length
-        && Object.keys(z).length === Object.keys(u.z || {}).length
-        && Object.keys(float).length === Object.keys(u.float || {}).length) return u
-      return { ...u, min, max, grid, z, float }
+        && Object.keys(z).length === Object.keys(u.z || {}).length) return u
+      return { ...u, min, max, grid, z }
     })
   }, [state, viewReady, profileReady, ui])
 
@@ -153,6 +150,24 @@ export default function App() {
 
   useEffect(() => () => hub.destroy(), [hub])
 
+  const seenWidgets = useRef({ pid: '', ids: null })
+  useEffect(() => {
+    if (!state || !viewReady || !profileReady) return
+    const ids = state.widgets.map((w) => w.id)
+    if (seenWidgets.current.pid !== profilePid || !seenWidgets.current.ids) {
+      seenWidgets.current = { pid: profilePid, ids: new Set(ids) }
+      return
+    }
+    const born = ids.filter((id) => !seenWidgets.current.ids.has(id))
+    ids.forEach((id) => seenWidgets.current.ids.add(id))
+    if (!born.length) return
+    setUi((u) => {
+      let z = u.z || {}
+      born.forEach((id) => { z = bumpZ(z, id) })
+      return { ...u, z }
+    })
+  }, [state, viewReady, profileReady, profilePid])
+
   const onMin = (id) => setUi((u) => ({ ...u, min: { ...u.min, [id]: true }, max: u.max === id ? null : u.max }))
   const onRestore = (id) => setUi((u) => {
     const min = { ...u.min }
@@ -164,7 +179,7 @@ export default function App() {
   const onFocusWidget = (id) => setUi((u) => {
     const min = { ...u.min }
     delete min[id]
-    return { ...u, min, z: bumpZ(u.z, id) }
+    return { ...u, min, max: u.max === id ? u.max : null, z: bumpZ(u.z, id) }
   })
 
   const run = (ops) => mutate(ops).catch((e) => toast(e.message))
@@ -174,10 +189,10 @@ export default function App() {
     if (playerView) {
       const size = (manifest && manifest.size) || [8, 6]
       const taken = state.widgets
-        .filter((w) => !w.shelf && !ui.float[w.id] && grids[w.id])
+        .filter((w) => !w.shelf && grids[w.id])
         .map((w) => grids[w.id])
       const grid = findFreeSpot(taken, size[0], size[1], cols)
-      if (taken.some((g) => overlaps(g, grid))) { toast(t('noRoom')); return }
+      if (spotTouches(taken, grid, cols)) { toast(t('noRoom')); return }
       run([{ op: 'add', src, grid }])
       return
     }
@@ -217,15 +232,6 @@ export default function App() {
     })
   }, [local, viewReady, profileReady])
 
-  const displayGrids = useMemo(() => {
-    const minimizedIds = new Set(state ? state.widgets.filter((w) => ui.min[w.id]).map((w) => w.id) : [])
-    if (!state || !ui.autoLayout || minimizedIds.size === 0) return grids
-    const hidden = new Set(minimizedIds)
-    Object.keys(ui.float).forEach((id) => hidden.add(id))
-    const items = state.widgets.filter((w) => !w.shelf).map((w) => ({ id: w.id, grid: grids[w.id] || w.grid }))
-    return compact(items, hidden, fitCols || state.layout.cols)
-  }, [state, ui.autoLayout, ui.min, ui.float, grids, fitCols])
-
   const sendShared = (changes, cols, rows) => {
     const ops = []
     const growCols = Math.max(state.layout.cols, cols)
@@ -252,11 +258,20 @@ export default function App() {
     if (ops.length) run(ops)
   }
 
-  const onLayout = (changes, layoutSize) => {
+  const onLayout = (changes) => {
     if (viewMe && viewMe.isGm) {
-      const cols = layoutSize ? layoutSize.cols : state.layout.cols
-      const rows = layoutSize ? layoutSize.rows : state.layout.rows
-      sendShared(changes, cols, rows)
+      let cols = state.layout.cols
+      let rows = state.layout.rows
+      state.widgets.forEach((w) => {
+        if (w.shelf || !w.grid) return
+        cols = Math.max(cols, w.grid.c + w.grid.w - 1)
+        rows = Math.max(rows, w.grid.r + w.grid.h - 1)
+      })
+      changes.forEach((c) => {
+        cols = Math.max(cols, c.grid.c + c.grid.w - 1)
+        rows = Math.max(rows, c.grid.r + c.grid.h - 1)
+      })
+      sendShared(changes, Math.min(GRID_MAX_COLS, cols), Math.min(GRID_MAX_ROWS, rows))
       return
     }
     setUi((u) => {
@@ -267,48 +282,26 @@ export default function App() {
   }
   const onResetLocal = () => setUi((u) => ({ ...u, grid: {} }))
 
-  const onTidy = () => {
-    const cols = fitCols || state.layout.cols
-    const hidden = new Set(state.widgets.filter((w) => ui.min[w.id]).map((w) => w.id))
-    const items = state.widgets
-      .filter((w) => !w.shelf && !ui.float[w.id])
-      .map((w) => ({ id: w.id, grid: displayGrids[w.id] || grids[w.id] || w.grid }))
-    if (!items.length) return
-    const result = tidy(items, hidden, cols)
-    const before = {}
-    items.forEach((it) => {
-      const widget = state.widgets.find((w) => w.id === it.id)
-      before[it.id] = viewMe && viewMe.isGm ? widget.grid : (grids[it.id] || widget.grid)
-    })
-    const changes = diffGrids(before, result.grids)
-    if (viewMe && viewMe.isGm) {
-      sendShared(changes, cols, Math.max(1, result.rows))
-      return
-    }
-    if (changes.length) onLayout(changes)
-  }
-
-  // polka (tylko MG): widget wraca na plansze, sasiedzi ustepuja
+  // Polka (tylko MG): widget wraca na pierwsze wolne miejsce i nie rozpycha sasiadow.
   const onPlaceShelf = (id) => {
     const w = state.widgets.find((x) => x.id === id)
     if (!w) return
     const cols = fitCols || state.layout.cols
-    const items = state.widgets
-      .filter((x) => !x.shelf && !ui.float[x.id])
-      .map((x) => ({ id: x.id, grid: x.grid }))
-    const spot = {
-      ...w.grid,
-      w: Math.min(w.grid.w, cols),
-      c: Math.min(w.grid.c, Math.max(1, cols - Math.min(w.grid.w, cols) + 1)),
-    }
-    items.push({ id: w.id, grid: spot })
-    const res = placeWithPush(items, w.id, spot, cols, state.layout.rows)
-    if (!res.ok) { toast(t('noRoom')); return }
-    const changes = items
-      .filter((it) => it.id !== w.id && JSON.stringify(res.grids[it.id]) !== JSON.stringify(it.grid))
-      .map((it) => ({ id: it.id, grid: res.grids[it.id] }))
-    changes.push({ id: w.id, grid: res.grids[w.id], shelf: false })
-    sendShared(changes, cols, Math.max(1, res.rows))
+    const taken = state.widgets
+      .filter((x) => !x.shelf && x.grid)
+      .map((x) => x.grid)
+    const spot = findFreeSpot(taken, w.grid.w, w.grid.h, cols)
+    if (spotTouches(taken, spot, cols)) { toast(t('noRoom')); return }
+    setUi((u) => {
+      const min = { ...u.min }
+      delete min[id]
+      return { ...u, min, z: bumpZ(u.z, id) }
+    })
+    sendShared(
+      [{ id, grid: spot, shelf: false }],
+      Math.min(GRID_MAX_COLS, Math.max(state.layout.cols, spot.c + spot.w - 1)),
+      Math.min(GRID_MAX_ROWS, Math.max(state.layout.rows, spot.r + spot.h - 1)),
+    )
   }
 
   const onPresetApply = (id) => run([{ op: 'preset-apply', id }])
@@ -325,63 +318,19 @@ export default function App() {
     if (window.confirm(t('presetDeleteConfirm'))) run([{ op: 'preset-delete', id }])
   }
 
-  const onFloatChange = (id, box) => setUi((u) => ({ ...u, float: { ...u.float, [id]: box } }))
-
-  const onToggleFloat = (id) => {
-    const cols = fitCols || state.layout.cols
-    if (ui.float[id]) {
-      const g = gridFromPixels(ui.float[id], cols)
-      const items = state.widgets
-        .filter((w) => !w.shelf && w.id !== id && !ui.float[w.id])
-        .map((w) => ({ id: w.id, grid: (viewMe && viewMe.isGm ? w.grid : (grids[w.id] || w.grid)) }))
-      items.push({ id, grid: g })
-      const base = {}
-      items.forEach((it) => { base[it.id] = it.grid })
-      const res = placeWithPush(items, id, g, cols, Math.max(state.layout.rows, g.r + g.h - 1))
-      if (!res.ok) { toast(t('noRoom')); return }
-      setUi((u) => {
-        const float = { ...u.float }
-        delete float[id]
-        return { ...u, float }
-      })
-      const changes = diffGrids(base, res.grids)
-      if (viewMe && viewMe.isGm && !playerView) sendShared(changes, cols, Math.max(1, res.rows))
-      else if (changes.length) onLayout(changes)
-      return
-    }
-    const g = grids[id]
-    if (!g) return
-    setUi((u) => ({ ...u, float: { ...u.float, [id]: pixelsFromGrid(g) }, z: bumpZ(u.z, id) }))
+  const onRemovePlayer = (pid) => {
+    const profile = profiles.find((p) => p.pid === pid)
+    const name = (profile && profile.name) || pid
+    if (!window.confirm(t('removePlayerConfirm').replace('{name}', name))) return
+    apiPost('profile-remove', { pid })
+      .then(() => { if (watchPid === pid) setWatchPid(null) })
+      .catch((e) => toast(e.message))
   }
-
-  useEffect(() => {
-    if (!state || !viewMe || !viewMe.isGm || playerView || !boardW || !viewReady) return
-    const cols = boardCols(boardW)
-    const items = state.widgets
-      .filter((w) => !w.shelf && !(w.owner && !w.share))
-      .map((w) => ({ id: w.id, grid: w.grid }))
-    const fitted = pushDown(items, cols)
-    const before = {}
-    items.forEach((it) => { before[it.id] = it.grid })
-    const changes = diffGrids(before, fitted.grids)
-    const rows = Math.max(1, fitted.rows)
-    if (!changes.length && state.layout.cols === cols && state.layout.rows === rows) return
-    sendShared(changes, cols, rows)
-  }, [state, viewMe, playerView, boardW, viewReady])
 
   const onName = () => {
     const v = window.prompt(t('setName'), me.name)
     if (v !== null) setName(v.trim().slice(0, 40))
   }
-
-  const minimized = useMemo(
-    () => (state ? state.widgets.filter((w) => ui.min[w.id] && !w.shelf) : []),
-    [state, ui.min],
-  )
-  const shelved = useMemo(
-    () => (state && viewMe && viewMe.isGm ? state.widgets.filter((w) => w.shelf) : []),
-    [state, viewMe],
-  )
 
   if (error === 'auth') return <div className="boot">Unauthorized</div>
   if (error) return <div className="boot">Error: {error}</div>
@@ -397,9 +346,10 @@ export default function App() {
         apiFlash={apiFlash}
         hasLocal={Object.keys(ui.grid).length > 0}
         onResetLocal={onResetLocal}
-        autoLayout={ui.autoLayout}
-        onToggleAuto={() => setUi((u) => ({ ...u, autoLayout: !u.autoLayout }))}
-        onTidy={onTidy}
+        profiles={profiles}
+        watchPid={watchPid}
+        onWatch={setWatchPid}
+        onRemovePlayer={onRemovePlayer}
         onAdd={onAdd}
         onFiles={() => setFiles(true)}
         onName={onName}
@@ -412,39 +362,6 @@ export default function App() {
         }}
         toast={toast}
       />
-      {me.isGm && (
-        <nav className="player-tabs" aria-label={t('myTable')}>
-          <button type="button" className={!watchPid ? 'primary' : ''} onClick={() => setWatchPid(null)}>{t('myTable')}</button>
-          {profiles.map((p) => (
-            <span className="player-tab" key={p.pid}>
-              <button
-                type="button"
-                className={watchPid === p.pid ? 'primary' : ''}
-                onClick={() => setWatchPid(p.pid)}
-              >
-                <i className={'tab-dot' + (p.online ? ' is-on' : '')} />
-                {p.name || p.pid}
-              </button>
-              {!p.online && !p.gm && (
-                <button
-                  type="button"
-                  className="tab-x"
-                  title={t('removePlayer')}
-                  onClick={() => {
-                    const name = p.name || p.pid
-                    if (!window.confirm(t('removePlayerConfirm').replace('{name}', name))) return
-                    apiPost('profile-remove', { pid: p.pid })
-                      .then(() => { if (watchPid === p.pid) setWatchPid(null) })
-                      .catch((e) => toast(e.message))
-                  }}
-                >
-                  {'\u00d7'}
-                </button>
-              )}
-            </span>
-          ))}
-        </nav>
-      )}
       <Desktop
         key={watchPid || 'self'}
         state={state}
@@ -455,16 +372,10 @@ export default function App() {
         hub={hub}
         ui={ui}
         grids={grids}
-        displayGrids={displayGrids}
-        autoLayout={ui.autoLayout}
         onViewWidth={setBoardW}
         onRaise={onRaise}
-        onToggleFloat={onToggleFloat}
-        onFloatChange={onFloatChange}
         dragTargetId={drag ? drag.targetId : null}
         interacting={!!drag}
-        minimized={minimized}
-        shelved={shelved}
         onMin={onMin}
         onRestore={onRestore}
         onPlaceShelf={onPlaceShelf}

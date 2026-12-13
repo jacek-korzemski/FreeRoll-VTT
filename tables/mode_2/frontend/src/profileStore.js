@@ -23,22 +23,6 @@ function mapZ(value) {
   return out
 }
 
-function mapFloat(value) {
-  const src = mapOf(value)
-  const out = {}
-  Object.keys(src).forEach((id) => {
-    const box = src[id]
-    if (!/^w\d{1,8}$/.test(id) || !box || typeof box !== 'object') return
-    out[id] = {
-      x: Math.max(0, Math.min(20000, Math.round(Number(box.x) || 0))),
-      y: Math.max(0, Math.min(20000, Math.round(Number(box.y) || 0))),
-      w: Math.max(16, Math.min(8000, Math.round(Number(box.w) || 16))),
-      h: Math.max(16, Math.min(8000, Math.round(Number(box.h) || 16))),
-    }
-  })
-  return out
-}
-
 export function normalizeUi(raw) {
   const src = raw && typeof raw === 'object' ? raw : {}
   let grid = mapOf(src.grid)
@@ -57,9 +41,7 @@ export function normalizeUi(raw) {
     min: mapOf(src.min),
     max: typeof src.max === 'string' ? src.max : null,
     grid,
-    autoLayout: !!src.autoLayout,
     z: mapZ(src.z),
-    float: mapFloat(src.float),
     v,
   }
 }
@@ -75,9 +57,7 @@ function uiIsDefault(ui) {
   return Object.keys(ui.min).length === 0
     && !ui.max
     && Object.keys(ui.grid).length === 0
-    && !ui.autoLayout
     && Object.keys(ui.z || {}).length === 0
-    && Object.keys(ui.float || {}).length === 0
 }
 
 function readJson(pid, key, fallback) {

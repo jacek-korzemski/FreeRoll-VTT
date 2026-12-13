@@ -88,6 +88,29 @@ function cleanDownloadName(raw) {
   return (name || 'download.bin').slice(0, 120)
 }
 
+function sanitizeHotkeys(list) {
+  if (!Array.isArray(list)) return []
+  const out = []
+  list.slice(0, 40).forEach((b) => {
+    if (!b || typeof b.id !== 'string' || typeof b.code !== 'string') return
+    if (!/^[A-Za-z0-9_-]{1,40}$/.test(b.id) || !/^[A-Za-z0-9]{1,32}$/.test(b.code)) return
+    out.push({
+      id: b.id,
+      code: b.code,
+      alt: !!b.alt,
+      ctrl: !!b.ctrl,
+      shift: !!b.shift,
+      meta: !!b.meta,
+    })
+  })
+  return out
+}
+
+function sameHotkey(a, b) {
+  return !!a && !!b && a.code === b.code && !!a.alt === !!b.alt && !!a.ctrl === !!b.ctrl
+    && !!a.shift === !!b.shift && !!a.meta === !!b.meta
+}
+
 /** Zapis, kasowanie i pobranie pliku idą sesją MG. Widget gracza (także oglądany przez MG) tego nie dostaje. */
 function canTransferFiles(widget, me) {
   if (!widget || !me || me.spectator) return false
@@ -109,17 +132,29 @@ export class Hub {
     this.reqSeq = 0
     this.drag = null
     this.tool = null
+    this.hotkeySig = ''
+    this.hotkeySigAt = 0
+    this.hotkeyHeld = null
+    this.hotkeyHeldAt = 0
+    this.hotkeyCoolCombo = null
+    this.hotkeyCoolUntil = 0
     this.onMessage = this.onMessage.bind(this)
     this.onHostMove = this.onHostMove.bind(this)
     this.onHostUp = this.onHostUp.bind(this)
     this.onKeyDown = this.onKeyDown.bind(this)
+    this.onHostKeyDown = (e) => this.onHostKey(e, true)
+    this.onHostKeyUp = (e) => this.onHostKey(e, false)
     window.addEventListener('message', this.onMessage)
     window.addEventListener('keydown', this.onKeyDown)
+    window.addEventListener('keydown', this.onHostKeyDown)
+    window.addEventListener('keyup', this.onHostKeyUp)
   }
 
   destroy() {
     window.removeEventListener('message', this.onMessage)
     window.removeEventListener('keydown', this.onKeyDown)
+    window.removeEventListener('keydown', this.onHostKeyDown)
+    window.removeEventListener('keyup', this.onHostKeyUp)
   }
 
   onKeyDown(e) {
@@ -127,6 +162,90 @@ export class Hub {
     const tag = e.target && e.target.tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
     this.clearTool()
+  }
+
+  onHostKey(e, down) {
+    const tag = e.target && e.target.tagName
+    if (tag === 'IFRAME') return
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || !!(e.target && e.target.isContentEditable)
+    this.routeHotkey({
+      down,
+      code: e.code,
+      alt: e.altKey,
+      ctrl: e.ctrlKey,
+      shift: e.shiftKey,
+      meta: e.metaKey,
+      repeat: e.repeat,
+      typing,
+    })
+  }
+
+  hotkeysSuspended() {
+    const now = Date.now()
+    let on = false
+    this.frames.forEach((f) => {
+      if (f.hotkeysSuspend && now - (f.hotkeysSuspendAt || 0) < 8000) on = true
+    })
+    return on
+  }
+
+  matchHotkey(combo) {
+    let best = null
+    this.frames.forEach((f, widgetId) => {
+      const list = f.hotkeys || []
+      for (let i = 0; i < list.length; i++) {
+        if (!sameHotkey(list[i], combo)) continue
+        if (!best || (f.hotkeysAt || 0) >= best.at) best = { widgetId, id: list[i].id, at: f.hotkeysAt || 0 }
+        break
+      }
+    })
+    return best
+  }
+
+  /**
+   * Jeden skrót = jeden rzut. Repeat (przytrzymanie) jest ignorowany, a po puszczeniu
+   * ten sam skrót ma 450 ms przerwy, żeby odbicie klawisza nie odpaliło go drugi raz.
+   */
+  routeHotkey(ev) {
+    const code = String((ev && ev.code) || '')
+    if (!code || code === 'Escape' || code.length > 32) return
+    const combo = {
+      code,
+      alt: !!ev.alt,
+      ctrl: !!ev.ctrl,
+      shift: !!ev.shift,
+      meta: !!ev.meta,
+    }
+    const now = Date.now()
+    const sig = code
+      + (combo.alt ? 'a' : '')
+      + (combo.ctrl ? 'c' : '')
+      + (combo.shift ? 's' : '')
+      + (combo.meta ? 'm' : '')
+      + (ev.down ? 'd' : 'u')
+      + (ev.repeat ? 'r' : '')
+    if (this.hotkeySig === sig && now - this.hotkeySigAt < 50) return
+    this.hotkeySig = sig
+    this.hotkeySigAt = now
+    if (ev.typing || this.hotkeysSuspended()) return
+    if (!ev.down) {
+      if (this.hotkeyHeld && sameHotkey(this.hotkeyHeld, combo)) {
+        this.hotkeyHeld = null
+        this.hotkeyCoolCombo = combo
+        this.hotkeyCoolUntil = now + 450
+      }
+      return
+    }
+    if (ev.repeat) return
+    if (this.hotkeyHeld && sameHotkey(this.hotkeyHeld, combo) && now - this.hotkeyHeldAt < 800) return
+    if (this.hotkeyCoolCombo && sameHotkey(this.hotkeyCoolCombo, combo) && now < this.hotkeyCoolUntil) return
+    const hit = this.matchHotkey(combo)
+    if (!hit) return
+    this.hotkeyHeld = combo
+    this.hotkeyHeldAt = now
+    this.hotkeyCoolCombo = combo
+    this.hotkeyCoolUntil = now + 450
+    this.send(hit.widgetId, { t: 'hotkey', id: hit.id })
   }
 
   setPanHandler(fn) {
@@ -148,6 +267,11 @@ export class Hub {
       lastMeta: prev ? prev.lastMeta : null,
       lastWidgets: prev ? prev.lastWidgets : null,
       lastChat: prev ? prev.lastChat : null,
+      // To samo okno po podmianie referencji nie wysyła skrótów drugi raz.
+      hotkeys: prev && prev.hotkeys ? prev.hotkeys : [],
+      hotkeysAt: prev ? prev.hotkeysAt || 0 : 0,
+      hotkeysSuspend: prev ? !!prev.hotkeysSuspend : false,
+      hotkeysSuspendAt: prev ? prev.hotkeysSuspendAt || 0 : 0,
     })
     if (prev && prev.ready) this.sync(true)
   }
@@ -403,6 +527,34 @@ export class Hub {
           break
         case 'key':
           if (m.key === 'Escape') this.clearTool()
+          break
+        case 'hotkeys': {
+          const f = this.frames.get(id)
+          if (f) {
+            f.hotkeys = sanitizeHotkeys(m.bindings)
+            f.hotkeysAt = Date.now()
+          }
+          break
+        }
+        case 'hotkeys-suspend': {
+          const f = this.frames.get(id)
+          if (f) {
+            f.hotkeysSuspend = !!m.on
+            f.hotkeysSuspendAt = Date.now()
+          }
+          break
+        }
+        case 'hotkey-event':
+          this.routeHotkey({
+            down: !!m.down,
+            code: m.code,
+            alt: !!m.alt,
+            ctrl: !!m.ctrl,
+            shift: !!m.shift,
+            meta: !!m.meta,
+            repeat: !!m.repeat,
+            typing: !!m.typing,
+          })
           break
         case 'pan':
           if (this.onPan) this.onPan(m)

@@ -39,6 +39,8 @@ const VTT2_GRID_MAX_COLS = 256;
 const VTT2_GRID_MAX_ROWS = 400;
 const VTT2_MIN_W = 8;
 const VTT2_MIN_H = 6;
+/** Pusta kratka między automatycznie położonym widgetem a krawędzią siatki i innymi oknami. */
+const VTT2_PLACE_GAP = 1;
 const VTT2_LAYOUT_V = 2;
 const VTT2_MAX_OPS = 80;
 const VTT2_ALLOWED_EXT = ['pdf', 'html', 'json', 'jpg', 'jpeg', 'png', 'gif', 'webp'];
@@ -1557,39 +1559,72 @@ function vtt2SpotFree($state, $cand)
     return true;
 }
 
+/**
+ * Pierwszy prostokąt z marginesem $gap od krawędzi ($cols × $rowLimit) i od zajętych kratek.
+ * $isFree($cand) mówi, czy ten prostokąt (już w ramce marginesu) nie styka się z innymi.
+ */
+function vtt2FindGappedSpot($w, $h, $cols, $rowLimit, $gap, callable $isFree)
+{
+    $cols = max(1, (int)$cols);
+    $rowLimit = max(1, (int)$rowLimit);
+    $gap = max(0, (int)$gap);
+    $innerW = $cols - 2 * $gap;
+    $innerH = $rowLimit - 2 * $gap;
+    if ($innerW < VTT2_MIN_W || $innerH < VTT2_MIN_H) {
+        return null;
+    }
+    $width = max(VTT2_MIN_W, min((int)$w, $innerW));
+    $height = max(VTT2_MIN_H, min((int)$h, $innerH));
+    $cHi = $cols - $gap;
+    $rHi = $rowLimit - $gap;
+    for ($r = 1 + $gap; $r + $height - 1 <= $rHi; $r++) {
+        for ($c = 1 + $gap; $c + $width - 1 <= $cHi; $c++) {
+            $cand = ['c' => $c, 'r' => $r, 'w' => $width, 'h' => $height];
+            if ($isFree($cand)) {
+                return $cand;
+            }
+        }
+    }
+    return null;
+}
+
+function vtt2GapZone($rect, $gap)
+{
+    return [
+        'c' => $rect['c'] - $gap,
+        'r' => $rect['r'] - $gap,
+        'w' => $rect['w'] + 2 * $gap,
+        'h' => $rect['h'] + 2 * $gap,
+    ];
+}
+
 /** Wolne miejsce wsrod widgetow jednego gracza (tylko gdy klient nie podal pozycji). Nie rusza wspolnej siatki. */
 function vtt2FindOwnSpot($state, $pid, $w, $h)
 {
-    $cols = VTT2_GRID_MAX_COLS;
-    $w = max(VTT2_MIN_W, min($w, $cols));
-    $h = max(VTT2_MIN_H, min($h, VTT2_GRID_MAX_ROWS));
     $taken = [];
     foreach ($state['widgets'] as $other) {
         if (vtt2WidgetOwnedBy($other, $pid)) {
             $taken[] = $other['grid'];
         }
     }
-    for ($r = 1; $r + $h - 1 <= VTT2_GRID_MAX_ROWS; $r++) {
-        for ($c = 1; $c + $w - 1 <= $cols; $c++) {
-            $cand = ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
-            $free = true;
-            foreach ($taken as $g) {
-                if (vtt2GridOverlaps($cand, $g)) {
-                    $free = false;
-                    break;
-                }
-            }
-            if ($free) {
-                return $cand;
+    $found = vtt2FindGappedSpot($w, $h, VTT2_GRID_MAX_COLS, VTT2_GRID_MAX_ROWS, VTT2_PLACE_GAP, function ($cand) use ($taken) {
+        foreach ($taken as $g) {
+            if (is_array($g) && vtt2GridOverlaps(vtt2GapZone($g, VTT2_PLACE_GAP), $cand)) {
+                return false;
             }
         }
+        return true;
+    });
+    if (!$found) {
+        throw new Vtt2Error('Brak miejsca');
     }
-    throw new Vtt2Error('Brak miejsca');
+    return $found;
 }
 
 /**
  * Wolne miejsce: najpierw w prawo (także w kolumnach widocznych na ekranie),
  * wiersze dopiero gdy w tej szerokości nie ma prostokąta.
+ * Zostawia jedną kratkę od krawędzi siatki i od innych okien.
  *
  * @param int|null $maxCols Ile kolumn wolno użyć (widok MG). Null = tylko zapisane layout.cols.
  */
@@ -1600,35 +1635,24 @@ function vtt2FindFreeSpot(&$state, $w, $h, $maxCols = null)
     if ($maxCols !== null) {
         $cap = max($layoutCols, min(VTT2_GRID_MAX_COLS, (int)$maxCols));
     }
-    $w = max(VTT2_MIN_W, min($w, $cap));
-    $h = max(VTT2_MIN_H, min($h, VTT2_GRID_MAX_ROWS));
     $rows = (int)$state['layout']['rows'];
-    $search = function ($limit, $cols) use ($state, $w, $h) {
-        for ($r = 1; $r + $h - 1 <= $limit; $r++) {
-            for ($c = 1; $c + $w - 1 <= $cols; $c++) {
-                $cand = ['c' => $c, 'r' => $r, 'w' => $w, 'h' => $h];
-                if (vtt2SpotFree($state, $cand)) {
-                    return $cand;
-                }
-            }
-        }
-        return null;
+    $isFree = function ($cand) use ($state) {
+        return vtt2SpotFree($state, vtt2GapZone($cand, VTT2_PLACE_GAP));
     };
-    $found = $search($rows, $cap);
+    $found = vtt2FindGappedSpot($w, $h, $cap, $rows, VTT2_PLACE_GAP, $isFree);
     if (!$found) {
-        $grown = $rows + $h;
-        if ($grown > VTT2_GRID_MAX_ROWS) {
-            throw new Vtt2Error('Brak miejsca');
-        }
-        $state['layout']['rows'] = $grown;
-        $found = $search($grown, $cap);
-        if (!$found) {
-            throw new Vtt2Error('Brak miejsca');
-        }
+        $found = vtt2FindGappedSpot($w, $h, $cap, VTT2_GRID_MAX_ROWS, VTT2_PLACE_GAP, $isFree);
+    }
+    if (!$found) {
+        throw new Vtt2Error('Brak miejsca');
     }
     $needCols = $found['c'] + $found['w'] - 1;
+    $needRows = $found['r'] + $found['h'] - 1;
     if ($needCols > (int)$state['layout']['cols']) {
         $state['layout']['cols'] = min(VTT2_GRID_MAX_COLS, $needCols);
+    }
+    if ($needRows > (int)$state['layout']['rows']) {
+        $state['layout']['rows'] = min(VTT2_GRID_MAX_ROWS, $needRows);
     }
     return $found;
 }
@@ -1682,7 +1706,7 @@ function vtt2RequireKeyPerm($key, $mode, $isGm, $cid, $owns = false)
     }
 }
 
-function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
+function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '', $asPid = null)
 {
     $type = $op['op'] ?? '';
     if (in_array($type, ['layout', 'preset-save', 'preset-rename', 'preset-apply', 'preset-delete'], true) && !$isGm) {
@@ -1695,10 +1719,14 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             if (vtt2SrcDisabled($src)) {
                 throw new Vtt2Error('Ten widget jest wylaczony', 403);
             }
-            // Gracz dodaje wlasny widget (owner = jego pid), MG widget stolu.
-            $isOwn = !$isGm;
+            // Gracz dodaje wlasny widget (owner = jego pid). MG na stole gracza (`as`) robi to samo.
+            // MG na wlasnym stole dodaje widget stolu.
+            $forPid = ($isGm && is_string($asPid) && $asPid !== '') ? $asPid : '';
+            $isOwn = !$isGm || $forPid !== '';
+            $ownerPid = '';
             if ($isOwn) {
-                if (!vtt2ValidPid($cid)) {
+                $ownerPid = $forPid !== '' ? $forPid : (string)$cid;
+                if (!vtt2ValidPid($ownerPid)) {
                     throw new Vtt2Error('Brak profilu gracza', 403);
                 }
                 if (!preg_match('#^(?:builtin:[A-Za-z0-9_-]{1,60}\.html|file:widgets/[^/]+\.html)$#', $src)) {
@@ -1712,7 +1740,6 @@ function vtt2ApplyOp(&$state, $op, $isGm, $name, $cid = '')
             if ($isOwn && $manifest['gm_only']) {
                 throw new Vtt2Error('Ten widget moze dodac tylko MG', 403);
             }
-            $ownerPid = $isOwn ? (string)$cid : '';
             $inScope = 0;
             foreach ($state['widgets'] as $w) {
                 if ((string)($w['owner'] ?? '') !== $ownerPid) {
@@ -2494,31 +2521,11 @@ function vtt2CleanUi($ui)
             $z[$id] = max(1, min(1000000, (int)$level));
         }
     }
-    $float = [];
-    if (isset($ui['float']) && is_array($ui['float'])) {
-        $n = 0;
-        foreach ($ui['float'] as $id => $box) {
-            if ($n++ > 80) {
-                break;
-            }
-            if (!is_string($id) || !preg_match('/^w\d{1,8}$/', $id) || !is_array($box)) {
-                continue;
-            }
-            $float[$id] = [
-                'x' => max(0, min(20000, (int)($box['x'] ?? 0))),
-                'y' => max(0, min(20000, (int)($box['y'] ?? 0))),
-                'w' => max(VTT2_CELL, min(8000, (int)($box['w'] ?? VTT2_CELL))),
-                'h' => max(VTT2_CELL, min(8000, (int)($box['h'] ?? VTT2_CELL))),
-            ];
-        }
-    }
     return [
         'min' => $min === [] ? new stdClass() : $min,
         'max' => $max,
         'grid' => $grid === [] ? new stdClass() : $grid,
-        'autoLayout' => !empty($ui['autoLayout']),
         'z' => $z === [] ? new stdClass() : $z,
-        'float' => $float === [] ? new stdClass() : $float,
         'v' => $uiV,
     ];
 }
@@ -3193,10 +3200,11 @@ function vtt2Dispatch()
                 if (!is_array($ops) || $ops === [] || count($ops) > VTT2_MAX_OPS) {
                     throw new Vtt2Error('Brak operacji');
                 }
-                list($state, $results) = vtt2Mutate(function (&$state) use ($ops, $isGm, $auth) {
+                $asPid = vtt2RequestedAs($auth);
+                list($state, $results) = vtt2Mutate(function (&$state) use ($ops, $isGm, $auth, $asPid) {
                     $results = [];
                     foreach ($ops as $op) {
-                        $results[] = vtt2ApplyOp($state, is_array($op) ? $op : [], $isGm, $auth['name'], (string)($auth['pid'] ?? ''));
+                        $results[] = vtt2ApplyOp($state, is_array($op) ? $op : [], $isGm, $auth['name'], (string)($auth['pid'] ?? ''), $asPid);
                     }
                     return $results;
                 });
@@ -3369,7 +3377,8 @@ function vtt2Dispatch()
 
             case 'widgets-list':
                 vtt2Ensure();
-                vtt2Json(['success' => true, 'widgets' => vtt2ListWidgetCatalog($isGm)]);
+                $catalogForGm = !empty($auth['gm']) && vtt2RequestedAs($auth) === null;
+                vtt2Json(['success' => true, 'widgets' => vtt2ListWidgetCatalog($catalogForGm)]);
 
             case 'assets-list':
                 // odczyt dla kazdego zalogowanego (wybor pliku do widgetu); wgrywanie i kasowanie zostaja przy MG

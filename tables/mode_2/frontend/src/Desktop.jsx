@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom'
 import WidgetFrame from './WidgetFrame.jsx'
 import { t } from './i18n.js'
 import {
-  placeWithPush, diffGrids, boardSize, gridRect, gridExtent, boardCols,
-  CELL, GRID_PAD, GRID_MAX_ROWS, MIN_W, MIN_H,
+  boardSize, gridRect, gridExtent, boardCols, sameGrid,
+  CELL, GRID_PAD, GRID_MAX_COLS, GRID_MAX_ROWS, MIN_W, MIN_H,
 } from './layout.js'
 
 const DRAG_THRESHOLD = 4
@@ -46,6 +46,18 @@ function IconEye({ off }) {
     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
       <circle cx="12" cy="12" r="3" />
+    </svg>
+  )
+}
+
+function DockIcon({ open }) {
+  return open ? (
+    <svg className="taskbar-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+      <rect x="3.5" y="4.5" width="17" height="15" rx="3" />
+    </svg>
+  ) : (
+    <svg className="taskbar-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+      <path d="M5 18h14" />
     </svg>
   )
 }
@@ -127,7 +139,7 @@ function ShareMenu({ mode, onShare }) {
   )
 }
 
-function Chrome({ widget, isGm, me, ownerName, maximized, floating, onMin, onMax, onFloat, onUpdate, onRemove, onShare, onPlacementStart }) {
+function Chrome({ widget, isGm, me, ownerName, maximized, onMin, onMax, onUpdate, onRemove, onShare, onPlacementStart }) {
   const canEditInfo = widget.editable
   // własny widget gracza: zamknięcie, tytuł i oko udostępniania, bez oka widoczności, kłódki i aliasu.
   // Cudzy udostępniony widget: tylko podgląd i plakietka właściciela.
@@ -194,17 +206,6 @@ function Chrome({ widget, isGm, me, ownerName, maximized, floating, onMin, onMax
         {!!widget.owner && (own || isGm) && (
           <ShareMenu mode={share} onShare={(m) => onShare(widget.id, m)} />
         )}
-        <button
-          type="button"
-          className={floating ? 'primary' : ''}
-          title={floating ? t('floatOff') : t('float')}
-          onClick={() => onFloat(widget.id)}
-        >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-            <rect x="3" y="8" width="12" height="12" rx="1" />
-            <rect x="9" y="4" width="12" height="12" rx="1" />
-          </svg>
-        </button>
         <button type="button" title={t('minimize')} onClick={() => onMin(widget)}>{'\u2013'}</button>
         <button type="button" title={maximized ? t('restore') : t('maximize')} onClick={() => onMax(widget.id, widget)}>
           {maximized ? '\u2750' : '\u25A1'}
@@ -226,14 +227,14 @@ function Flyer({ fly }) {
 }
 
 /**
- * Pulpit. `grids` to mapa id -> pozycja zapisana (u gracza moze byc lokalna).
- * `displayGrids` to pozycje na ekranie (przy auto-ukladzie zagęszczone).
+ * Pulpit. `grids` to mapa id -> pozycja (u gracza moze byc lokalna).
+ * Widgety stoja na kratce i moga na siebie nachodzic. Dolny pasek wysuwa zasloniety na wierzch.
  */
 export default function Desktop({
-  state, isGm, me, mutate, pickAsset, hub, ui, grids, displayGrids, autoLayout,
-  dragTargetId, interacting, minimized = [], shelved = [],
+  state, isGm, me, mutate, pickAsset, hub, ui, grids,
+  dragTargetId, interacting,
   onMin, onRestore, onPlaceShelf, onMax, onUpdate, onRemove, onShare, onLayout,
-  onViewWidth, onRaise, onToggleFloat, onFloatChange,
+  onViewWidth, onRaise,
 }) {
   const scrollRef = useRef(null)
   const [viewW, setViewW] = useState(0)
@@ -252,7 +253,6 @@ export default function Desktop({
   const [zooming, setZooming] = useState([])
   const panRef = useRef(null)
   const idsKey = state.widgets.map((w) => w.id).join('|')
-  const { cols, rows } = state.layout
 
   useEffect(() => {
     const el = scrollRef.current
@@ -451,17 +451,25 @@ export default function Desktop({
   }, [hub])
 
   const fit = boardCols(viewW)
-  const shown = (w) => (placing && placing.ok && placing.grids && placing.grids[w.id] ? placing.grids[w.id] : (displayGrids[w.id] || grids[w.id] || w.grid))
-  const boardWidgets = state.widgets.filter((w) => !w.shelf && !ui.min[w.id] && !(ui.float && ui.float[w.id]))
-  const baseExtent = gridExtent(
+  const shown = (w) => (placing && placing.id === w.id && placing.grid ? placing.grid : (grids[w.id] || w.grid))
+  const boardWidgets = state.widgets.filter((w) => !w.shelf)
+  const extent = gridExtent(
     Object.fromEntries(boardWidgets.map((w) => [w.id, shown(w)])),
-    1,
+    fit,
     1,
   )
-  const viewCols = fit || cols
-  const viewRows = Math.max(1, placing && placing.ok && placing.extent ? placing.extent.rows : baseExtent.rows)
-  const size = boardSize(viewCols, viewRows)
+  const size = boardSize(extent.cols, extent.rows)
   const step = CELL
+  let frontId = ui.max && boardWidgets.some((w) => w.id === ui.max) ? ui.max : null
+  if (!frontId) {
+    let best = 0
+    boardWidgets.forEach((w) => {
+      if (ui.min[w.id]) return
+      const z = (ui.z && ui.z[w.id]) || 1
+      if (z >= best) { best = z; frontId = w.id }
+    })
+  }
+  const shelfWidgets = isGm ? state.widgets.filter((w) => w.shelf) : []
 
   const startMin = (widget) => {
     const el = document.querySelector(`[data-widget-shell="${widget.id}"]`)
@@ -483,50 +491,26 @@ export default function Desktop({
     if (ui.max === widget.id) return
     const el = e.currentTarget
     if (onRaise) onRaise(widget.id)
-    const floated = ui.float && ui.float[widget.id]
-    const baseGrid = shown(widget)
-    const items = state.widgets
-      .filter((w) => !w.shelf && !ui.min[w.id] && !(ui.float && ui.float[w.id]))
-      .map((w) => ({ id: w.id, grid: shown(w) }))
-    const base = {}
-    items.forEach((it) => { base[it.id] = it.grid })
+    const baseGrid = grids[widget.id] || widget.grid
     const start = { x: e.clientX, y: e.clientY }
     let active = false
-    const growRows = !autoLayout
-    const maxC = boardCols(viewW) || cols
-    const maxR = growRows ? GRID_MAX_ROWS : rows
     if (mode !== 'move') {
       e.preventDefault()
       try { el.setPointerCapture(e.pointerId) } catch (err) { /* ignore */ }
     }
 
     const compute = (ev) => {
-      if (floated) {
-        const dx = ev.clientX - start.x
-        const dy = ev.clientY - start.y
-        const next = { ...floated }
-        if (mode === 'move') {
-          next.x = Math.max(0, floated.x + dx)
-          next.y = Math.max(0, floated.y + dy)
-        } else {
-          if (mode === 'resize' || mode === 'resize-e') next.w = Math.max(MIN_W * CELL, floated.w + dx)
-          if (mode === 'resize' || mode === 'resize-s') next.h = Math.max(MIN_H * CELL, floated.h + dy)
-        }
-        return { id: widget.id, float: next, ok: true, grids: base, extent: { cols: maxC, rows: viewRows } }
-      }
       const dc = Math.round((ev.clientX - start.x) / CELL)
       const dr = Math.round((ev.clientY - start.y) / CELL)
       const g = { ...baseGrid }
       if (mode === 'move') {
-        g.c = Math.max(1, Math.min(maxC - g.w + 1, g.c + dc))
-        g.r = Math.max(1, Math.min(maxR - g.h + 1, g.r + dr))
+        g.c = Math.max(1, Math.min(GRID_MAX_COLS - g.w + 1, g.c + dc))
+        g.r = Math.max(1, Math.min(GRID_MAX_ROWS - g.h + 1, g.r + dr))
       } else {
-        if (mode === 'resize' || mode === 'resize-e') g.w = Math.max(MIN_W, Math.min(maxC - g.c + 1, g.w + dc))
-        if (mode === 'resize' || mode === 'resize-s') g.h = Math.max(MIN_H, Math.min(maxR - g.r + 1, g.h + dr))
+        if (mode === 'resize' || mode === 'resize-e') g.w = Math.max(MIN_W, Math.min(GRID_MAX_COLS - g.c + 1, g.w + dc))
+        if (mode === 'resize' || mode === 'resize-s') g.h = Math.max(MIN_H, Math.min(GRID_MAX_ROWS - g.r + 1, g.h + dr))
       }
-      const res = placeWithPush(items, widget.id, g, maxC, rows)
-      const extent = res.ok ? gridExtent(res.grids, maxC, res.rows) : { cols: maxC, rows }
-      return { id: widget.id, grid: g, ok: res.ok, grids: res.ok ? res.grids : base, extent }
+      return { id: widget.id, grid: g }
     }
 
     const move = (ev) => {
@@ -547,18 +531,8 @@ export default function Desktop({
       setPlacing(null)
       if (!commit || !active) return
       const result = compute(ev)
-      if (!result.ok) return
-      if (result.float) {
-        if (onFloatChange) onFloatChange(widget.id, result.float)
-        return
-      }
-      if (autoLayout) {
-        onLayout([{ id: widget.id, grid: result.grid }])
-        return
-      }
-      const changes = diffGrids(base, result.grids)
-      const layoutSize = isGm && (result.extent.cols !== cols || result.extent.rows !== rows) ? result.extent : null
-      if (changes.length || layoutSize) onLayout(changes, layoutSize)
+      if (sameGrid(baseGrid, result.grid)) return
+      onLayout([{ id: widget.id, grid: result.grid }])
     }
     const up = (ev) => finish(ev, true)
     const cancel = (ev) => finish(ev, false)
@@ -567,19 +541,35 @@ export default function Desktop({
     el.addEventListener('pointercancel', cancel)
   }
 
+  const openFromBar = (w) => {
+    if (w.shelf) {
+      onPlaceShelf(w.id)
+      const scrollTo = () => {
+        const el = document.querySelector(`[data-widget-shell="${w.id}"]`)
+        if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+      }
+      requestAnimationFrame(() => requestAnimationFrame(scrollTo))
+      return
+    }
+    if (ui.max && ui.max !== w.id) toggleMax(ui.max)
+    const hidden = !!ui.min[w.id]
+    if (hidden) startRestore(w)
+    else if (onRaise) onRaise(w.id)
+    const scrollTo = () => {
+      const el = document.querySelector(`[data-widget-shell="${w.id}"]`)
+      if (el) el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    if (hidden) requestAnimationFrame(() => requestAnimationFrame(scrollTo))
+    else scrollTo()
+  }
+
   const paint = (w, extra) => {
     const minimized = !!ui.min[w.id] || !!w.shelf
     const maximized = ui.max === w.id && !w.shelf
     const g = extra || shown(w)
-    const liveFloat = placing && placing.id === w.id && placing.float
-      ? placing.float
-      : (ui.float && ui.float[w.id])
-    const rect = liveFloat
-      ? { left: liveFloat.x, top: liveFloat.y, width: liveFloat.w, height: liveFloat.h }
-      : gridRect(g)
-    const z = Math.max(1, (ui.z && ui.z[w.id]) || 1)
+    const rect = gridRect(g)
+    const z = placing && placing.id === w.id ? 999 : Math.max(1, (ui.z && ui.z[w.id]) || 1)
     const cls = ['widget']
-    if (liveFloat) cls.push('is-float')
     if (minimized) cls.push('is-min')
     if (maximized) cls.push('is-max')
     if (isGm && !w.visible) cls.push('is-hidden')
@@ -587,7 +577,7 @@ export default function Desktop({
     if (!isGm && !w.owner) cls.push('is-gm-shared')
     if (w.owner && w.share) cls.push('is-player-shared')
     if (dragTargetId === w.id) cls.push('is-drop-target')
-    if (placing && placing.id === w.id) cls.push(placing.ok ? 'is-placing is-dragging' : 'is-placing-bad is-dragging')
+    if (placing && placing.id === w.id) cls.push('is-placing is-dragging')
     if (fresh[w.id]) cls.push('is-enter')
     if (conceal === w.id) cls.push('is-conceal')
     if (zooming.includes(w.id)) cls.push('is-zoom')
@@ -599,11 +589,9 @@ export default function Desktop({
           isGm={isGm}
           me={me}
           ownerName={ownerName}
-          floating={!!liveFloat}
           maximized={maximized}
           onMin={startMin}
           onMax={toggleMax}
-          onFloat={onToggleFloat}
           onUpdate={onUpdate}
           onRemove={onRemove}
           onShare={onShare}
@@ -634,12 +622,7 @@ export default function Desktop({
           <div className="desktop-empty">{isGm ? t('empty') : t('emptyPlayer')}</div>
         )}
         {placing && placing.grid && (
-          <div
-            className={'placeholder' + (placing.ok ? '' : ' is-bad')}
-            style={placing.float
-              ? { left: placing.float.x, top: placing.float.y, width: placing.float.w, height: placing.float.h }
-              : gridRect(placing.grid)}
-          />
+          <div className="placeholder" style={gridRect(placing.grid)} />
         )}
         {state.widgets.map((w) => paint(w))}
         {leaving.map((w) => (
@@ -650,20 +633,35 @@ export default function Desktop({
       </div>
       <Flyer fly={fly} />
     </div>
-      {(minimized.length > 0 || shelved.length > 0) && (
-        <footer className="dock">
-          {minimized.map((w) => (
-            <button type="button" key={w.id} className="pill" data-dock={w.id} onClick={() => startRestore(w)} title={t('restore')}>
-              {w.title}
-            </button>
-          ))}
-          {shelved.map((w) => (
-            <button type="button" key={w.id} className="pill is-shelf" onClick={() => onPlaceShelf(w.id)} title={t('placeOnBoard')}>
-              {w.title}
-            </button>
-          ))}
-        </footer>
-      )}
+      <footer className="taskbar" aria-label={t('taskbar')}>
+        {boardWidgets.map((w) => (
+          <button
+            type="button"
+            key={w.id}
+            data-dock={w.id}
+            className={'taskbar-btn' + (w.id === frontId ? ' is-front' : '') + (ui.min[w.id] ? ' is-parked' : '')}
+            title={ui.min[w.id] ? t('restore') : t('bringForward')}
+            aria-current={w.id === frontId ? 'true' : undefined}
+            onClick={() => openFromBar(w)}
+          >
+            <span className="taskbar-label">{w.title}</span>
+            <DockIcon open={!ui.min[w.id]} />
+          </button>
+        ))}
+        {shelfWidgets.length > 0 && <span className="taskbar-sep" aria-hidden="true" />}
+        {shelfWidgets.map((w) => (
+          <button
+            type="button"
+            key={w.id}
+            className="taskbar-btn is-shelf"
+            title={t('placeOnBoard')}
+            onClick={() => openFromBar(w)}
+          >
+            <span className="taskbar-label">{w.title}</span>
+            <DockIcon open={false} />
+          </button>
+        ))}
+      </footer>
     </>
   )
 }

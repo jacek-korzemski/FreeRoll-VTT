@@ -7,6 +7,17 @@
 
 return [
     [
+        'version' => 37,
+        'items' => [
+            'Na pulpicie okna mogą na sobie leżeć. Przesunięcie i zmiana rozmiaru skaczą do kratki i nie spychają sąsiadów. Na wierzchu zostaje okno złapane za pasek tytułu, przywrócone z dołu albo wysunięte przez sam widget. Kratki są schowane i ledwo widać je przy przesuwaniu. Pulpit wypełnia okno, a wiersze rosną, gdy widget schodzi niżej. Nowy widget szuka pierwszego wolnego miejsca, z jedną pustą kratką od krawędzi i od innych okien. Zmiana szerokości okna nie przestawia widgetów. Zniknęły auto-układ, jednorazowe układanie kafelków i wolny układ.',
+            'Dolny pasek działa jak pasek zadań. Przycisk jest szeroki na napis: przy otwartym oknie jest ikona prostokąta, przy zminimalizowanym kreska. Klik zasłoniętego wysuwa go na wierzch. Zminimalizowany zostaje tylko na tym pasku. Maksymalizacja wypełnia pulpit między górnym paskiem a dolnym. U MG widgety zdjęte układem są na tym pasku przerywane, a klik kładzie je w pierwsze wolne miejsce, z tą samą pustą kratką.',
+            'U MG zakładki graczy zastąpił przełącznik Mój stół i Lista graczy. Z listy otwiera się stół tej osoby, a krzyżyk nieaktywnego gracza jest w tej liście. Na tym stole MG dodaje widget tym samym przyciskiem + Widget i tą samą listą, którą widzi gracz.',
+            'Widget Makra ma zakładki Wszystkie, Własne i Dodaj nowe. Wszystkie zbiera rzuty z kart i własne makra. Rzuty z karty są w grupach według sekcji. Gdy przycisk nie ma własnej kości, bierze ją z pola w tej samej kratce, na przykład kość broni. Dodaj nowe składa makro z kości, liczby i pól karty. Da się dodać wartość tylko wtedy, gdy kratka na karcie jest zaznaczona. Na liście i przy polach jest szukajka.',
+            'Własne makro dostaje skrót klawisza. Działa też, gdy widget jest zminimalizowany. Przytrzymanie nie powtarza rzutu, a po puszczeniu jest krótka przerwa. W polu tekstowym skrót milczy.',
+            'W kościach 3D, gdy kości się zatrzymają, pole przygasa i wynik wychodzi na środku.',
+        ],
+    ],
+    [
         'version' => 36,
         'items' => [
             'Na pulpicie kratka ma 16 pikseli, bez odstępu. Stary układ przelicza się raz, więc okna zostają tej samej wielkości. Od szerokości 1024 pikseli kolumn jest tyle, ile wejdzie w okno. Węższy pulpit zostaje przy 64 kolumnach i przewija się w bok. Wiersze biorą się z widgetów: puste miejsce pod ostatnim jest ucinane, a brakujące dokładają się przy stawianiu. Najmniejszy widget ma około osiem na sześć kratek, żeby pasek tytułu dało się chwycić.',

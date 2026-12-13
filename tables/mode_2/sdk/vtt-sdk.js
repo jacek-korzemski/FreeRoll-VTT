@@ -40,6 +40,7 @@
   var txn = null;
   var toolCache = null;
   var toolCbs = [];
+  var hotkeyCbs = [];
   var TOOL_IDS = {
     'place-element': 1,
     'place-token': 1,
@@ -254,8 +255,35 @@
     return { text: s, modifier: modifier };
   }
 
+  /** +@alias.wartość?@alias.warunek — zanim zwykłe @alias.pole zje oba odwołania. */
+  function expandCrossCond(text) {
+    var src = String(text);
+    var re = /\+@\{([^.}]+)\.([A-Za-z0-9_:-]+)\}\?@\{([^.}]+)\.([A-Za-z0-9_:-]+)\}|\+@([A-Za-z0-9_]+)\.([A-Za-z0-9_:-]+)\?@([A-Za-z0-9_]+)\.([A-Za-z0-9_:-]+)/g;
+    var refs = [];
+    var m;
+    while ((m = re.exec(src))) {
+      if (m[1]) refs.push({ raw: m[0], valA: m[1], valK: m[2], condA: m[3], condK: m[4] });
+      else refs.push({ raw: m[0], valA: m[5], valK: m[6], condA: m[7], condK: m[8] });
+    }
+    if (!refs.length) return Promise.resolve(src);
+    return Promise.all(refs.map(function (r) {
+      return Promise.all([
+        request('read', { alias: r.valA, key: r.valK }),
+        request('read', { alias: r.condA, key: r.condK })
+      ]).then(function (pair) {
+        var add = truthy(pair[1]) ? toInt(pair[0]) : 0;
+        return { raw: r.raw, repl: add ? ((add > 0 ? '+' : '') + String(add)) : '' };
+      });
+    })).then(function (rows) {
+      var out = src;
+      rows.forEach(function (r) { out = out.split(r.raw).join(r.repl); });
+      return out;
+    });
+  }
+
   function buildFormula(raw) {
-    return expandCross(raw).then(function (text) {
+    var compact = String(raw).replace(/\s+/g, '');
+    return expandCrossCond(compact).then(expandCross).then(function (text) {
       var own = expandOwn(text, true);
       var tokens = own.text.replace(/\s+/g, '').match(/[+-]?\d*d\d+/gi) || [];
       var rest = own.text.replace(/\s+/g, '').replace(/[+-]?\d*d\d+/gi, '');
@@ -437,6 +465,35 @@
     emit: function (topic, payload, opts) { post({ t: 'emit', topic: topic, data: payload, to: opts && opts.to }); },
     /** Podnosi ten widget na wierzch. Jeśli był zminimalizowany, wraca na pulpit. */
     focus: function () { post({ t: 'focus' }); },
+    /**
+     * Skróty tego widgetu na tym komputerze. Host łapie klawisz także, gdy fokus jest
+     * w innej ramce albo ten widget jest zminimalizowany. Nie odpala się w polu tekstowym.
+     * bindings: [{ id, code, alt, ctrl, shift, meta }], code = KeyboardEvent.code, maks. 40.
+     */
+    hotkeys: {
+      set: function (list) {
+        var clean = [];
+        (Array.isArray(list) ? list : []).slice(0, 40).forEach(function (b) {
+          if (!b || typeof b.id !== 'string' || typeof b.code !== 'string') return;
+          if (!/^[A-Za-z0-9_-]{1,40}$/.test(b.id) || !/^[A-Za-z0-9]{1,32}$/.test(b.code)) return;
+          clean.push({
+            id: b.id,
+            code: b.code,
+            alt: !!b.alt,
+            ctrl: !!b.ctrl,
+            shift: !!b.shift,
+            meta: !!b.meta
+          });
+        });
+        post({ t: 'hotkeys', bindings: clean });
+      },
+      onFire: function (fn) {
+        hotkeyCbs.push(fn);
+        return function () { hotkeyCbs = hotkeyCbs.filter(function (f) { return f !== fn; }); };
+      },
+      /** Na czas łapania nowego skrótu. Host sam puszcza po 8 s. */
+      suspend: function (on) { post({ t: 'hotkeys-suspend', on: !!on }); }
+    },
     on: function (topic, fn) {
       (eventCbs[topic] = eventCbs[topic] || []).push(fn);
       return function () { eventCbs[topic] = (eventCbs[topic] || []).filter(function (f) { return f !== fn; }); };
@@ -552,18 +609,50 @@
         delete dragSessions[m.dragId];
         if (s2 && s2.onCancel) { try { s2.onCancel(); } catch (err) { console.error(err); } }
         break;
+      case 'hotkey':
+        hotkeyCbs.slice().forEach(function (fn) {
+          try { fn(m.id); } catch (err) { console.error(err); }
+        });
+        break;
     }
   });
 
   window.VTT = VTT;
 
+  function isTypingEl(el) {
+    if (!el || !el.tagName) return false;
+    var tag = el.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (el.isContentEditable) return true;
+    return false;
+  }
+  // Klawisz w ramce nie dociera do pulpitu (sandbox bez allow-same-origin).
+  // Host składa z tego skróty, także gdy ta ramka jest zminimalizowana albo fokus jest gdzie indziej.
+  function forwardKey(e, down) {
+    if (!e.code || e.code === 'Escape') return;
+    post({
+      t: 'hotkey-event',
+      down: down,
+      code: e.code,
+      alt: !!e.altKey,
+      ctrl: !!e.ctrlKey,
+      shift: !!e.shiftKey,
+      meta: !!e.metaKey,
+      repeat: !!e.repeat,
+      typing: isTypingEl(e.target)
+    });
+  }
   // Escape w ramce nie dociera do okna stołu. Host zeruje wspólne narzędzie.
   // Widget może połknąć pierwszy Escape (preventDefault w capture), np. żeby zamknąć podtryb.
   window.addEventListener('keydown', function (e) {
-    if (e.key !== 'Escape' || e.repeat || e.defaultPrevented) return;
-    if (toolCache) applyTool(null);
-    post({ t: 'key', key: 'Escape' });
-  });
+    if (e.key === 'Escape' && !e.repeat && !e.defaultPrevented) {
+      if (toolCache) applyTool(null);
+      post({ t: 'key', key: 'Escape' });
+      return;
+    }
+    forwardKey(e, true);
+  }, true);
+  window.addEventListener('keyup', function (e) { forwardKey(e, false); }, true);
 
   // Srodkowy przycisk myszy przesuwa plansze. Zdarzenie pada w ramce, wiec host dostaje je stad.
   window.addEventListener('mousedown', function (e) {

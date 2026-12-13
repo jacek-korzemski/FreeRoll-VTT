@@ -4,134 +4,21 @@
 <meta charset="utf-8">
 <meta name="vtt-template-scripts" content="enabled">
 <title>Shadowdark v2</title>
-<style>
-.sd{position:relative;font-family:"Segoe UI",Tahoma,Arial,sans-serif;color:#1a120b;background:#e6d8b6;padding:12px;font-size:14px;line-height:1.35;box-sizing:border-box;min-width:0}
-.sd *{box-sizing:border-box}
-.sd [hidden]{display:none!important}
-.sd h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:28px;line-height:1.1;color:#ffe9a6;letter-spacing:.04em;text-shadow:0 1px 2px #000}
-.sd h2{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:1.2;text-transform:uppercase;letter-spacing:.08em;padding:8px 12px;color:#fff7e0;background:linear-gradient(#5b3b20,#3a2413);border:1px solid #1d110a;border-radius:6px 6px 0 0;text-shadow:0 1px 1px #000}
-.sd small{color:#3d2c1b;font-size:12px}
-.sd-card{border:1px solid #6d5136;border-radius:7px;margin:10px 0;background:#fbf6e7;box-shadow:0 1px 3px rgba(0,0,0,.25);overflow:hidden}
-.sd-card .body{padding:12px}
-.sd-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:linear-gradient(#321f11,#1e130a);color:#fff7e0;border:1px solid #0d0703;padding:12px 14px;border-radius:7px}
-.sd-top small{color:#f5e6c4;font-size:13px}
-.sd-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;justify-content:flex-end}
-.sd-top .sd-hdr{display:flex;align-items:center;gap:6px;margin:0;color:#fff3d1;font-size:13px;font-weight:600}
-.sd-top .sd-check{color:#fff3d1!important}
-.sd-top select{width:auto;min-width:64px;min-height:30px}
-.sd-warnings{margin:10px 0 0;background:#fde4d8;border:2px solid #9b2f22;border-radius:6px;padding:8px 12px;color:#5a1208;font-weight:600;font-size:13px}
-.sd-warnings div{margin:3px 0}
-.sd-btn{border:1px solid #1d110a;background:linear-gradient(#b98a4c,#7c5526);color:#fffdf5;border-radius:5px;padding:6px 12px;font-weight:700;cursor:pointer;font-family:inherit;font-size:13px;text-transform:uppercase;letter-spacing:.03em;text-shadow:0 1px 1px rgba(0,0,0,.45);white-space:nowrap}
-.sd-btn:hover{filter:brightness(1.12)}
-.sd-btn.danger{background:linear-gradient(#b8432f,#7e2316)}
-.sd-btn.ghost{background:#fff7e0;color:#3a2412;border-color:#8a6a3f;text-shadow:none}
-.sd-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px 10px}
-.c2{grid-column:span 2}
-.c3{grid-column:span 3}
-.c4{grid-column:span 4}
-.c5{grid-column:span 5}
-.c6{grid-column:span 6}
-.c8{grid-column:span 8}
-.c12{grid-column:span 12}
-.sd label,.sd .label{display:block;font-size:12px;font-weight:700;color:#3a2a18;margin:0 0 3px;line-height:1.25}
-.sd input[type=text],.sd input[type=number],.sd input:not([type]),.sd select,.sd textarea{width:100%;border:1px solid #7b5f3b;background:#fffdf6;color:#150e08;border-radius:4px;padding:5px 7px;font:inherit;font-size:14px;min-height:32px}
-.sd input:focus,.sd select:focus,.sd textarea:focus{outline:2px solid #c98a2b;outline-offset:0;border-color:#5a3a1a}
-.sd textarea{resize:vertical;line-height:1.35}
-.sd input.calc,.sd textarea.calc{background:#eadcbb;color:#1a120b;font-weight:700;border-color:#a18052}
-.sd input.xs{max-width:72px;text-align:center}
-.sd input.sm{max-width:110px}
-.sd input.wide{min-width:150px}
-.inline{display:flex;align-items:center;gap:6px}
-.inline>*{flex:1;min-width:0}
-.sd-stat-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.sd-stat{border:2px solid #5a3b22;border-radius:8px;background:#efe1c0;text-align:center;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:5px}
-.sd-stat>label{margin:0;font-size:14px;font-weight:700;letter-spacing:.05em;color:#2b1c0e;text-transform:uppercase}
-.sd-stat>small{margin:-4px 0 0;font-size:12px}
-.sd-stat .score{width:84px;font-size:26px;font-weight:700;text-align:center;min-height:44px;padding:2px}
-.sd-stat .mod{width:84px;font-size:18px;font-weight:700;text-align:center;min-height:32px;padding:2px}
-.sd-stat .roll-btn{width:100%}
-.sd-vitals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
-.sd-vital{border:1px solid #7d6548;border-radius:6px;background:#efe1c0;padding:8px;display:flex;flex-direction:column;gap:5px;align-items:stretch}
-.sd-vital>small{font-size:12px}
-.sd-vital .roll-btn{white-space:normal}
-.sd table{width:100%;border-collapse:collapse;background:#fffbef}
-.sd th{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#fff7e0;background:#4a2f18;border:1px solid #2f1c0d;padding:6px;text-align:left}
-.sd td{border:1px solid #a08564;padding:5px 6px;vertical-align:middle;font-size:14px}
-.sd tbody tr:nth-child(even) td{background:#f5ead0}
-.sd td input.xs,.sd td input.sm{max-width:80px}
-.center{text-align:center}
-.roll-btn{border:1px solid #2f1c0d;background:#5a3816;color:#fffaf0;border-radius:4px;padding:4px 9px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
-.roll-btn:hover{background:#7a4f20}
-.sd-mini{font-size:13px;color:#3d2c1b;margin-top:8px;line-height:1.4}
-.sd-check{display:flex!important;align-items:center;gap:6px;font-size:13px!important;font-weight:600!important;color:#1a120b!important;margin:0!important;text-transform:none!important;letter-spacing:0!important}
-.sd-check input{width:auto!important;min-height:auto!important;margin:0}
-.sd-modal-backdrop{position:fixed;inset:0;background:rgba(17,10,5,.68);display:flex;align-items:center;justify-content:center;z-index:30;padding:20px}
-.sd-modal{width:min(480px,100%);background:#fbf6e7;border:3px solid #3a2415;border-radius:7px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
-.sd-modal.wide{width:min(980px,100%);max-height:min(90vh,880px);display:flex;flex-direction:column}
-.sd-modal .body{padding:12px}
-.sd-modal.wide .body{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}
-.sd-modal p{margin:6px 0;font-size:14px}
-.sd-modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}
-.sd-spell-bar{display:flex;align-items:center;gap:10px;margin-top:10px}
-.sd-spell-bar .sd-mini{margin:0}
-.sd-spell-table-wrap{max-height:280px;overflow:auto;margin-top:8px;border:1px solid #a08564;border-radius:4px}
-.sd-spell-table-wrap table{margin:0}
-.sd-spell-table-wrap th{position:sticky;top:0;z-index:1}
-.sd-spell-intro{margin:0;font-size:13px;color:#3d2c1b}
-.sd-spell-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.sd-spell-tools input{flex:1;min-width:180px}
-.sd-tier-btn{border:1px solid #8a6a3f;background:#fff7e0;color:#3a2412;border-radius:99px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-.sd-tier-btn.on{background:#5a3816;color:#fffaf0;border-color:#2f1c0d}
-.sd-spell-layout{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:10px;min-height:0}
-.sd-spell-list,.sd-spell-detail{max-height:min(52vh,480px);overflow:auto;border:1px solid #a08564;border-radius:6px;background:#fffdf6}
-.sd-spell-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;border-bottom:1px solid #eadcbb;background:transparent;padding:8px 10px;cursor:pointer;font:inherit;font-size:14px;color:#1a120b}
-.sd-spell-item.on{background:#efe1c0}
-.sd-spell-item small{color:#6a5030;font-size:12px;font-weight:700;white-space:nowrap}
-.sd-spell-item.limited small{color:#9b2f22}
-.sd-spell-detail{padding:12px 14px}
-.sd-spell-detail h3{margin:0 0 8px;font-family:Georgia,"Times New Roman",serif;font-size:22px;color:#2b1c0e}
-.sd-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
-.sd-pill{background:#efe1c0;border:1px solid #a08564;border-radius:99px;padding:2px 8px;font-size:12px;font-weight:700;color:#3a2a18}
-.sd-spell-detail p{margin:0 0 8px;line-height:1.45}
-.sd-spell-warn{background:#fde4d8;border:2px solid #9b2f22;border-radius:6px;padding:8px 10px;color:#5a1208;margin:0 0 10px}
-.sd-spell-empty{padding:14px;color:#6a5030}
-.sd-wiz-steps{display:flex;flex-wrap:wrap;gap:6px}
-[data-wiz-body]{overflow:auto;max-height:min(56vh,520px);padding-right:2px}
-.sd-wiz-step{border:1px solid #8a6a3f;background:#fff7e0;color:#3a2412;border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700}
-.sd-wiz-step.on{background:#5a3816;color:#fffaf0;border-color:#2f1c0d}
-.sd-wiz-form{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
-.sd-wiz-form .wide{grid-column:1 / -1}
-.sd-wiz-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-.sd-wiz-stat{border:2px solid #5a3b22;border-radius:8px;background:#efe1c0;text-align:center;padding:8px 4px;cursor:grab;user-select:none}
-.sd-wiz-stat.pick{outline:3px solid #c98a2b;background:#fff7e0}
-.sd-wiz-stat b{display:block;font-size:26px;line-height:1.1}
-.sd-wiz-stat small{display:block;color:#6a5030}
-.sd-shop{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(220px,.8fr);gap:10px;min-height:0}
-.sd-shop-list,.sd-cart{max-height:min(46vh,400px);overflow:auto;border:1px solid #a08564;border-radius:6px;background:#fffdf6}
-.sd-shop-row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 8px;border-bottom:1px solid #eadcbb}
-.sd-shop-row .sd-btn{flex:none;padding:4px 8px}
-.sd-muted{color:#6a5030;font-size:12px;line-height:1.35}
-.sd-over{color:#9b2f22;font-weight:700}
-@media(max-width:800px){.sd-wiz-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.sd-shop,.sd-wiz-form{grid-template-columns:1fr}}
-@media(max-width:700px){.sd-spell-layout{grid-template-columns:minmax(0,1fr)}.sd-spell-list,.sd-spell-detail{max-height:240px}}
-@media(max-width:900px){.c2,.c3,.c4,.c5{grid-column:span 6}.c6,.c8{grid-column:span 12}.sd-stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.sd-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:560px){.c2,.c3,.c4,.c5,.c6{grid-column:span 12}.sd-actions{justify-content:flex-start}.sd-top{align-items:flex-start;flex-direction:column}.sd-vitals{grid-template-columns:minmax(0,1fr)}}
-</style>
 </head>
 <body>
-<div class="sd">
-  <div class="sd-top">
+<div>
+  <div class="vtt-bar">
     <div><h1>Shadowdark</h1></div>
-    <div class="sd-actions">
-      <label class="sd-hdr">Poziom startowy <select data-field="gen_level" value="1"><option value="0">0</option><option value="1" selected>1</option></select></label>
-      <button type="button" class="sd-btn" data-action="wizard-open">Kreator</button>
-      <button type="button" class="sd-btn" data-action="generate">Losowa postać</button>
-      <button type="button" class="sd-btn danger" data-action="levelup-open">Level up</button>
+    <div class="vtt-actions">
+      <label class="vtt-inline">Poziom startowy <select data-field="gen_level" value="1"><option value="0">0</option><option value="1" selected>1</option></select></label>
+      <button type="button" class="vtt-btn" data-action="wizard-open">Kreator</button>
+      <button type="button" class="vtt-btn" data-action="generate">Losowa postać</button>
+      <button type="button" class="vtt-danger" data-action="levelup-open">Level up</button>
     </div>
   </div>
-  <div class="sd-warnings" data-warnings hidden></div>
+  <div class="vtt-warnbox" data-warnings hidden></div>
 
-  <section class="sd-card"><h2>Tożsamość</h2><div class="body sd-grid">
+  <section class="vtt-section"><h2>Tożsamość</h2><div class="vtt-body vtt-grid">
     <div class="c5"><label>Imię postaci</label><input data-field="character_name" placeholder="np. Jorbin Kamiennik"></div>
     <div class="c2"><label>Poziom</label><input type="number" data-field="level" class="xs" min="0" max="10" value="0"></div>
     <div class="c2"><label>XP</label><input type="number" data-field="xp" class="sm" min="0" value="0"></div>
@@ -145,24 +32,24 @@
     <div class="c4"><label>Języki (z przodka, klasy i wyborów)</label><input data-field="languages" class="calc" readonly></div>
   </div></section>
 
-  <section class="sd-card"><h2>Cechy i parametry</h2><div class="body">
-    <div class="sd-stat-grid">
-      <div class="sd-stat"><label>STR</label><small>Siła</small><input type="number" data-field="str_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="str_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@str_mod" data-roll-label="Test STR">test</button></div>
-      <div class="sd-stat"><label>DEX</label><small>Zręczność</small><input type="number" data-field="dex_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="dex_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@dex_mod" data-roll-label="Test DEX">test</button></div>
-      <div class="sd-stat"><label>CON</label><small>Kondycja</small><input type="number" data-field="con_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="con_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@con_mod" data-roll-label="Test CON">test</button></div>
-      <div class="sd-stat"><label>INT</label><small>Inteligencja</small><input type="number" data-field="int_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="int_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@int_mod" data-roll-label="Test INT">test</button></div>
-      <div class="sd-stat"><label>WIS</label><small>Mądrość</small><input type="number" data-field="wis_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="wis_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@wis_mod" data-roll-label="Test WIS">test</button></div>
-      <div class="sd-stat"><label>CHA</label><small>Charyzma</small><input type="number" data-field="cha_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="cha_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@cha_mod" data-roll-label="Test CHA">test</button></div>
+  <section class="vtt-section"><h2>Cechy i parametry</h2><div class="vtt-body">
+    <div class="vtt-stats">
+      <div class="vtt-stat"><label>STR</label><small>Siła</small><input type="number" data-field="str_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="str_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@str_mod" data-roll-label="Test STR">test</button></div>
+      <div class="vtt-stat"><label>DEX</label><small>Zręczność</small><input type="number" data-field="dex_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="dex_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@dex_mod" data-roll-label="Test DEX">test</button></div>
+      <div class="vtt-stat"><label>CON</label><small>Kondycja</small><input type="number" data-field="con_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="con_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@con_mod" data-roll-label="Test CON">test</button></div>
+      <div class="vtt-stat"><label>INT</label><small>Inteligencja</small><input type="number" data-field="int_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="int_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@int_mod" data-roll-label="Test INT">test</button></div>
+      <div class="vtt-stat"><label>WIS</label><small>Mądrość</small><input type="number" data-field="wis_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="wis_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@wis_mod" data-roll-label="Test WIS">test</button></div>
+      <div class="vtt-stat"><label>CHA</label><small>Charyzma</small><input type="number" data-field="cha_score" class="score" min="3" max="18" placeholder="3–18"><input data-field="cha_mod" class="mod calc" readonly><button type="button" class="roll-btn" data-roll="d20+@cha_mod" data-roll-label="Test CHA">test</button></div>
     </div>
-    <div class="sd-vitals">
-      <div class="sd-vital"><label>Punkty wytrzymałości (HP)</label><div class="inline"><input type="number" data-field="hp_current" class="xs" placeholder="bieżące"><input type="number" data-field="hp_max" class="xs" placeholder="maks."></div><small>bieżące / maksymalne</small></div>
-      <div class="sd-vital"><label>Klasa pancerza (AC)</label><input data-field="ac" class="xs calc" readonly><button type="button" class="roll-btn" data-roll="d20+@dex_mod" data-roll-label="Inicjatywa">inicjatywa (d20 + DEX)</button></div>
-      <div class="sd-vital"><label>Umieranie (death timer)</label><button type="button" class="roll-btn" data-roll="1d4+@con_mod" data-roll-label="Death timer">1d4 + CON (min. 1)</button><small>rundy po spadku do 0 HP</small></div>
-      <div class="sd-vital"><label>Miejsca na przedmioty</label><div class="inline"><input type="number" data-field="gear_slots_used" class="xs" placeholder="użyte"><input data-field="gear_slots_max" class="xs calc" readonly></div><small>użyte / maks. (większe z STR lub 10)</small></div>
+    <div class="vtt-vitals">
+      <div class="vtt-vital"><label>Punkty wytrzymałości (HP)</label><div class="inline"><input type="number" data-field="hp_current" class="xs" placeholder="bieżące"><input type="number" data-field="hp_max" class="xs" placeholder="maks."></div><small>bieżące / maksymalne</small></div>
+      <div class="vtt-vital"><label>Klasa pancerza (AC)</label><input data-field="ac" class="xs calc" readonly><button type="button" class="roll-btn" data-roll="d20+@dex_mod" data-roll-label="Inicjatywa">inicjatywa (d20 + DEX)</button></div>
+      <div class="vtt-vital"><label>Umieranie (death timer)</label><button type="button" class="roll-btn" data-roll="1d4+@con_mod" data-roll-label="Death timer">1d4 + CON (min. 1)</button><small>rundy po spadku do 0 HP</small></div>
+      <div class="vtt-vital"><label>Miejsca na przedmioty</label><div class="inline"><input type="number" data-field="gear_slots_used" class="xs" placeholder="użyte"><input data-field="gear_slots_max" class="xs calc" readonly></div><small>użyte / maks. (większe z STR lub 10)</small></div>
     </div>
   </div></section>
 
-  <section class="sd-card"><h2>Dziedzictwo i klasa</h2><div class="body sd-grid">
+  <section class="vtt-section"><h2>Dziedzictwo i klasa</h2><div class="vtt-body vtt-grid">
     <div class="c6"><label>Cecha przodka</label><textarea rows="3" data-field="ancestry_feature" class="calc" readonly></textarea></div>
     <div class="c6"><label>Cechy klasy</label><textarea rows="3" data-field="class_features" class="calc" readonly></textarea></div>
     <div class="c3" data-show="ancestry:elf"><label>Elf: Farsight</label><select data-field="elf_farsight"><option value="">wybierz…</option><option value="ranged">+1 do ataków dystansowych</option><option value="spellcasting">+1 do rzutów czarów</option></select></div>
@@ -170,16 +57,16 @@
     <div class="c3" data-show="class_id:fighter"><label>Fighter: Grit</label><select data-field="fighter_grit"><option value="">wybierz…</option><option value="str">Strength</option><option value="dex">Dexterity</option></select></div>
     <div class="c3" data-show="class_id:fighter"><label>Fighter: bazowa Weapon Mastery</label><select data-field="fighter_mastery_base"></select></div>
     <div class="c3" data-show="class_id:priest"><label>Priest: rzadki język</label><select data-field="priest_lang"><option value="">wybierz…</option></select></div>
-    <div class="c6" data-show="class_id:wizard"><label>Wizard: języki (2 wspólne + 2 rzadkie)</label><div class="sd-grid"><select data-field="wizard_common1" style="grid-column:span 3"></select><select data-field="wizard_common2" style="grid-column:span 3"></select><select data-field="wizard_rare1" style="grid-column:span 3"></select><select data-field="wizard_rare2" style="grid-column:span 3"></select></div></div>
+    <div class="c6" data-show="class_id:wizard"><label>Wizard: języki (2 wspólne + 2 rzadkie)</label><div class="vtt-grid"><select data-field="wizard_common1" style="grid-column:span 3"></select><select data-field="wizard_common2" style="grid-column:span 3"></select><select data-field="wizard_rare1" style="grid-column:span 3"></select><select data-field="wizard_rare2" style="grid-column:span 3"></select></div></div>
   </div></section>
 
-  <section class="sd-card"><h2>Broń i pancerz</h2><div class="body">
-    <div class="sd-grid">
+  <section class="vtt-section"><h2>Broń i pancerz</h2><div class="vtt-body">
+    <div class="vtt-grid">
       <div class="c4"><label>Pancerz</label><select data-field="armor_id"><option value="none">brak</option><option value="leather">Leather armor</option><option value="chainmail">Chainmail</option><option value="plate">Plate mail</option><option value="custom">własna — wpisz nazwę i bazę KP</option></select></div>
       <div class="c4" data-show="armor_id:custom"><label>Nazwa własnego pancerza</label><input data-field="armor_custom_name" placeholder="np. zbroja z łusek"></div>
       <div class="c2" data-show="armor_id:custom"><label>Baza KP</label><input type="number" data-field="armor_custom_base" class="xs" value="10" title="Zastępuje tabelę pancerza. Tarcza i premia KP dochodzą osobno."></div>
-      <div class="c2" style="align-self:end"><label class="sd-check"><input type="checkbox" data-field="shield">Tarcza (+2 AC)</label></div>
-      <div class="c2" style="align-self:end" data-show="armor_id:chainmail|plate"><label class="sd-check" title="Mithral: bez kar do stealth i pływania, −1 miejsce na przedmiot"><input type="checkbox" data-field="mithral">Mithral</label></div>
+      <div class="c2" style="align-self:end"><label class="vtt-check"><input type="checkbox" data-field="shield">Tarcza (+2 AC)</label></div>
+      <div class="c2" style="align-self:end" data-show="armor_id:chainmail|plate"><label class="vtt-check" title="Mithral: bez kar do stealth i pływania, −1 miejsce na przedmiot"><input type="checkbox" data-field="mithral">Mithral</label></div>
       <div class="c2"><label>Premia AC</label><input type="number" data-field="ac_misc" class="xs" value="0"></div>
       <div class="c2"><label>Premia trafienia wręcz</label><input type="number" data-field="attack_melee_misc" class="xs" value="0"></div>
       <div class="c2"><label>Premia trafienia dystans</label><input type="number" data-field="attack_ranged_misc" class="xs" value="0"></div>
@@ -188,22 +75,22 @@
       <div class="c12"><label>Notatki pancerza (wyliczone)</label><input data-field="armor_notes" class="calc" readonly></div>
     </div>
     <table style="margin-top:10px"><thead><tr><th style="width:24%">Broń</th><th style="width:12%">Tryb</th><th class="center">Trafienie</th><th class="center">Rzut</th><th>Obrażenia</th><th class="center">Rzut</th><th class="center">Zasięg</th><th class="center">Ręce</th></tr></thead><tbody>
-      <tr><td><select data-field="atk1_weapon"></select><input type="hidden" data-field="atk1_name"><input type="hidden" data-field="atk1_bs"></td><td><select data-field="atk1_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk1_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk1_hit" data-roll-label="Atak: @atk1_name">trafienie</button></td><td><input data-field="atk1_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk1_dmg" data-roll-label="Obrażenia: @atk1_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk1_bs" data-roll-label="Backstab: @atk1_name" data-backstab="1" hidden>backstab</button></td><td class="center"><input data-field="atk1_range" class="xs calc" readonly></td><td class="center"><label class="sd-check" data-twohand="1" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk1_twohand">2 ręce</label></td></tr>
-      <tr><td><select data-field="atk2_weapon"></select><input type="hidden" data-field="atk2_name"><input type="hidden" data-field="atk2_bs"></td><td><select data-field="atk2_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk2_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk2_hit" data-roll-label="Atak: @atk2_name">trafienie</button></td><td><input data-field="atk2_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk2_dmg" data-roll-label="Obrażenia: @atk2_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk2_bs" data-roll-label="Backstab: @atk2_name" data-backstab="2" hidden>backstab</button></td><td class="center"><input data-field="atk2_range" class="xs calc" readonly></td><td class="center"><label class="sd-check" data-twohand="2" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk2_twohand">2 ręce</label></td></tr>
-      <tr><td><select data-field="atk3_weapon"></select><input type="hidden" data-field="atk3_name"><input type="hidden" data-field="atk3_bs"></td><td><select data-field="atk3_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk3_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk3_hit" data-roll-label="Atak: @atk3_name">trafienie</button></td><td><input data-field="atk3_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk3_dmg" data-roll-label="Obrażenia: @atk3_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk3_bs" data-roll-label="Backstab: @atk3_name" data-backstab="3" hidden>backstab</button></td><td class="center"><input data-field="atk3_range" class="xs calc" readonly></td><td class="center"><label class="sd-check" data-twohand="3" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk3_twohand">2 ręce</label></td></tr>
-      <tr><td><select data-field="atk4_weapon"></select><input type="hidden" data-field="atk4_name"><input type="hidden" data-field="atk4_bs"></td><td><select data-field="atk4_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk4_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk4_hit" data-roll-label="Atak: @atk4_name">trafienie</button></td><td><input data-field="atk4_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk4_dmg" data-roll-label="Obrażenia: @atk4_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk4_bs" data-roll-label="Backstab: @atk4_name" data-backstab="4" hidden>backstab</button></td><td class="center"><input data-field="atk4_range" class="xs calc" readonly></td><td class="center"><label class="sd-check" data-twohand="4" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk4_twohand">2 ręce</label></td></tr>
+      <tr><td><select data-field="atk1_weapon"></select><input type="hidden" data-field="atk1_name"><input type="hidden" data-field="atk1_bs"></td><td><select data-field="atk1_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk1_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk1_hit" data-roll-label="Atak: @atk1_name">trafienie</button></td><td><input data-field="atk1_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk1_dmg" data-roll-label="Obrażenia: @atk1_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk1_bs" data-roll-label="Backstab: @atk1_name" data-backstab="1" hidden>backstab</button></td><td class="center"><input data-field="atk1_range" class="xs calc" readonly></td><td class="center"><label class="vtt-check" data-twohand="1" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk1_twohand">2 ręce</label></td></tr>
+      <tr><td><select data-field="atk2_weapon"></select><input type="hidden" data-field="atk2_name"><input type="hidden" data-field="atk2_bs"></td><td><select data-field="atk2_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk2_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk2_hit" data-roll-label="Atak: @atk2_name">trafienie</button></td><td><input data-field="atk2_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk2_dmg" data-roll-label="Obrażenia: @atk2_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk2_bs" data-roll-label="Backstab: @atk2_name" data-backstab="2" hidden>backstab</button></td><td class="center"><input data-field="atk2_range" class="xs calc" readonly></td><td class="center"><label class="vtt-check" data-twohand="2" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk2_twohand">2 ręce</label></td></tr>
+      <tr><td><select data-field="atk3_weapon"></select><input type="hidden" data-field="atk3_name"><input type="hidden" data-field="atk3_bs"></td><td><select data-field="atk3_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk3_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk3_hit" data-roll-label="Atak: @atk3_name">trafienie</button></td><td><input data-field="atk3_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk3_dmg" data-roll-label="Obrażenia: @atk3_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk3_bs" data-roll-label="Backstab: @atk3_name" data-backstab="3" hidden>backstab</button></td><td class="center"><input data-field="atk3_range" class="xs calc" readonly></td><td class="center"><label class="vtt-check" data-twohand="3" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk3_twohand">2 ręce</label></td></tr>
+      <tr><td><select data-field="atk4_weapon"></select><input type="hidden" data-field="atk4_name"><input type="hidden" data-field="atk4_bs"></td><td><select data-field="atk4_mode"><option value="melee">wręcz</option><option value="ranged">dystans</option></select></td><td class="center"><input data-field="atk4_hit" class="xs calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="d20+@atk4_hit" data-roll-label="Atak: @atk4_name">trafienie</button></td><td><input data-field="atk4_dmg" class="sm calc" readonly></td><td class="center"><button type="button" class="roll-btn" data-roll="@atk4_dmg" data-roll-label="Obrażenia: @atk4_name">rany</button> <button type="button" class="roll-btn" data-roll="@atk4_bs" data-roll-label="Backstab: @atk4_name" data-backstab="4" hidden>backstab</button></td><td class="center"><input data-field="atk4_range" class="xs calc" readonly></td><td class="center"><label class="vtt-check" data-twohand="4" title="Versatile: użyj większej kości, trzymając broń dwiema rękami"><input type="checkbox" data-field="atk4_twohand">2 ręce</label></td></tr>
     </tbody></table>
-    <div class="sd-mini">Trafienie liczy się tak: modyfikator cechy (Siła przy broni wręcz, Zręczność przy dystansowej; przy Finesse i broni rzucanej bierzemy wyższy z tych dwóch) plus premia z pola powyżej, Farsight elfa, Mighty półorka oraz Weapon Mastery. Obrażenia to kość broni plus Weapon Mastery, Mighty (tylko wręcz) i premia obrażeń. Modyfikator cechy nie dodaje się do obrażeń.</div>
+    <div class="vtt-hint">Trafienie liczy się tak: modyfikator cechy (Siła przy broni wręcz, Zręczność przy dystansowej; przy Finesse i broni rzucanej bierzemy wyższy z tych dwóch) plus premia z pola powyżej, Farsight elfa, Mighty półorka oraz Weapon Mastery. Obrażenia to kość broni plus Weapon Mastery, Mighty (tylko wręcz) i premia obrażeń. Modyfikator cechy nie dodaje się do obrażeń.</div>
   </div></section>
 
-  <section class="sd-card" data-show="class_id:priest|wizard"><h2>Czary</h2><div class="body">
-    <div class="sd-grid">
+  <section class="vtt-section" data-show="class_id:priest|wizard"><h2>Czary</h2><div class="vtt-body">
+    <div class="vtt-grid">
       <div class="c3"><label>Modyfikator rzutu czaru <span data-spell-stat>(-)</span></label><input data-field="spellcasting_mod" class="xs calc" readonly></div>
       <div class="c4"><label>Znane czary wg tabeli</label><input data-field="spells_known_summary" class="calc" readonly></div>
       <div class="c5"><label>Uwagi do czarów</label><input data-field="spell_notes"></div>
     </div>
-    <div class="sd-spell-bar"><button type="button" class="sd-btn" data-action="spellbook-open">Dodaj czar</button><span class="sd-mini">Lista czarów tej klasy. Tier spoza tabeli poziomu trzeba potwierdzić.</span></div>
-    <div class="sd-spell-table-wrap"><table><thead><tr><th>Czar</th><th class="center">Tier</th><th class="center">DC / rzut</th></tr></thead><tbody>
+    <div class="vtt-row"><button type="button" class="vtt-btn" data-action="spellbook-open">Dodaj czar</button><span class="vtt-hint">Lista czarów tej klasy. Tier spoza tabeli poziomu trzeba potwierdzić.</span></div>
+    <div class="vtt-scroll"><table><thead><tr><th>Czar</th><th class="center">Tier</th><th class="center">DC / rzut</th></tr></thead><tbody>
       <tr><td><input data-field="spell1_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell1_tier" class="xs"></td><td class="center"><input data-field="spell1_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell1_name">rzut</button></td></tr>
       <tr><td><input data-field="spell2_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell2_tier" class="xs"></td><td class="center"><input data-field="spell2_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell2_name">rzut</button></td></tr>
       <tr><td><input data-field="spell3_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell3_tier" class="xs"></td><td class="center"><input data-field="spell3_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell3_name">rzut</button></td></tr>
@@ -221,10 +108,10 @@
       <tr><td><input data-field="spell15_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell15_tier" class="xs"></td><td class="center"><input data-field="spell15_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell15_name">rzut</button></td></tr>
       <tr><td><input data-field="spell16_name" class="wide"></td><td class="center"><input type="number" min="1" max="5" data-field="spell16_tier" class="xs"></td><td class="center"><input data-field="spell16_dc" class="xs calc" readonly> <button type="button" class="roll-btn" data-roll="d20+@spellcasting_mod" data-roll-check="gte" data-roll-label="Czar: @spell16_name">rzut</button></td></tr>
     </tbody></table></div>
-    <div class="sd-mini">Rzut czaru: d20 + modyfikator (INT dla Wizard, WIS dla Priest) przeciw DC = 10 + tier. Porażka blokuje czar do odpoczynku; naturalna 1 wywołuje mishap albo penance. Turn undead (Priest) nie liczy się do znanych czarów i nie wpisuj go tutaj.</div>
+    <div class="vtt-hint">Rzut czaru: d20 + modyfikator (INT dla Wizard, WIS dla Priest) przeciw DC = 10 + tier. Porażka blokuje czar do odpoczynku; naturalna 1 wywołuje mishap albo penance. Turn undead (Priest) nie liczy się do znanych czarów i nie wpisuj go tutaj.</div>
   </div></section>
 
-  <section class="sd-card"><h2>Talenty</h2><div class="body">
+  <section class="vtt-section"><h2>Talenty</h2><div class="vtt-body">
     <table><thead><tr><th>Opis / wybór</th></tr></thead><tbody>
       <tr><td><input type="hidden" data-field="talent1_id"><input data-field="talent1_note" class="wide"></td></tr>
       <tr><td><input type="hidden" data-field="talent2_id"><input data-field="talent2_note" class="wide"></td></tr>
@@ -239,25 +126,25 @@
       <tr><td><input type="hidden" data-field="talent11_id"><input data-field="talent11_note" class="wide"></td></tr>
       <tr><td><input type="hidden" data-field="talent12_id"><input data-field="talent12_note" class="wide"></td></tr>
     </tbody></table>
-    <div class="sd-mini">Talenty podnoszące cechę (+2 do Siły, Zręczności i podobne) generator oraz awans dopisują od razu do wyniku. Losowa postać wpisuje w pola powyżej premie do pancerza, trafień i czarów, które wynikają z wylosowanych talentów. Późniejsze premie, także do obrażeń, poprawiasz ręcznie, a opis talentu zostawiasz tutaj.</div>
+    <div class="vtt-hint">Talenty podnoszące cechę (+2 do Siły, Zręczności i podobne) generator oraz awans dopisują od razu do wyniku. Losowa postać wpisuje w pola powyżej premie do pancerza, trafień i czarów, które wynikają z wylosowanych talentów. Późniejsze premie, także do obrażeń, poprawiasz ręcznie, a opis talentu zostawiasz tutaj.</div>
   </div></section>
 
-  <section class="sd-card"><h2>Ekwipunek</h2><div class="body sd-grid">
+  <section class="vtt-section"><h2>Ekwipunek</h2><div class="vtt-body vtt-grid">
     <div class="c2"><label>Złoto (gp)</label><input type="number" data-field="coin_gp" class="sm" value="0"></div>
     <div class="c2"><label>Srebro (sp)</label><input type="number" data-field="coin_sp" class="sm" value="0"></div>
     <div class="c2"><label>Miedź (cp)</label><input type="number" data-field="coin_cp" class="sm" value="0"></div>
-    <div class="c6"><label>Dodaj z listy</label><div class="inline"><select id="gear-pick"></select><button type="button" class="sd-btn ghost" data-action="add-gear">dodaj</button></div></div>
+    <div class="c6"><label>Dodaj z listy</label><div class="inline"><select id="gear-pick"></select><button type="button" class="vtt-ghost" data-action="add-gear">dodaj</button></div></div>
     <div class="c6"><label>Przedmioty i zasoby</label><textarea rows="7" data-field="gear" placeholder="Przedmiot — zajmowane miejsca / notatki"></textarea></div>
     <div class="c6"><label>Swobodne do noszenia (bez miejsca)</label><textarea rows="7" data-field="free_gear" placeholder="np. holy symbol / thieves' tools"></textarea></div>
   </div></section>
 
-  <section class="sd-card"><h2>Notatki i dziennik</h2><div class="body sd-grid"><div class="c6"><label>Notatki</label><textarea rows="8" data-field="notes"></textarea></div><div class="c6"><label>Dziennik generowania i awansów</label><textarea rows="8" data-field="gen_log" class="calc" readonly></textarea></div></div></section>
+  <section class="vtt-section"><h2>Notatki i dziennik</h2><div class="vtt-body vtt-grid"><div class="c6"><label>Notatki</label><textarea rows="8" data-field="notes"></textarea></div><div class="c6"><label>Dziennik generowania i awansów</label><textarea rows="8" data-field="gen_log" class="calc" readonly></textarea></div></div></section>
 
-  <div class="sd-modal-backdrop" data-modal="wizard" hidden><div class="sd-modal wide"><h2>Kreator postaci</h2><div class="body"><div class="sd-wiz-steps" data-wiz-steps></div><div data-wiz-body></div><p class="sd-spell-warn" data-wiz-error hidden></p><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="wizard-close">Anuluj</button><button type="button" class="sd-btn ghost" data-action="wiz-back">Wstecz</button><button type="button" class="sd-btn" data-action="wiz-next">Dalej</button></div></div></div></div>
-  <div class="sd-modal-backdrop" data-modal="spellbook" hidden><div class="sd-modal wide"><h2>Dodaj czar</h2><div class="body"><p class="sd-spell-intro" data-spell-intro></p><div class="sd-spell-tools"><input type="search" data-spell-search placeholder="Szukaj nazwy albo opisu"><button type="button" class="sd-tier-btn on" data-action="spell-filter" data-spell-filter="0">Wszystkie</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="1">Tier 1</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="2">Tier 2</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="3">Tier 3</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="4">Tier 4</button><button type="button" class="sd-tier-btn" data-action="spell-filter" data-spell-filter="5">Tier 5</button></div><div class="sd-spell-layout"><div class="sd-spell-list" data-spell-list></div><div class="sd-spell-detail" data-spell-detail></div></div><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="spellbook-close">Zamknij</button></div></div></div></div>
-  <div class="sd-modal-backdrop" data-modal="notice" hidden><div class="sd-modal"><h2>Informacja</h2><div class="body"><p data-notice-text></p><div class="sd-modal-actions"><button type="button" class="sd-btn" data-action="notice-close">OK</button></div></div></div></div>
-  <div class="sd-modal-backdrop" data-modal="generate" hidden><div class="sd-modal"><h2>Potwierdź generowanie</h2><div class="body"><p><strong>Wylosowanie nowej postaci nadpisze wartości na karcie.</strong></p><p>Czy chcesz kontynuować?</p><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="generate-cancel">Anuluj</button><button type="button" class="sd-btn danger" data-action="generate-confirm">Kontynuuj</button></div></div></div></div>
-  <div class="sd-modal-backdrop" data-modal="levelup" hidden><div class="sd-modal"><h2>Potwierdź level up</h2><div class="body"><p><strong>Cofnięcie awansu jest możliwe tylko przez ręczną zmianę wartości na karcie postaci.</strong></p><p data-levelup-summary></p><p>Czy chcesz kontynuować?</p><div class="sd-modal-actions"><button type="button" class="sd-btn ghost" data-action="levelup-cancel">Anuluj</button><button type="button" class="sd-btn danger" data-action="levelup-confirm">Kontynuuj</button></div></div></div></div>
+  <div class="vtt-modal-backdrop" data-modal="wizard" hidden><div class="vtt-modal vtt-wide"><h2>Kreator postaci</h2><div class="vtt-body"><div class="vtt-steps" data-wiz-steps></div><div data-wiz-body></div><p class="vtt-warnbox" data-wiz-error hidden></p><div class="vtt-actions"><button type="button" class="vtt-ghost" data-action="wizard-close">Anuluj</button><button type="button" class="vtt-ghost" data-action="wiz-back">Wstecz</button><button type="button" class="vtt-btn" data-action="wiz-next">Dalej</button></div></div></div></div>
+  <div class="vtt-modal-backdrop" data-modal="spellbook" hidden><div class="vtt-modal vtt-wide"><h2>Dodaj czar</h2><div class="vtt-body"><p class="vtt-hint" data-spell-intro></p><div class="vtt-row"><input type="search" data-spell-search placeholder="Szukaj nazwy albo opisu"><button type="button" class="vtt-toggle on" data-action="spell-filter" data-spell-filter="0">Wszystkie</button><button type="button" class="vtt-toggle" data-action="spell-filter" data-spell-filter="1">Tier 1</button><button type="button" class="vtt-toggle" data-action="spell-filter" data-spell-filter="2">Tier 2</button><button type="button" class="vtt-toggle" data-action="spell-filter" data-spell-filter="3">Tier 3</button><button type="button" class="vtt-toggle" data-action="spell-filter" data-spell-filter="4">Tier 4</button><button type="button" class="vtt-toggle" data-action="spell-filter" data-spell-filter="5">Tier 5</button></div><div class="vtt-split"><div class="vtt-panel" data-spell-list></div><div class="vtt-panel" data-spell-detail></div></div><div class="vtt-actions"><button type="button" class="vtt-ghost" data-action="spellbook-close">Zamknij</button></div></div></div></div>
+  <div class="vtt-modal-backdrop" data-modal="notice" hidden><div class="vtt-modal"><h2>Informacja</h2><div class="vtt-body"><p data-notice-text></p><div class="vtt-actions"><button type="button" class="vtt-btn" data-action="notice-close">OK</button></div></div></div></div>
+  <div class="vtt-modal-backdrop" data-modal="generate" hidden><div class="vtt-modal"><h2>Potwierdź generowanie</h2><div class="vtt-body"><p><strong>Wylosowanie nowej postaci nadpisze wartości na karcie.</strong></p><p>Czy chcesz kontynuować?</p><div class="vtt-actions"><button type="button" class="vtt-ghost" data-action="generate-cancel">Anuluj</button><button type="button" class="vtt-danger" data-action="generate-confirm">Kontynuuj</button></div></div></div></div>
+  <div class="vtt-modal-backdrop" data-modal="levelup" hidden><div class="vtt-modal"><h2>Potwierdź level up</h2><div class="vtt-body"><p><strong>Cofnięcie awansu jest możliwe tylko przez ręczną zmianę wartości na karcie postaci.</strong></p><p data-levelup-summary></p><p>Czy chcesz kontynuować?</p><div class="vtt-actions"><button type="button" class="vtt-ghost" data-action="levelup-cancel">Anuluj</button><button type="button" class="vtt-danger" data-action="levelup-confirm">Kontynuuj</button></div></div></div></div>
 </div>
 
 <script>
@@ -743,26 +630,26 @@ function spellsForClass(){var cls=get('class_id'),box=vtt.root.querySelector('[d
 function renderSpellDetail(){
   var box=vtt.root.querySelector('[data-spell-detail]'),doc=box.ownerDocument,sp=spellByName(spellSelected),h,pills,p,n,actions,cancel,ok,add;
   box.innerHTML='';
-  if(!sp){n=doc.createElement('div');n.className='sd-spell-empty';n.textContent='Wybierz czar z listy.';box.appendChild(n);return}
+  if(!sp){n=doc.createElement('div');n.className='vtt-empty';n.textContent='Wybierz czar z listy.';box.appendChild(n);return}
   h=doc.createElement('h3');h.textContent=sp.name;box.appendChild(h);
-  pills=doc.createElement('div');pills.className='sd-pills';
-  ['Tier '+sp.tier,'Czas: '+sp.dur,'Zasięg: '+sp.range,sp.cls==='both'?'Lista: kapłan i mag':(sp.cls==='priest'?'Lista: kapłan':'Lista: mag')].forEach(function(t){var s=doc.createElement('span');s.className='sd-pill';s.textContent=t;pills.appendChild(s)});
+  pills=doc.createElement('div');pills.className='vtt-pills';
+  ['Tier '+sp.tier,'Czas: '+sp.dur,'Zasięg: '+sp.range,sp.cls==='both'?'Lista: kapłan i mag':(sp.cls==='priest'?'Lista: kapłan':'Lista: mag')].forEach(function(t){var s=doc.createElement('span');s.className='vtt-pill';s.textContent=t;pills.appendChild(s)});
   box.appendChild(pills);
   p=doc.createElement('p');p.textContent=sp.text;box.appendChild(p);
   if(spellMsg){var m=doc.createElement('p');m.textContent=spellMsg;box.appendChild(m)}
-  if(sp.auto){n=doc.createElement('div');n.className='sd-spell-warn';n.textContent='Kapłan zna Turn undead od początku. Nie zajmuje miejsca wśród znanych czarów, więc nie wpisuje się go na listę.';box.appendChild(n);return}
+  if(sp.auto){n=doc.createElement('div');n.className='vtt-warnbox';n.textContent='Kapłan zna Turn undead od początku. Nie zajmuje miejsca wśród znanych czarów, więc nie wpisuje się go na listę.';box.appendChild(n);return}
   if(knownSpells()[sp.name]){n=doc.createElement('p');n.textContent='Ten czar jest już na karcie.';box.appendChild(n);return}
   if(spellArmed&&!tierAllowed(sp)){
     var allowed=allowedTierList();
-    n=doc.createElement('div');n.className='sd-spell-warn';
+    n=doc.createElement('div');n.className='vtt-warnbox';
     n.textContent='Ten czar jest tier '+sp.tier+'. Na poziomie '+num(get('level'))+' '+classSpellLabel()+' według tabeli ma: '+(allowed.length?allowed.map(function(t){return 'tier '+t}).join(', '):'brak dostępnego tieru')+'. Dodać mimo to? MG może dać czar spoza tabeli, jeśli tego wymaga przygoda.';
     box.appendChild(n);
-    actions=doc.createElement('div');actions.className='sd-modal-actions';
-    cancel=doc.createElement('button');cancel.type='button';cancel.className='sd-btn ghost';cancel.setAttribute('data-action','spell-add-cancel');cancel.textContent='Anuluj';
-    ok=doc.createElement('button');ok.type='button';ok.className='sd-btn danger';ok.setAttribute('data-action','spell-add-anyway');ok.textContent='Dodaj mimo to';
+    actions=doc.createElement('div');actions.className='vtt-actions';
+    cancel=doc.createElement('button');cancel.type='button';cancel.className='vtt-ghost';cancel.setAttribute('data-action','spell-add-cancel');cancel.textContent='Anuluj';
+    ok=doc.createElement('button');ok.type='button';ok.className='vtt-danger';ok.setAttribute('data-action','spell-add-anyway');ok.textContent='Dodaj mimo to';
     actions.appendChild(cancel);actions.appendChild(ok);box.appendChild(actions);return
   }
-  add=doc.createElement('button');add.type='button';add.className='sd-btn';add.setAttribute('data-action','spell-add');add.textContent='Dodaj do znanych czarów';box.appendChild(add);
+  add=doc.createElement('button');add.type='button';add.className='vtt-btn';add.setAttribute('data-action','spell-add');add.textContent='Dodaj do znanych czarów';box.appendChild(add);
 }
 function renderSpellbook(){
   var intro=vtt.root.querySelector('[data-spell-intro]'),allowed=allowedTierList(),who=classSpellLabel();
@@ -770,11 +657,11 @@ function renderSpellbook(){
   vtt.root.querySelectorAll('[data-spell-filter]').forEach(function(btn){btn.classList.toggle('on',num(btn.getAttribute('data-spell-filter'))===spellFilter)});
   var listEl=vtt.root.querySelector('[data-spell-list]'),doc=listEl.ownerDocument,top=listEl.scrollTop,rows=spellsForClass();
   listEl.innerHTML='';
-  if(!rows.length){var empty=doc.createElement('div');empty.className='sd-spell-empty';empty.textContent='Brak czarów dla tego filtra.';listEl.appendChild(empty)}
+  if(!rows.length){var empty=doc.createElement('div');empty.className='vtt-empty';empty.textContent='Brak czarów dla tego filtra.';listEl.appendChild(empty)}
   rows.forEach(function(sp){
     var b=doc.createElement('button'),name=doc.createElement('span'),meta=doc.createElement('small'),bits=['T'+sp.tier];
     b.type='button';
-    b.className='sd-spell-item'+(sp.name===spellSelected?' on':'')+(tierAllowed(sp)||sp.auto?'':' limited');
+    b.className='vtt-pick'+(sp.name===spellSelected?' on':'')+(tierAllowed(sp)||sp.auto?'':' limited');
     b.setAttribute('data-action','spell-pick');
     b.setAttribute('data-spell-name',sp.name);
     name.textContent=sp.name;b.appendChild(name);
@@ -912,7 +799,7 @@ function swapStats(a,b){if(!WIZ.stats||!a||!b||a===b||WIZ.stats[a]==null||WIZ.st
 function wizNode(tag,cls,text){var n=vtt.root.ownerDocument.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n}
 function wizSelect(label,field,options){var wrap=wizNode('div'),lab=wizNode('label',null,label),sel=wizNode('select');sel.setAttribute('data-wiz-field',field);options.forEach(function(op){var o=wizNode('option',null,op[1]);o.value=op[0];sel.appendChild(o)});sel.value=WIZ[field]||'';wrap.appendChild(lab);wrap.appendChild(sel);return wrap}
 function renderWizIdentity(body){
-  var form=wizNode('div','sd-wiz-form'),anc=[['','wybierz…']],cls=[['','wybierz…']],al=[['','wybierz…'],['lawful','Lawful'],['neutral','Neutral'],['chaotic','Chaotic']];
+  var form=wizNode('div','vtt-form'),anc=[['','wybierz…']],cls=[['','wybierz…']],al=[['','wybierz…'],['lawful','Lawful'],['neutral','Neutral'],['chaotic','Chaotic']];
   Object.keys(ANCESTRIES).forEach(function(k){anc.push([k,ANCESTRIES[k].name])});
   ['fighter','priest','thief','wizard'].forEach(function(k){cls.push([k,CLASSES[k].name])});
   form.appendChild(wizSelect('Imię','name',[]));
@@ -935,18 +822,18 @@ function renderWizIdentity(body){
   if(WIZ.class_id==='priest'){if(DEITIES[WIZ.alignment])DEITIES[WIZ.alignment].forEach(function(g){gods.push([g,g])})}
   else {gods.push(['none','brak']);Object.keys(DEITY_ALIGN).forEach(function(g){gods.push([g,g])})}
   var godWrap=wizSelect(WIZ.class_id==='priest'?'Bóstwo (zgodne z wyrównaniem)':'Bóstwo','deity',gods);form.appendChild(godWrap);
-  var hint=wizNode('p','sd-muted','Zapisanie zastąpi na karcie rasę, klasę, cechy, punkty wytrzymałości, złoto i ekwipunek. Czary i talent dopiszesz potem.');hint.classList.add('wide');form.appendChild(hint);
+  var hint=wizNode('p','vtt-hint','Zapisanie zastąpi na karcie rasę, klasę, cechy, punkty wytrzymałości, złoto i ekwipunek. Czary i talent dopiszesz potem.');hint.classList.add('wide');form.appendChild(hint);
   body.appendChild(form);
 }
 function renderWizStats(body){
-  var bar=wizNode('div','sd-spell-bar');
-  var roll=wizNode('button','sd-btn',WIZ.stats?'Rzuć cechy od nowa':'Rzuć 3k6 po kolei');roll.type='button';roll.setAttribute('data-action','wiz-roll-stats');bar.appendChild(roll);
-  var hpBtn=wizNode('button','sd-btn',WIZ.hpDie==null?'Rzuć punkty wytrzymałości':'Rzuć HP od nowa');hpBtn.type='button';hpBtn.setAttribute('data-action','wiz-roll-hp');if(!WIZ.stats)hpBtn.disabled=true;bar.appendChild(hpBtn);
+  var bar=wizNode('div','vtt-row');
+  var roll=wizNode('button','vtt-btn',WIZ.stats?'Rzuć cechy od nowa':'Rzuć 3k6 po kolei');roll.type='button';roll.setAttribute('data-action','wiz-roll-stats');bar.appendChild(roll);
+  var hpBtn=wizNode('button','vtt-btn',WIZ.hpDie==null?'Rzuć punkty wytrzymałości':'Rzuć HP od nowa');hpBtn.type='button';hpBtn.setAttribute('data-action','wiz-roll-hp');if(!WIZ.stats)hpBtn.disabled=true;bar.appendChild(hpBtn);
   body.appendChild(bar);
-  body.appendChild(wizNode('p','sd-muted','Przeciągnij cechę na inną, żeby je zamienić. Możesz to robić dowolnie wiele razy. Kliknięcie dwóch cech też je zamienia.'));
-  var grid=wizNode('div','sd-wiz-stats');
+  body.appendChild(wizNode('p','vtt-hint','Przeciągnij cechę na inną, żeby je zamienić. Możesz to robić dowolnie wiele razy. Kliknięcie dwóch cech też je zamienia.'));
+  var grid=wizNode('div','vtt-stats');
   ABILITIES.forEach(function(ab){
-    var card=wizNode('div','sd-wiz-stat'+(WIZ.pickStat===ab?' pick':''));
+    var card=wizNode('div','vtt-die'+(WIZ.pickStat===ab?' pick':''));
     card.setAttribute('data-wiz-stat',ab);card.setAttribute('data-action','wiz-stat');
     if(WIZ.stats)card.setAttribute('draggable','true');
     card.appendChild(wizNode('div',null,ab.toUpperCase()));
@@ -956,42 +843,42 @@ function renderWizStats(body){
     grid.appendChild(card);
   });
   body.appendChild(grid);
-  if(WIZ.stats&&WIZ.class_id&&(WIZ.class_id==='wizard'&&mod(WIZ.stats.int)<0||WIZ.class_id==='priest'&&mod(WIZ.stats.wis)<0))body.appendChild(wizNode('p','sd-spell-warn','Modyfikator rzutu czaru jest ujemny. Możesz przestawić wyższą cechę na '+(WIZ.class_id==='wizard'?'INT':'WIS')+'.'));
+  if(WIZ.stats&&WIZ.class_id&&(WIZ.class_id==='wizard'&&mod(WIZ.stats.int)<0||WIZ.class_id==='priest'&&mod(WIZ.stats.wis)<0))body.appendChild(wizNode('p','vtt-warnbox','Modyfikator rzutu czaru jest ujemny. Możesz przestawić wyższą cechę na '+(WIZ.class_id==='wizard'?'INT':'WIS')+'.'));
   if(WIZ.hpDie!=null)body.appendChild(wizNode('p',null,'Kość życia: '+WIZ.hpText+' + Kondycja '+fmt(mod(WIZ.stats.con))+(WIZ.ancestry==='dwarf'?' +2 karzeł':'')+' → '+wizardHp()+' PW. Zamiana Kondycji przelicza premię, kość zostaje.'));
 }
 function renderShopList(parent){
-  var list=wizNode('div','sd-shop-list');list.setAttribute('data-wiz-shoplist','');
+  var list=wizNode('div','vtt-panel');list.setAttribute('data-wiz-shoplist','');
   var q=(WIZ.shopQ||'').toLowerCase();
   SHOP.forEach(function(it){
     if(WIZ.shopFilter!=='all'&&it.group!==WIZ.shopFilter)return;
     if(q&&(it.name+' '+(it.note||'')).toLowerCase().indexOf(q)<0)return;
-    var row=wizNode('div','sd-shop-row'),info=wizNode('div'),why=shopBlocked(it,false),meta;
+    var row=wizNode('div','vtt-rowline'),info=wizNode('div'),why=shopBlocked(it,false),meta;
     info.appendChild(wizNode('div',null,it.name));
-    meta=wizNode('div','sd-muted',moneyLabel(it.cost)+' · '+(it.id==='backpack'?'pierwszy bez miejsca':miejsca(it.slots))+(why?' · '+why:''));
+    meta=wizNode('div','vtt-hint',moneyLabel(it.cost)+' · '+(it.id==='backpack'?'pierwszy bez miejsca':miejsca(it.slots))+(why?' · '+why:''));
     info.appendChild(meta);
-    if(it.note)info.appendChild(wizNode('div','sd-muted',it.note));
+    if(it.note)info.appendChild(wizNode('div','vtt-hint',it.note));
     row.appendChild(info);
-    var btn=wizNode('button','sd-btn ghost','Dodaj');btn.type='button';btn.setAttribute('data-action','wiz-buy');btn.setAttribute('data-item',it.id);
+    var btn=wizNode('button','vtt-ghost','Dodaj');btn.type='button';btn.setAttribute('data-action','wiz-buy');btn.setAttribute('data-item',it.id);
     var held=WIZ.cart[it.id],nextQty=held&&!held.mithral?held.qty+1:1;
     if(it.armor||it.id==='crawling')nextQty=1;
     if(why||WIZ.goldCp==null||purseFor(it.id)<it.cost*nextQty||((it.armor||it.id==='crawling')&&held))btn.disabled=true;
     row.appendChild(btn);
-    if(it.metal){var mb=wizNode('button','sd-btn ghost','Mithral');mb.type='button';mb.setAttribute('data-action','wiz-buy');mb.setAttribute('data-item',it.id);mb.setAttribute('data-mithral','1');var whyM=shopBlocked(it,true);if(whyM||WIZ.goldCp==null||purseFor(it.id)<it.cost*4||(held&&held.mithral))mb.disabled=true;if(whyM)meta.textContent+=' / '+whyM;row.appendChild(mb)}
+    if(it.metal){var mb=wizNode('button','vtt-ghost','Mithral');mb.type='button';mb.setAttribute('data-action','wiz-buy');mb.setAttribute('data-item',it.id);mb.setAttribute('data-mithral','1');var whyM=shopBlocked(it,true);if(whyM||WIZ.goldCp==null||purseFor(it.id)<it.cost*4||(held&&held.mithral))mb.disabled=true;if(whyM)meta.textContent+=' / '+whyM;row.appendChild(mb)}
     list.appendChild(row);
   });
-  if(!list.children.length)list.appendChild(wizNode('div','sd-spell-empty','Nic nie pasuje do szukania.'));
+  if(!list.children.length)list.appendChild(wizNode('div','vtt-empty','Nic nie pasuje do szukania.'));
   parent.appendChild(list);
 }
 function renderCart(parent){
-  var box=wizNode('div','sd-cart'),used=cartSlots(),max=wizSlotMax(),head=wizNode('div','sd-shop-row'+(used>max?' sd-over':''),'Zostało '+moneyLabel(Math.max(0,goldLeft()))+' · miejsca '+used+'/'+max);
+  var box=wizNode('div','vtt-panel'),used=cartSlots(),max=wizSlotMax(),head=wizNode('div','vtt-rowline'+(used>max?' vtt-warn':''),'Zostało '+moneyLabel(Math.max(0,goldLeft()))+' · miejsca '+used+'/'+max);
   box.appendChild(head);
   var ids=Object.keys(WIZ.cart);
-  if(!ids.length)box.appendChild(wizNode('div','sd-spell-empty','Koszyk jest pusty. Niewydane złoto zostaje przy postaci.'));
+  if(!ids.length)box.appendChild(wizNode('div','vtt-empty','Koszyk jest pusty. Niewydane złoto zostaje przy postaci.'));
   ids.forEach(function(id){
-    var it=shopById(id),line=WIZ.cart[id],row=wizNode('div','sd-shop-row'),minus,plus;
+    var it=shopById(id),line=WIZ.cart[id],row=wizNode('div','vtt-rowline'),minus,plus;
     row.appendChild(wizNode('div',null,it.name+(line.mithral?' (mithral)':'')+' ×'+line.qty+' · '+moneyLabel(itemCost(it,line.mithral)*line.qty)));
-    minus=wizNode('button','sd-btn ghost','−');minus.type='button';minus.setAttribute('data-action','wiz-qty');minus.setAttribute('data-item',id);minus.setAttribute('data-dir','-1');
-    plus=wizNode('button','sd-btn ghost','+');plus.type='button';plus.setAttribute('data-action','wiz-qty');plus.setAttribute('data-item',id);plus.setAttribute('data-dir','1');
+    minus=wizNode('button','vtt-ghost','−');minus.type='button';minus.setAttribute('data-action','wiz-qty');minus.setAttribute('data-item',id);minus.setAttribute('data-dir','-1');
+    plus=wizNode('button','vtt-ghost','+');plus.type='button';plus.setAttribute('data-action','wiz-qty');plus.setAttribute('data-item',id);plus.setAttribute('data-dir','1');
     if(it.armor||it.id==='crawling')plus.disabled=true;
     else if(purseFor(id)<itemCost(it,line.mithral)*(line.qty+1))plus.disabled=true;
     row.appendChild(minus);row.appendChild(plus);box.appendChild(row);
@@ -999,16 +886,16 @@ function renderCart(parent){
   parent.appendChild(box);
 }
 function renderWizShop(body){
-  var bar=wizNode('div','sd-spell-bar'),roll=wizNode('button','sd-btn',WIZ.goldCp==null?'Rzuć 2k6 × 5 gp':'Rzuć złoto od nowa');
+  var bar=wizNode('div','vtt-row'),roll=wizNode('button','vtt-btn',WIZ.goldCp==null?'Rzuć 2k6 × 5 gp':'Rzuć złoto od nowa');
   roll.type='button';roll.setAttribute('data-action','wiz-roll-gold');if(cartCost()>0)roll.disabled=true;bar.appendChild(roll);body.appendChild(bar);
   if(WIZ.goldText)body.appendChild(wizNode('p',null,'Złoto startowe: '+WIZ.goldText+'.'));
-  body.appendChild(wizNode('p','sd-muted','Ceny i miejsca są z podstawowej listy podręcznika. 1 gp = 10 sp = 100 cp.'));
-  var tools=wizNode('div','sd-spell-tools'),search=wizNode('input');
+  body.appendChild(wizNode('p','vtt-hint','Ceny i miejsca są z podstawowej listy podręcznika. 1 gp = 10 sp = 100 cp.'));
+  var tools=wizNode('div','vtt-row'),search=wizNode('input');
   search.setAttribute('data-wiz-search','');search.placeholder='Szukaj przedmiotu';search.value=WIZ.shopQ||'';tools.appendChild(search);
-  [['all','Wszystko'],['gear','Ekwipunek'],['weapon','Broń'],['armor','Pancerz']].forEach(function(pair){var b=wizNode('button','sd-tier-btn'+(WIZ.shopFilter===pair[0]?' on':''),pair[1]);b.type='button';b.setAttribute('data-action','wiz-shop-filter');b.setAttribute('data-filter',pair[0]);tools.appendChild(b)});
+  [['all','Wszystko'],['gear','Ekwipunek'],['weapon','Broń'],['armor','Pancerz']].forEach(function(pair){var b=wizNode('button','vtt-toggle'+(WIZ.shopFilter===pair[0]?' on':''),pair[1]);b.type='button';b.setAttribute('data-action','wiz-shop-filter');b.setAttribute('data-filter',pair[0]);tools.appendChild(b)});
   body.appendChild(tools);
-  var layout=wizNode('div','sd-shop');
-  if(WIZ.goldCp==null)layout.appendChild(wizNode('div','sd-spell-empty','Najpierw rzuć złoto. Potem dodasz przedmioty do koszyka.'));
+  var layout=wizNode('div','vtt-shop');
+  if(WIZ.goldCp==null)layout.appendChild(wizNode('div','vtt-empty','Najpierw rzuć złoto. Potem dodasz przedmioty do koszyka.'));
   else renderShopList(layout);
   renderCart(layout);
   body.appendChild(layout);
@@ -1018,7 +905,7 @@ function renderWiz(){
   buildShop();
   var steps=vtt.root.querySelector('[data-wiz-steps]'),body=vtt.root.querySelector('[data-wiz-body]'),err=vtt.root.querySelector('[data-wiz-error]'),back=vtt.root.querySelector('[data-action="wiz-back"]'),next=vtt.root.querySelector('[data-action="wiz-next"]'),labels=['Rasa i klasa','Cechy','Złoto i zakupy'],doc=steps.ownerDocument;
   steps.innerHTML='';
-  labels.forEach(function(lab,i){var s=doc.createElement('span');s.className='sd-wiz-step'+(i===WIZ.step?' on':'');s.textContent=(i+1)+'. '+lab;steps.appendChild(s)});
+  labels.forEach(function(lab,i){var s=doc.createElement('span');s.className='vtt-step'+(i===WIZ.step?' on':'');s.textContent=(i+1)+'. '+lab;steps.appendChild(s)});
   body.innerHTML='';
   if(WIZ.step===0)renderWizIdentity(body);
   else if(WIZ.step===1)renderWizStats(body);

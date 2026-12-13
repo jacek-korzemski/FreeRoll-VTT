@@ -162,6 +162,8 @@ Prywatne prefiksy kluczy (wymuszane przez serwer):
 |---|---|
 | `VTT.roll(formuła, { label, check, target, name })` | Rzut na serwerze, zwraca obietnicę z wpisem. `check` to `lte`, `lt`, `gte` albo `gt` względem `target`. `name` to imię przy rzucie. |
 | `VTT.focus()` | Prosi pulpit, żeby ten widget wyszedł na wierzch. Jeśli był zminimalizowany, wraca z paska. |
+| `VTT.injectVttStyles()` | Wstawia do ramki zestaw styli karty (pola z ramką, przyciski, listy, okna) oparty na tokenach motywu. Drugie wywołanie tylko odświeża ten sam arkusz. |
+| `VTT.clearVttStyles()` | Zdejmuje zestaw z `injectVttStyles()`. |
 | `VTT.hotkeys.set(skróty)` | Rejestruje skróty tego widgetu na tym komputerze. Lista do 40 pozycji: `{ id, code, alt, ctrl, shift, meta }`. `code` to `KeyboardEvent.code` (`KeyQ`, `Digit1`). Pulpit dostaje klawisz także z innej ramki i odpala skrót, gdy widget jest zminimalizowany (ramka dalej żyje). Przytrzymanie nie powtarza (`repeat` jest ignorowany), a po puszczeniu ten sam skrót ma 450 ms przerwy. W polu tekstowym skrót milczy. |
 | `VTT.hotkeys.onFire(fn)` | `fn(id)` gdy pulpit dopasuje skrót. |
 | `VTT.hotkeys.suspend(włącz)` | Wstrzymuje odpalanie na czas łapania nowego skrótu. Samo puszcza po 8 s. |
@@ -361,7 +363,7 @@ MG ma na górnym pasku **Mój stół | Lista graczy**. Lista otwiera stoły grac
 
 **Karty** (`cards.html`): gracze widzą pasek miniaturek, tak jak MG. Gdy MG pokaże nową kartę, u gracza wychodzi ona na wierzch z animacją, a widget talii dostaje fokus (`VTT.focus()`), także gdy był zminimalizowany.
 
-**Karta postaci** ma przełącznik jasny / ciemny (zapis `tone` w danych widgetu, widać go cały stół). Szablon L5R tego przełącznika nie używa. Przy broni i pancerzu, gdzie lista jest zamknięta (Shadowdark v2, pancerz Neuroshimy), jest opcja wpisania własnej rzeczy. L5R zostaje bez zmian.
+**Karta postaci** bierze kolory z motywu stołu. Po wczytaniu szablonu innego niż L5R widget woła `VTT.injectVttStyles()`: pola, listy, przyciski i okna mają wspólny wygląd, input zawsze ma ramkę, a font jest fontem stołu. Karta L5R (`l5r_5e.html`) tej funkcji nie dostaje i zostaje jak była. Przy broni i pancerzu, gdzie lista jest zamknięta (Shadowdark v2, pancerz Neuroshimy), jest opcja wpisania własnej rzeczy. Poprzednie pliki kart leżą w `tables/mode_2/archive/templates/`.
 
 W panelu zarządzania stołami, na karcie stołu z widgetami, **Widgety** otwiera listę typów (wbudowane i pliki z `files/widgets`). Odznaczenie chowa typ z menu i z pulpitu. Dane zostają w `data/state.json`. Lista wyłączeń jest w `data/disabled-widgets.json` i przeżywa aktualizację stołu.
 
@@ -379,11 +381,13 @@ Imię przy logowaniu jest wymagane. Z niego wynika profil `data/profiles/<pid>.j
 
 ## Stary szablon jako karta postaci
 
-Widget karty wczytuje szablony HTML z mode_1 (`data-field`, `data-roll`, `data-roll-label`, `data-roll-check`, `@pole`, `+@a?@b`). Kopie do testów leżą w `tables/mode_2/files/templates/`. Jako MG dodaj „Karta postaci” i wybierz szablon z listy. Wartości pól trafiają do danych widgetu pod nazwą pola, więc inne widgety mogą je czytać (`@{karta-a.str}`). Nazwy `template` i `fate` są zarezerwowane.
+Widget karty wczytuje te same szablony HTML co mode_1 (`data-field`, `data-roll`, `data-roll-label`, `data-roll-check`, `@pole`, `+@a?@b`). Pliki mode_1 są w `tables/mode_1/backend/assets/templates/`, kopia na pulpicie w `tables/mode_2/files/templates/`. Jako MG dodaj „Karta postaci” i wybierz szablon z listy. Wartości pól trafiają do danych widgetu pod nazwą pola, więc inne widgety mogą je czytać (`@{karta-a.str}`). Nazwy `template` i `fate` są zarezerwowane.
 
 Skrypty w szablonie są domyślnie usuwane. Szablon może je jawnie włączyć przez `<meta name="vtt-template-scripts" content="enabled">`; wtedy widget uruchamia lokalne `<script>` bez `src` z API zgodnym z mode_1: `vtt.root`, `vtt.fields`, `getField`, `setField`, `onFieldChange`, `onMount` i `onDestroy`. `setField` respektuje kłódkę/uprawnienia widgetu. `<iframe>`, `<link>` i zewnętrzne skrypty są nadal usuwane, a style szablonu zostają. Atrybut `data-roll-check` rozumie `lte` i `gte`.
 
 Jeśli gracz nie ma jeszcze danego pola w danych widgetu, niepusty atrybut `value` (oraz `checked` przy checkboxie) jest zapisywany przy pierwszym otwarciu. Opcja listy z atrybutem `data-set` w postaci `pole=wartość|pole2=wartość` wpisuje te pola przy zmianie wyboru.
+
+Widget karty sam woła `VTT.injectVttStyles()` po wczytaniu szablonu, poza plikiem, którego ścieżka zawiera `l5r`. Style szablonu zostają, a pola, przyciski i listy i tak biorą ramkę i font stołu. Oryginały przebudowanych kart są w `tables/mode_2/archive/templates/`.
 
 ## Bezpieczeństwo
 

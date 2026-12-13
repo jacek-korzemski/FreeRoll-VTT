@@ -162,6 +162,8 @@ Server-enforced private key prefixes:
 |---|---|
 | `VTT.roll(formula, { label, check, target, name })` | Rolls on the server and returns a promise with the entry. `check` is `lte`, `lt`, `gte` or `gt` against `target`. `name` is the name stored with the roll. |
 | `VTT.focus()` | Asks the desktop to bring this widget to the front. If it was minimized, it comes back from the bar. |
+| `VTT.injectVttStyles()` | Injects the character-sheet style set (bordered fields, buttons, lists, dialogs) from the theme tokens. A second call only refreshes that same sheet. |
+| `VTT.clearVttStyles()` | Removes the set from `injectVttStyles()`. |
 | `VTT.hotkeys.set(bindings)` | Registers this widget's shortcuts on this computer. Up to 40 entries: `{ id, code, alt, ctrl, shift, meta }`. `code` is `KeyboardEvent.code` (`KeyQ`, `Digit1`). The desktop hears the key from another frame too, and fires the shortcut while the widget is minimized (the frame stays alive). Holding the key does not repeat (`repeat` is ignored), and the same shortcut waits 450 ms after release. It stays quiet while a text field is focused. |
 | `VTT.hotkeys.onFire(fn)` | `fn(id)` when the desktop matches a shortcut. |
 | `VTT.hotkeys.suspend(on)` | Pauses firing while a new shortcut is being captured. Releases itself after 8 s. |
@@ -361,7 +363,7 @@ The GM has **My table | Player list** on the top bar. The list opens other playe
 
 **Cards** (`cards.html`): players see the thumbnail strip, the same as the GM. When the GM shows a new card, it comes to the front for the player with an animation, and the cards widget is focused (`VTT.focus()`), including when it was minimized.
 
-The **character sheet** has a light / dark switch (stored as `tone` on the widget, visible to the whole table). The L5R template does not use it. Where a weapon or armor list is closed (Shadowdark v2, Neuroshima armor), there is a way to type your own item. L5R is unchanged.
+The **character sheet** takes its colours from the table theme. After loading any template except L5R, the widget calls `VTT.injectVttStyles()`: fields, lists, buttons and dialogs share one look, an input always has a border, and the font is the table font. The L5R sheet (`l5r_5e.html`) does not get that call and stays as it was. Where a weapon or armor list is closed (Shadowdark v2, Neuroshima armor), there is a way to type your own item. The previous sheet files are in `tables/mode_2/archive/templates/`.
 
 In the table manager, on a widget-table card, **Widgets** opens the list of types (built-in and files from `files/widgets`). Unchecking hides that type from the menu and from the desktop. The data stays in `data/state.json`. The disabled list is `data/disabled-widgets.json` and survives a table update.
 
@@ -379,11 +381,13 @@ The name at login is required. It decides the profile `data/profiles/<pid>.json`
 
 ## Using an old template as a character sheet
 
-The sheet widget loads the HTML templates used by mode_1 (`data-field`, `data-roll`, `data-roll-label`, `data-roll-check`, `@field`, `+@a?@b`). Copies for testing are in `tables/mode_2/files/templates/`. As GM, add "Karta postaci" and pick a template from the dropdown. Field values live in the widget data under the field's name, so other widgets can read them (`@{karta-a.str}`). The names `template` and `fate` are reserved.
+The sheet widget loads the same HTML templates as mode_1 (`data-field`, `data-roll`, `data-roll-label`, `data-roll-check`, `@field`, `+@a?@b`). The mode_1 files are in `tables/mode_1/backend/assets/templates/`, and the desktop copy is in `tables/mode_2/files/templates/`. As GM, add "Karta postaci" and pick a template from the dropdown. Field values live in the widget data under the field's name, so other widgets can read them (`@{karta-a.str}`). The names `template` and `fate` are reserved.
 
 Template scripts are stripped by default. A template can explicitly enable them with `<meta name="vtt-template-scripts" content="enabled">`; the widget then runs local `<script>` blocks without `src` using the same API as mode_1: `vtt.root`, `vtt.fields`, `getField`, `setField`, `onFieldChange`, `onMount` and `onDestroy`. `setField` respects the widget lock/permissions. `<iframe>`, `<link>` and external scripts are still stripped, and template styles are kept. The `data-roll-check` attribute understands `lte` and `gte`.
 
 If the player does not yet have a field in the widget data, a non-empty `value` attribute (and `checked` on a checkbox) is stored the first time the template opens. A list option with `data-set` in the form `field=value|field2=value` writes those fields when the choice changes.
+
+The sheet widget calls `VTT.injectVttStyles()` after loading a template, except when the file path contains `l5r`. Template styles stay, and fields, buttons and lists still take the table border and font. The originals of the rebuilt sheets are in `tables/mode_2/archive/templates/`.
 
 ## Security rules
 

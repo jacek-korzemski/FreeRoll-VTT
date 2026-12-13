@@ -3,115 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <title>MÖRK DÖD</title>
-  <style>
-    .md {
-      background: #140806;
-      color: #f0d2c0;
-      padding: 8px;
-      font-family: Georgia, "Times New Roman", serif;
-    }
-    .md h1 {
-      font-family: Impact, "Arial Narrow", sans-serif;
-      letter-spacing: 0.14em;
-      text-align: center;
-      margin: 0;
-      font-size: 1.7rem;
-      color: #ff4d3a;
-    }
-    .md .tag {
-      text-align: center;
-      margin: 0 0 8px;
-      color: #c9a27a;
-      font-size: 0.78rem;
-      letter-spacing: 0.04em;
-    }
-    .md .tpl-table {
-      background: #1c0d0a;
-      border-color: #ff4d3a;
-      margin: 0 0 8px;
-      width: 100%;
-    }
-    .md .tpl-table td {
-      border: 1px solid #4a241c;
-      color: #f0d2c0;
-      vertical-align: middle;
-      padding: 4px 6px;
-    }
-    .md .section-header {
-      background: #6e1a12;
-      color: #ffb4a8;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      font-family: Impact, "Arial Narrow", sans-serif;
-    }
-    .md .section-header-sm {
-      background: #2a1410;
-      color: #ffb4a8;
-    }
-    .md input[type="text"],
-    .md textarea,
-    .md select {
-      color: #ffd0c4;
-      background: transparent;
-    }
-    .md input.box,
-    .md input.circle,
-    .md select {
-      background: #100604;
-      border-color: #ff4d3a;
-      color: #ffd0c4;
-    }
-    .md textarea { width: 100%; }
-    .md small, .md .hint { color: #c9a27a; }
-    .md .hint { font-size: 0.75rem; margin: 0 0 6px; }
-    .md .md-btn {
-      background: #ff4d3a;
-      color: #1a0a08;
-      border: none;
-      font-weight: 700;
-      padding: 4px 8px;
-      cursor: pointer;
-      font-family: Impact, "Arial Narrow", sans-serif;
-      letter-spacing: 0.04em;
-    }
-    .md .md-btn.ghost {
-      background: transparent;
-      color: #ffb4a8;
-      border: 1px solid #ff4d3a;
-    }
-    .md .md-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-    .md .md-controls label { font-size: 0.78rem; }
-    .md .md-catalog {
-      border: 1px solid #ff4d3a;
-      background: #100604;
-      padding: 6px;
-      margin: 0 0 8px;
-      max-height: 380px;
-      overflow: auto;
-    }
-    .md .md-catalog[hidden] { display: none; }
-    .md .md-cat-item {
-      display: flex;
-      gap: 8px;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 1px solid #4a241c;
-      padding: 5px 0;
-    }
-    .md .md-cat-item p { margin: 2px 0 0; color: #e6cbb8; font-size: 0.78rem; }
-    .md .md-search { min-width: 120px; flex: 1; }
-    .md .pips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .md .pip { white-space: nowrap; font-size: 0.78rem; }
-    .md .nowrap { white-space: nowrap; }
-    .md ul { margin: 4px 0 0; padding-left: 18px; }
-    .md li { margin: 0 0 3px; }
-  </style>
-</head>
+  <meta name="vtt-template-scripts" content="enabled">
+  </head>
 <body>
   <div class="md">
     <h1>MÖRK DÖD</h1>
@@ -125,7 +18,7 @@
       <tr><td class="section-header" colspan="2">New Hellshredder</td></tr>
       <tr>
         <td colspan="2">
-          <div class="md-controls">
+          <div class="vtt-row">
             <select data-field="class_pick" value="none">
               <option value="none">Classless</option>
               <option value="random">Random class (d6)</option>
@@ -137,9 +30,9 @@
               <option value="gore">Gore Grinder</option>
               <option value="sack">7:7 Abominable Sack of Shit</option>
             </select>
-            <button type="button" class="md-btn" data-action="generate">Generate</button>
-            <button type="button" class="md-btn ghost" data-action="level">Level up</button>
-            <button type="button" class="md-btn ghost" data-action="sack">Become the Sack</button>
+            <button type="button" class="vtt-btn" data-action="generate">Generate</button>
+            <button type="button" class="vtt-ghost" data-action="level">Level up</button>
+            <button type="button" class="vtt-ghost" data-action="sack">Become the Sack</button>
           </div>
           <small>Random is a d6 across the six classes. The Sack is what the first dead character becomes.</small>
         </td>
@@ -268,12 +161,12 @@
       <tr>
         <td colspan="2">
           <small>A pact lets you deal maximum damage, reroll any die, lower damage taken by d6, negate a crit or fumble, or lower one test's DR by 4. Each use is a d6 set aside for dawn. Pacts do not refill.</small>
-          <div class="md-controls">
-            <button type="button" class="md-btn" data-action="pact-max">Max damage</button>
-            <button type="button" class="md-btn ghost" data-action="pact-reroll">Reroll</button>
-            <button type="button" class="md-btn ghost" data-action="pact-lower">Lower damage</button>
-            <button type="button" class="md-btn ghost" data-action="pact-crit">Negate crit/fumble</button>
-            <button type="button" class="md-btn ghost" data-action="pact-dr">DR -4</button>
+          <div class="vtt-row">
+            <button type="button" class="vtt-btn" data-action="pact-max">Max damage</button>
+            <button type="button" class="vtt-ghost" data-action="pact-reroll">Reroll</button>
+            <button type="button" class="vtt-ghost" data-action="pact-lower">Lower damage</button>
+            <button type="button" class="vtt-ghost" data-action="pact-crit">Negate crit/fumble</button>
+            <button type="button" class="vtt-ghost" data-action="pact-dr">DR -4</button>
             <button type="button" data-roll="d6" data-roll-label="Pact lower damage" class="roll-btn">d6</button>
           </div>
         </td>
@@ -286,8 +179,8 @@
           <label><input data-field="brut_3" type="checkbox">3</label>
           <label><input data-field="brut_4" type="checkbox">4</label>
           <label><input data-field="brut_5" type="checkbox">5</label>
-          <button type="button" class="md-btn" data-action="brut-point">+ point</button>
-          <button type="button" class="md-btn ghost" data-action="brut-unleash">Unleash</button>
+          <button type="button" class="vtt-btn" data-action="brut-point">+ point</button>
+          <button type="button" class="vtt-ghost" data-action="brut-unleash">Unleash</button>
         </td>
         <td class="center">
           <button type="button" data-roll="" data-roll-for="brutality" data-roll-label="Brutality" class="roll-btn">2× die</button>
@@ -300,11 +193,11 @@
       <tr><td class="section-header">Oil</td></tr>
       <tr>
         <td>
-          <div class="md-controls">
+          <div class="vtt-row">
             <strong>Jugs</strong>
             <input data-field="oil_n" type="text" class="box xs" autocomplete="off">
-            <button type="button" class="md-btn" data-action="oil-round">Mark round</button>
-            <button type="button" class="md-btn ghost" data-action="oil-drink">Drink (Oil Addict)</button>
+            <button type="button" class="vtt-btn" data-action="oil-round">Mark round</button>
+            <button type="button" class="vtt-ghost" data-action="oil-drink">Drink (Oil Addict)</button>
           </div>
           <small>One jug is three rounds. Mark a box each combat round you run a motorized weapon. Three marks empty that jug. Out of oil, it still swings for d6. Reloading is one maneuver.</small>
           <div class="pips">
@@ -328,8 +221,8 @@
           Uses
           <input data-field="pow_cur" type="text" class="box xs" autocomplete="off"> /
           <input data-field="pow_max" type="text" class="box xs" autocomplete="off">
-          <button type="button" class="md-btn" data-action="power-spend">Spend</button>
-          <button type="button" class="md-btn ghost" data-action="dawn">Dawn</button>
+          <button type="button" class="vtt-btn" data-action="power-spend">Spend</button>
+          <button type="button" class="vtt-ghost" data-action="dawn">Dawn</button>
           <label><input data-field="dizzy" type="checkbox"> Dizzy</label>
         </td>
         <td class="center nowrap">
@@ -366,10 +259,10 @@
       </tr>
       <tr>
         <td colspan="2">
-          <div class="md-controls">
-            <button type="button" class="md-btn ghost" data-action="wake">Wake the dead</button>
-            <button type="button" class="md-btn ghost" data-action="surgery">Surgery</button>
-            <button type="button" class="md-btn ghost" data-action="devour">Devour corpse</button>
+          <div class="vtt-row">
+            <button type="button" class="vtt-ghost" data-action="wake">Wake the dead</button>
+            <button type="button" class="vtt-ghost" data-action="surgery">Surgery</button>
+            <button type="button" class="vtt-ghost" data-action="devour">Devour corpse</button>
             <span>Corpses <input data-field="corpse_n" type="text" class="box xs" autocomplete="off"></span>
             <label><input data-field="cadaver_used" type="checkbox"> Cadaver used</label>
             <label><input data-field="oil_addict_used" type="checkbox"> Oil drunk</label>
@@ -424,23 +317,23 @@
       <tr><td class="section-header" colspan="3">Pack</td></tr>
       <tr>
         <td colspan="3">
-          <button type="button" class="md-btn" data-action="catalog">Catalog</button>
+          <button type="button" class="vtt-btn" data-action="catalog">Catalog</button>
           <small>Add puts a weapon in an empty hand, armor on the body, a spell in a spell slot, a power in a power slot, and oil on the jug track.</small>
         </td>
       </tr>
     </table>
 
-    <div class="md-catalog" hidden>
-      <div class="md-controls">
-        <input data-filter type="text" class="box md-search" placeholder="Search" autocomplete="off">
-        <button type="button" class="md-btn ghost" data-cat-tab="all">All</button>
-        <button type="button" class="md-btn ghost" data-cat-tab="weapon">Weapons</button>
-        <button type="button" class="md-btn ghost" data-cat-tab="armor">Armor</button>
-        <button type="button" class="md-btn ghost" data-cat-tab="gear">Gear</button>
-        <button type="button" class="md-btn ghost" data-cat-tab="spell">Spells</button>
-        <button type="button" class="md-btn ghost" data-cat-tab="power">Powers</button>
-        <button type="button" class="md-btn ghost" data-cat-tab="class">Classes</button>
-        <button type="button" class="md-btn" data-action="catalog">Close</button>
+    <div class="vtt-panel" hidden>
+      <div class="vtt-row">
+        <input data-filter type="text" class="vtt-search" placeholder="Search" autocomplete="off">
+        <button type="button" class="vtt-ghost" data-cat-tab="all">All</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="weapon">Weapons</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="armor">Armor</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="gear">Gear</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="spell">Spells</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="power">Powers</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="class">Classes</button>
+        <button type="button" class="vtt-btn" data-action="catalog">Close</button>
       </div>
       <div data-catalog-list></div>
     </div>
@@ -508,7 +401,7 @@
       <tr>
         <td>
           <strong>Repulsive peculiarity</strong>
-          <button type="button" class="md-btn ghost" data-action="quirk">Roll d12</button>
+          <button type="button" class="vtt-ghost" data-action="quirk">Roll d12</button>
           <br><textarea data-field="peculiarity" class="plain wide" rows="3"></textarea>
         </td>
       </tr>
@@ -531,18 +424,18 @@
             <li>Optional focus rage: spend the attack. Next attack deals double the rolled damage at -2 DR, and a hit fills one Brutality bar. A hit while you focus breaks it.</li>
             <li>Dawn of Demise: roll one d6 for every pact used that day. Any double opens a Rift. Three 6s is the Final Rift. Powers replenish. Pacts do not.</li>
           </ul>
-          <div class="md-controls">
-            <button type="button" class="md-btn ghost" data-action="heal-breath">Breath</button>
-            <button type="button" class="md-btn ghost" data-action="heal-sleep">Sleep</button>
-            <button type="button" class="md-btn ghost" data-action="infect-day">Infection day</button>
-            <button type="button" class="md-btn" data-action="broken">Broken</button>
+          <div class="vtt-row">
+            <button type="button" class="vtt-ghost" data-action="heal-breath">Breath</button>
+            <button type="button" class="vtt-ghost" data-action="heal-sleep">Sleep</button>
+            <button type="button" class="vtt-ghost" data-action="infect-day">Infection day</button>
+            <button type="button" class="vtt-btn" data-action="broken">Broken</button>
             <label><input data-field="infected" type="checkbox"> Infected</label>
           </div>
         </td>
       </tr>
       <tr>
         <td>
-          <div class="md-controls">
+          <div class="vtt-row">
             <button type="button" data-roll="d6" data-roll-label="Initiative" class="roll-btn">Initiative d6</button>
             <button type="button" data-roll="d6+@agi" data-roll-label="Individual initiative" class="roll-btn">d6+Agility</button>
             <button type="button" data-roll="2d6" data-roll-label="Morale" class="roll-btn">Morale 2d6</button>
@@ -1563,7 +1456,7 @@
       list.textContent = "";
       CATALOG.forEach(function (item) {
         var row = doc().createElement("div");
-        row.className = "md-cat-item";
+        row.className = "vtt-pick";
         row.setAttribute("data-cat", item.cat);
         var info = doc().createElement("div");
         var title = doc().createElement("strong");
@@ -1580,7 +1473,7 @@
         info.appendChild(p);
         var btn = doc().createElement("button");
         btn.type = "button";
-        btn.className = "md-btn";
+        btn.className = "vtt-btn";
         btn.textContent = "Add";
         btn.setAttribute("data-add", item._id);
         row.appendChild(info);
@@ -1591,14 +1484,14 @@
     function applyFilter() {
       var input = vtt.root.querySelector("[data-filter]");
       var q = input ? String(input.value || "").toLowerCase() : "";
-      vtt.root.querySelectorAll(".md-cat-item").forEach(function (row) {
+      vtt.root.querySelectorAll(".vtt-pick").forEach(function (row) {
         var okCat = currentCat === "all" || row.getAttribute("data-cat") === currentCat;
         var okQ = !q || String(row.textContent || "").toLowerCase().indexOf(q) !== -1;
         row.style.display = okCat && okQ ? "" : "none";
       });
     }
     function toggleCatalog() {
-      var el = vtt.root.querySelector(".md-catalog");
+      var el = vtt.root.querySelector(".vtt-panel");
       if (!el) return;
       el.hidden = !el.hidden;
     }
@@ -1654,7 +1547,7 @@
       vtt.root.querySelectorAll("[data-action]").forEach(function (el) {
         el.addEventListener("click", onAction);
       });
-      var cat = vtt.root.querySelector(".md-catalog");
+      var cat = vtt.root.querySelector(".vtt-panel");
       if (cat) cat.addEventListener("click", onAdd);
       var filter = vtt.root.querySelector("[data-filter]");
       if (filter) filter.addEventListener("input", applyFilter);

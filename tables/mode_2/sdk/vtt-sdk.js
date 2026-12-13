@@ -4,6 +4,9 @@
  * Host wstrzykuje ten plik do kazdego widgetu jako pierwszy <script>. Widget dziala w
  * <iframe sandbox="allow-scripts"> i rozmawia z hostem wylacznie przez postMessage.
  * Dokumentacja: docs/mode_2-widgets-pl.md / docs/mode_2-widgets-en.md
+ *
+ * VTT.injectVttStyles() wstawia zestaw styli karty (pola, przyciski, listy, okna)
+ * z tokenow motywu ramki. VTT.clearVttStyles() go zdejmuje. Karta L5R tego nie uzywa.
  */
 (function () {
   'use strict';
@@ -386,6 +389,119 @@
     }
   };
 
+  // Zestaw karty postaci. Tokeny (--bg, --accent, ...) ustawia ramka z motywu stolu.
+  // Klasa .vtt-sheet jest na pojemniku karty. L5R jej nie dostaje.
+  var VTT_UI_CSS = [
+    '.vtt-sheet{color:var(--text);font:inherit;line-height:1.4}',
+    '.vtt-sheet,.vtt-sheet *{font-family:inherit!important}',
+    '.vtt-sheet h1{margin:0 0 8px;font-size:1.35rem;font-weight:700;letter-spacing:.04em;text-align:center}',
+    '.vtt-sheet h2,.vtt-sheet h3{margin:0;font-size:.82rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}',
+    '.vtt-sheet small,.vtt-sheet .hint,.vtt-sheet .tag,.vtt-sheet .vtt-hint{color:var(--dim);font-size:12px;font-weight:400;letter-spacing:0;text-transform:none}',
+    '.vtt-sheet .tag{display:block;text-align:center;margin:0 0 8px}',
+    '.vtt-sheet .vtt-warn{color:var(--danger);font-weight:700}',
+    '.vtt-sheet .vtt-warnbox{background:rgba(var(--danger-rgb),.16);border:1px solid rgba(var(--danger-rgb),.65);border-radius:8px;padding:8px 10px;margin:8px 0}',
+    '.vtt-sheet .vtt-section{border:1px solid rgba(var(--border-strong-rgb),.4);border-radius:8px;margin:10px 0;background:rgba(var(--panel-rgb),.4);overflow:hidden}',
+    '.vtt-sheet .vtt-section>h2{margin:0;padding:8px 12px;background:rgba(var(--accent-rgb),.22);border-bottom:1px solid rgba(var(--border-strong-rgb),.35)}',
+    '.vtt-sheet .vtt-body{padding:10px 12px}',
+    '.vtt-sheet .vtt-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin:0 0 8px}',
+    '.vtt-sheet .vtt-bar h1{margin:0;text-align:left}',
+    '.vtt-sheet .vtt-row,.vtt-sheet .vtt-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
+    '.vtt-sheet .vtt-bar .vtt-actions,.vtt-sheet .vtt-modal .vtt-actions{justify-content:flex-end}',
+    '.vtt-sheet .vtt-inline{display:flex;align-items:center;gap:6px;margin:0;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}',
+    '.vtt-sheet .vtt-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px 10px}',
+    '.vtt-sheet .c2{grid-column:span 2}.vtt-sheet .c3{grid-column:span 3}.vtt-sheet .c4{grid-column:span 4}',
+    '.vtt-sheet .c5{grid-column:span 5}.vtt-sheet .c6{grid-column:span 6}.vtt-sheet .c8{grid-column:span 8}.vtt-sheet .c12{grid-column:span 12}',
+    '.vtt-sheet .vtt-grid>div>label,.vtt-sheet .vtt-stat>label,.vtt-sheet .vtt-vital>label,.vtt-sheet .vtt-form label{display:block;font-size:12px;font-weight:700;color:var(--dim);margin:0 0 3px;line-height:1.25;text-transform:none;letter-spacing:0}',
+    '.vtt-sheet .vtt-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}',
+    '.vtt-sheet .vtt-vitals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}',
+    '.vtt-sheet .vtt-stat,.vtt-sheet .vtt-vital,.vtt-sheet .vtt-die{border:1px solid rgba(var(--border-strong-rgb),.45);border-radius:8px;padding:8px 6px;background:rgba(var(--panel-rgb),.45)}',
+    '.vtt-sheet .vtt-stat,.vtt-sheet .vtt-die{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center}',
+    '.vtt-sheet .vtt-vital{display:flex;flex-direction:column;align-items:stretch;gap:5px}',
+    '.vtt-sheet .vtt-die{cursor:grab;user-select:none}',
+    '.vtt-sheet .vtt-die.pick{outline:2px solid var(--accent)}',
+    '.vtt-sheet .vtt-die b{display:block;font-size:22px;line-height:1.1}',
+    '.vtt-sheet .vtt-stat .score{width:84px;max-width:84px;font-size:22px;font-weight:700;text-align:center}',
+    '.vtt-sheet .vtt-stat .mod{width:84px;max-width:84px;text-align:center;font-weight:700}',
+    '.vtt-sheet .vtt-stat button{width:100%}',
+    '.vtt-sheet input:not([type=checkbox]):not([type=radio]):not([type=hidden]),.vtt-sheet select,.vtt-sheet textarea{font:inherit;color:var(--text);background-color:rgba(var(--bg-deep-rgb),.72);border:1px solid rgba(var(--border-strong-rgb),.7)!important;border-radius:7px;padding:5px 8px;min-width:0;max-width:100%;min-height:32px}',
+    '.vtt-sheet textarea{width:100%;resize:vertical;line-height:1.35}',
+    '.vtt-sheet select{width:100%;appearance:none;padding-right:22px;background-image:linear-gradient(45deg,transparent 50%,var(--text) 50%),linear-gradient(135deg,var(--text) 50%,transparent 50%);background-position:calc(100% - 14px) 55%,calc(100% - 9px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}',
+    '.vtt-sheet input.wide,.vtt-sheet textarea.wide,.vtt-sheet .vtt-grid input:not(.xs):not(.sm):not(.md):not(.score):not(.circle):not([type=checkbox]):not([type=radio]):not([type=hidden]),.vtt-sheet .vtt-grid select,.vtt-sheet .vtt-grid textarea,.vtt-sheet .vtt-form input:not([type=checkbox]):not([type=radio]),.vtt-sheet .vtt-form select,.vtt-sheet td input:not(.xs):not(.sm):not(.md):not(.score):not(.circle):not([type=checkbox]):not([type=radio]):not([type=hidden]),.vtt-sheet td select,.vtt-sheet td textarea{width:100%}',
+    '.vtt-sheet .vtt-inline select,.vtt-sheet .vtt-row select,.vtt-sheet .vtt-actions select{width:auto;min-width:4.5rem}',
+    '.vtt-sheet input.xs{width:4.6rem;text-align:center}',
+    '.vtt-sheet input.sm{width:7rem}',
+    '.vtt-sheet input.md{width:10rem}',
+    '.vtt-sheet input.circle,.vtt-sheet input.score{width:52px;height:52px;max-width:52px;min-height:52px;border-radius:50%!important;text-align:center;padding:0!important;font-weight:700}',
+    '.vtt-sheet input.box{text-align:center}',
+    '.vtt-sheet input.calc,.vtt-sheet textarea.calc,.vtt-sheet .ns-calc,.vtt-sheet input[readonly],.vtt-sheet textarea[readonly]{background-color:rgba(var(--accent-rgb),.14);font-weight:700}',
+    '.vtt-sheet input[type=checkbox],.vtt-sheet input[type=radio]{width:auto;max-width:none;min-height:0;height:auto;padding:0;border:0!important;border-radius:4px;background:transparent;accent-color:var(--accent)}',
+    '.vtt-sheet input:focus,.vtt-sheet select:focus,.vtt-sheet textarea:focus{outline:none;border-color:rgba(var(--accent-rgb),.75)!important;box-shadow:0 0 0 2px rgba(var(--accent-rgb),.16)}',
+    '.vtt-sheet button{font:inherit;cursor:pointer;color:var(--text);background:linear-gradient(180deg,rgba(var(--panel2-rgb),.9) 0%,rgba(var(--panel-rgb),.96) 100%);border:1px solid rgba(var(--text-strong-rgb),.16);border-radius:7px;padding:5px 10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}',
+    '.vtt-sheet button:hover:not(:disabled){border-color:rgba(var(--accent-rgb),.65)}',
+    '.vtt-sheet button.vtt-ghost,.vtt-sheet button.ghost{background:transparent;box-shadow:none}',
+    '.vtt-sheet button.vtt-danger,.vtt-sheet button.danger{background:rgba(var(--danger-rgb),.22);border-color:rgba(var(--danger-rgb),.7)}',
+    '.vtt-sheet button.vtt-on,.vtt-sheet button.on,.vtt-sheet .vtt-step.on,.vtt-sheet button.is-rec{background:var(--accent);color:var(--accent-text);border-color:var(--accent);font-weight:700}',
+    '.vtt-sheet button.is-bad{opacity:.45;text-decoration:line-through}',
+    '.vtt-sheet button.vtt-icon{width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;line-height:1}',
+    '.vtt-sheet .vtt-check{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:13px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0}',
+    '.vtt-sheet .vtt-check input{width:auto!important;min-height:0}',
+    '.vtt-sheet .inline{display:flex;align-items:center;gap:6px}',
+    '.vtt-sheet .inline>*{flex:1;min-width:0}',
+    '.vtt-sheet .nowrap{white-space:nowrap}',
+    '.vtt-sheet .center{text-align:center}',
+    '.vtt-sheet .vtt-line{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid rgba(var(--border-strong-rgb),.22)}',
+    '.vtt-sheet table{width:100%;border-collapse:collapse;margin:0 0 8px}',
+    '.vtt-sheet th,.vtt-sheet td{border:1px solid rgba(var(--border-strong-rgb),.35);padding:5px 6px;vertical-align:middle}',
+    '.vtt-sheet th{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-align:left;background:rgba(var(--accent-rgb),.22)}',
+    '.vtt-sheet .vtt-scroll{max-height:280px;overflow:auto;margin-top:8px}',
+    '.vtt-sheet .vtt-scroll th{position:sticky;top:0}',
+    '.vtt-sheet .vtt-panel{border:1px solid rgba(var(--border-strong-rgb),.45);border-radius:8px;padding:8px;margin:0 0 8px;max-height:380px;overflow:auto;background:rgba(var(--bg-deep-rgb),.35)}',
+    '.vtt-sheet .vtt-panel[hidden],.vtt-sheet .vtt-modal-backdrop[hidden]{display:none!important}',
+    '.vtt-sheet .vtt-pick{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;width:100%;text-align:left;border:0;border-bottom:1px solid rgba(var(--border-strong-rgb),.3);border-radius:0;background:transparent;box-shadow:none;padding:8px 6px}',
+    '.vtt-sheet .vtt-pick.on{background:rgba(var(--accent-rgb),.16)}',
+    '.vtt-sheet .vtt-pick.limited{color:var(--danger)}',
+    '.vtt-sheet .vtt-pick p{margin:2px 0 0;color:var(--dim);font-size:12px}',
+    '.vtt-sheet .vtt-search{flex:1;min-width:140px;width:auto}',
+    '.vtt-sheet .vtt-split{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:10px;min-height:0}',
+    '.vtt-sheet .vtt-shop{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(220px,.8fr);gap:10px}',
+    '.vtt-sheet .vtt-form{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}',
+    '.vtt-sheet .vtt-form .wide{grid-column:1 / -1}',
+    '.vtt-sheet .vtt-rowline{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 4px;border-bottom:1px solid rgba(var(--border-strong-rgb),.3)}',
+    '.vtt-sheet .vtt-steps{display:flex;flex-wrap:wrap;gap:6px}',
+    '.vtt-sheet .vtt-step,.vtt-sheet button.vtt-toggle{border:1px solid rgba(var(--border-strong-rgb),.55);background:transparent;color:var(--text);border-radius:99px;padding:4px 10px;font-size:12px;font-weight:700;box-shadow:none}',
+    '.vtt-sheet .vtt-pills{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}',
+    '.vtt-sheet .vtt-pill{border:1px solid rgba(var(--border-strong-rgb),.45);border-radius:99px;padding:2px 8px;font-size:12px;font-weight:700}',
+    '.vtt-sheet .vtt-empty{padding:14px;color:var(--dim)}',
+    '.vtt-sheet .vtt-modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:30;padding:16px}',
+    '.vtt-sheet .vtt-modal{width:min(480px,100%);max-height:min(90vh,880px);overflow:auto;background:rgba(var(--panel-rgb),.98);color:var(--text);border:1px solid rgba(var(--accent-rgb),.45);border-radius:10px;box-shadow:0 16px 40px rgba(0,0,0,.45)}',
+    '.vtt-sheet .vtt-modal.vtt-wide{width:min(980px,100%);display:flex;flex-direction:column}',
+    '.vtt-sheet .vtt-modal>h2{padding:10px 12px;border-bottom:1px solid rgba(var(--border-strong-rgb),.35)}',
+    '.vtt-sheet .vtt-modal.vtt-wide .vtt-body{display:flex;flex-direction:column;gap:10px;min-height:0;overflow:hidden}',
+    '.vtt-sheet [data-wiz-body]{overflow:auto;max-height:min(56vh,520px)}',
+    '.vtt-sheet [popover]{border:1px solid rgba(var(--accent-rgb),.5);background:rgba(var(--panel-rgb),.98);color:var(--text);border-radius:12px;padding:14px 16px;width:min(640px,calc(100vw - 28px));max-height:min(78vh,720px);overflow:auto}',
+    '.vtt-sheet [popover]::backdrop{background:rgba(0,0,0,.62)}',
+    '@media (max-width:900px){.vtt-sheet .c2,.vtt-sheet .c3,.vtt-sheet .c4,.vtt-sheet .c5{grid-column:span 6}.vtt-sheet .c6,.vtt-sheet .c8{grid-column:span 12}.vtt-sheet .vtt-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.vtt-sheet .vtt-vitals{grid-template-columns:repeat(2,minmax(0,1fr))}}',
+    '@media (max-width:800px){.vtt-sheet .vtt-form,.vtt-sheet .vtt-shop{grid-template-columns:1fr}}',
+    '@media (max-width:700px){.vtt-sheet .vtt-split{grid-template-columns:minmax(0,1fr)}.vtt-sheet .vtt-panel{max-height:240px}}',
+    '@media (max-width:560px){.vtt-sheet .c2,.vtt-sheet .c3,.vtt-sheet .c4,.vtt-sheet .c5,.vtt-sheet .c6{grid-column:span 12}.vtt-sheet .vtt-vitals,.vtt-sheet .vtt-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.vtt-sheet .vtt-bar{align-items:flex-start;flex-direction:column}}'
+  ].join('\n');
+
+  function injectVttStyles() {
+    var el = document.getElementById('vtt-ui-styles');
+    if (!el) {
+      el = document.createElement('style');
+      el.id = 'vtt-ui-styles';
+      (document.head || document.documentElement).appendChild(el);
+    }
+    el.textContent = VTT_UI_CSS;
+    return el;
+  }
+
+  function clearVttStyles() {
+    var el = document.getElementById('vtt-ui-styles');
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
+
   var VTT = {
     version: 1,
     me: cfg.me,
@@ -465,6 +581,13 @@
     emit: function (topic, payload, opts) { post({ t: 'emit', topic: topic, data: payload, to: opts && opts.to }); },
     /** Podnosi ten widget na wierzch. Jeśli był zminimalizowany, wraca na pulpit. */
     focus: function () { post({ t: 'focus' }); },
+    /**
+     * Wstawia zestaw styli karty (pola z ramką, przyciski, listy, okna) z tokenów motywu.
+     * Idempotentne. Karta L5R tego nie woła.
+     */
+    injectVttStyles: injectVttStyles,
+    /** Zdejmuje zestaw z injectVttStyles(). */
+    clearVttStyles: clearVttStyles,
     /**
      * Skróty tego widgetu na tym komputerze. Host łapie klawisz także, gdy fokus jest
      * w innej ramce albo ten widget jest zminimalizowany. Nie odpala się w polu tekstowym.

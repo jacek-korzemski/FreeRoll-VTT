@@ -13,8 +13,63 @@
 
 import { executeDiceRoll, getEffectiveRollExpression, readRollCheckTarget } from './diceRollUtils'
 import { ENABLE_L5R } from '../../config'
+import { SHEET_UI_CSS } from './sheetUiCss'
 
 const INJECTED_ATTR = 'data-vtt-injected'
+const SHEET_STYLE_ID = 'vtt-ui-styles'
+
+// Te same nazwy zmiennych co w ramce mode_2, z tokenow motywu mode_1 (--color-*).
+const SHEET_TOKEN_BRIDGE = `
+.note-template-renderer.vtt-sheet {
+  --bg: var(--color-bg);
+  --panel: var(--color-panel);
+  --panel2: var(--color-panel-elevated);
+  --text: var(--color-text);
+  --dim: var(--color-text-dim);
+  --accent: var(--color-accent);
+  --accent-text: var(--color-text-strong);
+  --border: var(--color-border-strong);
+  --danger: var(--color-danger);
+  --ok: var(--color-success-strong);
+  --bg-deep: var(--color-bg-deep);
+  --bg-deeper: var(--color-bg-deeper);
+  --panel-alt: var(--color-panel-alt);
+  --panel-input: var(--color-panel-input);
+  --accent-hover: var(--color-accent-hover);
+  --bg-rgb: var(--color-bg-rgb);
+  --bg-deep-rgb: var(--color-bg-deep-rgb);
+  --panel-rgb: var(--color-panel-rgb);
+  --panel-alt-rgb: var(--color-panel-alt-rgb);
+  --panel2-rgb: var(--color-panel-elevated-rgb);
+  --panel-input-rgb: var(--color-panel-input-rgb);
+  --border-rgb: var(--color-border-rgb);
+  --border-strong-rgb: var(--color-border-strong-rgb);
+  --accent-rgb: var(--color-accent-rgb);
+  --accent-hover-rgb: var(--color-accent-hover-rgb);
+  --text-rgb: var(--color-text-rgb);
+  --text-strong-rgb: var(--color-text-strong-rgb);
+  --ok-rgb: var(--color-success-strong-rgb);
+  --danger-rgb: var(--color-danger-rgb);
+  --scrollbar-rgb: var(--color-scrollbar-rgb);
+}
+`
+
+function sheetLooksLikeL5r(html) {
+  return /l5r-sheet|data-l5r-roll/i.test(html || '')
+}
+
+function ensureSheetStyles() {
+  if (typeof document === 'undefined') return
+  let el = document.getElementById(SHEET_STYLE_ID)
+  if (!el) {
+    el = document.createElement('style')
+    el.id = SHEET_STYLE_ID
+    document.head.appendChild(el)
+  }
+  // Wyższa szczegółowość niż .note-template-renderer input / .roll-btn w App.css.
+  const scoped = SHEET_UI_CSS.split('.vtt-sheet').join('.note-template-renderer.vtt-sheet')
+  el.textContent = SHEET_TOKEN_BRIDGE + scoped
+}
 
 /**
  * Resolve an L5R roll button into { ring, skill, label }.
@@ -388,8 +443,11 @@ export function mountTemplate({
   }
 
   const { body, styles, scripts } = parseTemplateAssets(html)
+  const useSheetStyles = !sheetLooksLikeL5r(html)
 
   container.setAttribute('data-vtt-scope', scopeId)
+  container.classList.toggle('vtt-sheet', useSheetStyles)
+  if (useSheetStyles) ensureSheetStyles()
   container.innerHTML = body
 
   const cleanups = []
@@ -592,6 +650,7 @@ export function mountTemplate({
     destroyListeners.length = 0
     if (container.getAttribute('data-vtt-scope') === scopeId) {
       container.removeAttribute('data-vtt-scope')
+      container.classList.remove('vtt-sheet')
     }
   }
 

@@ -3,116 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <title>Mörk Borg</title>
-  <style>
-    .mb {
-      background: #12110c;
-      color: #f3e27a;
-      padding: 8px;
-      font-family: Georgia, "Times New Roman", serif;
-    }
-    .mb h1 {
-      font-family: Impact, "Arial Narrow", sans-serif;
-      letter-spacing: 0.16em;
-      text-align: center;
-      margin: 0;
-      font-size: 1.7rem;
-      color: #f6e35b;
-    }
-    .mb .tag {
-      text-align: center;
-      margin: 0 0 8px;
-      color: #e24b32;
-      font-size: 0.78rem;
-      letter-spacing: 0.06em;
-    }
-    .mb .tpl-table {
-      background: #1a1812;
-      border-color: #f6e35b;
-      margin: 0 0 8px;
-      width: 100%;
-    }
-    .mb .tpl-table td {
-      border: 1px solid #3d3624;
-      color: #f3e27a;
-      vertical-align: middle;
-      padding: 4px 6px;
-    }
-    .mb .section-header {
-      background: #9d2b1f;
-      color: #f6e35b;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      font-family: Impact, "Arial Narrow", sans-serif;
-    }
-    .mb .section-header-sm {
-      background: #2a2418;
-      color: #f6e35b;
-    }
-    .mb input[type="text"],
-    .mb textarea,
-    .mb select {
-      color: #f6e35b;
-      background: transparent;
-    }
-    .mb input.box,
-    .mb input.circle,
-    .mb select {
-      background: #0e0d0a;
-      border-color: #f6e35b;
-      color: #f6e35b;
-    }
-    .mb input.plain,
-    .mb textarea.plain {
-      border-bottom-color: rgba(246, 227, 91, 0.35);
-    }
-    .mb textarea { width: 100%; }
-    .mb small { color: #cbbd86; }
-    .mb .mb-btn {
-      background: #f6e35b;
-      color: #1a1208;
-      border: none;
-      font-weight: 700;
-      padding: 4px 8px;
-      cursor: pointer;
-      font-family: Impact, "Arial Narrow", sans-serif;
-      letter-spacing: 0.05em;
-    }
-    .mb .mb-btn.ghost {
-      background: transparent;
-      color: #f6e35b;
-      border: 1px solid #f6e35b;
-    }
-    .mb .mb-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-    }
-    .mb .mb-controls label { font-size: 0.78rem; margin-right: 4px; }
-    .mb .mb-catalog {
-      border: 1px solid #f6e35b;
-      background: #0e0d0a;
-      padding: 6px;
-      margin: 0 0 8px;
-      max-height: 380px;
-      overflow: auto;
-    }
-    .mb .mb-catalog[hidden] { display: none; }
-    .mb .mb-cat-item {
-      display: flex;
-      gap: 8px;
-      justify-content: space-between;
-      align-items: flex-start;
-      border-bottom: 1px solid #3d3624;
-      padding: 5px 0;
-    }
-    .mb .mb-cat-item p { margin: 2px 0 0; color: #e6d7a1; font-size: 0.78rem; }
-    .mb .mb-search { min-width: 140px; flex: 1; }
-    .mb .warn { color: #ff6b4a; font-weight: 700; }
-    .mb .nowrap { white-space: nowrap; }
-    .mb .hint { font-size: 0.75rem; color: #cbbd86; margin: 0 0 6px; }
-  </style>
-</head>
+  <meta name="vtt-template-scripts" content="enabled">
+  </head>
 <body>
   <div class="mb">
     <h1>MÖRK BORG</h1>
@@ -128,7 +20,7 @@
       <tr><td class="section-header" colspan="2">Nowa postać</td></tr>
       <tr>
         <td colspan="2">
-          <div class="mb-controls">
+          <div class="vtt-row">
             <select data-field="class_pick" value="none">
               <option value="none">Bez klasy</option>
               <option value="random">Losowa klasa (d6)</option>
@@ -139,8 +31,8 @@
               <option value="priest">Heretical Priest</option>
               <option value="herb">Occult Herbmaster</option>
             </select>
-            <button type="button" class="mb-btn" data-action="generate">Nowa postać</button>
-            <button type="button" class="mb-btn ghost" data-action="session">Po sesji</button>
+            <button type="button" class="vtt-btn" data-action="generate">Nowa postać</button>
+            <button type="button" class="vtt-ghost" data-action="session">Po sesji</button>
           </div>
         </td>
       </tr>
@@ -229,8 +121,8 @@
           Użycia
           <input data-field="pow_cur" type="text" class="box xs" autocomplete="off"> /
           <input data-field="pow_max" type="text" class="box xs" autocomplete="off">
-          <button type="button" class="mb-btn" data-action="power-roll">Limit dnia</button>
-          <button type="button" class="mb-btn ghost" data-action="power-spend">Zużyj</button>
+          <button type="button" class="vtt-btn" data-action="power-roll">Limit dnia</button>
+          <button type="button" class="vtt-ghost" data-action="power-spend">Zużyj</button>
         </td>
         <td class="center nowrap">
           <button type="button" data-roll="d2" data-roll-label="Porażka mocy" class="roll-btn" title="Obrażenia za porażkę mocy">d2</button>
@@ -283,7 +175,7 @@
       <tr><td class="section-header" colspan="3">Plecak</td></tr>
       <tr>
         <td colspan="3">
-          <button type="button" class="mb-btn" data-action="catalog">🎒 Katalog</button>
+          <button type="button" class="vtt-btn" data-action="catalog">🎒 Katalog</button>
           <small>Dodaj wkłada broń w wolny slot, pancerz na siebie, resztę do plecaka — z kością gotową do rzutu.</small>
           <br>Udźwig <span data-carry>0 / 8</span>
           <small>Siła+8. Powyżej: DR Siły i Zwinności +2. Ponad dwa razy tyle: nie uniesiesz.</small>
@@ -291,17 +183,17 @@
       </tr>
     </table>
 
-    <div class="mb-catalog" hidden>
-      <div class="mb-controls">
-        <input data-filter type="text" class="box mb-search" placeholder="Szukaj" autocomplete="off">
-        <button type="button" class="mb-btn ghost" data-cat-tab="all">Wszystko</button>
-        <button type="button" class="mb-btn ghost" data-cat-tab="weapon">Broń</button>
-        <button type="button" class="mb-btn ghost" data-cat-tab="armor">Pancerz</button>
-        <button type="button" class="mb-btn ghost" data-cat-tab="gear">Ekwipunek</button>
-        <button type="button" class="mb-btn ghost" data-cat-tab="scroll">Zwoje</button>
-        <button type="button" class="mb-btn ghost" data-cat-tab="decoction">Dekokty</button>
-        <button type="button" class="mb-btn ghost" data-cat-tab="class">Klasy</button>
-        <button type="button" class="mb-btn" data-action="catalog">Zamknij</button>
+    <div class="vtt-panel" hidden>
+      <div class="vtt-row">
+        <input data-filter type="text" class="vtt-search" placeholder="Szukaj" autocomplete="off">
+        <button type="button" class="vtt-ghost" data-cat-tab="all">Wszystko</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="weapon">Broń</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="armor">Pancerz</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="gear">Ekwipunek</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="scroll">Zwoje</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="decoction">Dekokty</button>
+        <button type="button" class="vtt-ghost" data-cat-tab="class">Klasy</button>
+        <button type="button" class="vtt-btn" data-action="catalog">Zamknij</button>
       </div>
       <div data-catalog-list></div>
     </div>
@@ -390,8 +282,8 @@
       <tr>
         <td>
           <small>Omen: maksymalne obrażenia, przerzut (twój albo cudzy), −d6 otrzymanych obrażeń, zbicie krytyka lub fumble, DR testu −4. Po wyczerpaniu i 6 godzinach snu rzucasz kość omenów klasy.</small><br>
-          <button type="button" class="mb-btn" data-action="omen-spend">Wydaj omen</button>
-          <button type="button" class="mb-btn ghost" data-action="omen-rest">Sen 6h</button>
+          <button type="button" class="vtt-btn" data-action="omen-spend">Wydaj omen</button>
+          <button type="button" class="vtt-ghost" data-action="omen-rest">Sen 6h</button>
           <button type="button" data-roll="d6" data-roll-label="Omen −obrażenia" class="roll-btn">−d6</button>
         </td>
       </tr>
@@ -399,16 +291,16 @@
         <td>
           <label><input data-field="infected" type="checkbox"> Infekcja (brak leczenia, −d6 PW dziennie)</label>
           <label><input data-field="starving" type="checkbox"> Głód (brak leczenia; po dwóch dniach −d4 PW dziennie)</label><br>
-          <button type="button" class="mb-btn" data-action="heal-breath">Oddech d4</button>
-          <button type="button" class="mb-btn" data-action="heal-sleep">Sen d6</button>
-          <button type="button" class="mb-btn ghost" data-action="infect-day">Dzień infekcji</button>
-          <button type="button" class="mb-btn ghost" data-action="starve-day">Dzień głodu</button>
+          <button type="button" class="vtt-btn" data-action="heal-breath">Oddech d4</button>
+          <button type="button" class="vtt-btn" data-action="heal-sleep">Sen d6</button>
+          <button type="button" class="vtt-ghost" data-action="infect-day">Dzień infekcji</button>
+          <button type="button" class="vtt-ghost" data-action="starve-day">Dzień głodu</button>
         </td>
       </tr>
       <tr>
         <td>
           <small>0 PW — Broken (d4): 1 nieprzytomność, 2 kończyna albo oko, 3 krwotok, 4 śmierć. Ujemne PW: martwy.</small><br>
-          <button type="button" class="mb-btn" data-action="broken">Rzuć Broken</button>
+          <button type="button" class="vtt-btn" data-action="broken">Rzuć Broken</button>
         </td>
       </tr>
       <tr>
@@ -1021,7 +913,7 @@
       var msg = n + " / " + cap;
       if (n > hard) msg += " — za dużo, nie uniesiesz";
       else if (n > cap) msg += " — przeciążenie, DR Siły i Zwinności +2";
-      el.className = n > cap ? "warn" : "";
+      el.className = n > cap ? "vtt-warn" : "";
       el.textContent = msg;
     }
     function combatDr(classId, tier) {
@@ -1451,7 +1343,7 @@
       list.textContent = "";
       CATALOG.forEach(function (item) {
         var row = doc().createElement("div");
-        row.className = "mb-cat-item";
+        row.className = "vtt-pick";
         row.setAttribute("data-cat", item.cat);
         var info = doc().createElement("div");
         var title = doc().createElement("strong");
@@ -1469,7 +1361,7 @@
         info.appendChild(p);
         var btn = doc().createElement("button");
         btn.type = "button";
-        btn.className = "mb-btn";
+        btn.className = "vtt-btn";
         btn.textContent = "Dodaj";
         btn.setAttribute("data-add", item._id);
         row.appendChild(info);
@@ -1480,14 +1372,14 @@
     function applyFilter() {
       var input = vtt.root.querySelector("[data-filter]");
       var q = input ? String(input.value || "").toLowerCase() : "";
-      vtt.root.querySelectorAll(".mb-cat-item").forEach(function (row) {
+      vtt.root.querySelectorAll(".vtt-pick").forEach(function (row) {
         var okCat = currentCat === "all" || row.getAttribute("data-cat") === currentCat;
         var okQ = !q || String(row.textContent || "").toLowerCase().indexOf(q) !== -1;
         row.style.display = okCat && okQ ? "" : "none";
       });
     }
     function toggleCatalog() {
-      var el = vtt.root.querySelector(".mb-catalog");
+      var el = vtt.root.querySelector(".vtt-panel");
       if (!el) return;
       el.hidden = !el.hidden;
     }
@@ -1535,7 +1427,7 @@
       vtt.root.querySelectorAll("[data-action]").forEach(function (el) {
         el.addEventListener("click", onAction);
       });
-      var cat = vtt.root.querySelector(".mb-catalog");
+      var cat = vtt.root.querySelector(".vtt-panel");
       if (cat) cat.addEventListener("click", onAdd);
       var filter = vtt.root.querySelector("[data-filter]");
       if (filter) filter.addEventListener("input", applyFilter);
